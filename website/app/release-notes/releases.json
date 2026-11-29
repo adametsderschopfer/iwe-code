@@ -3252,7 +3252,7 @@
     ]
   },
   {
-    "version": "unreleased",
+    "version": "1.6.6",
     "status": "prepared",
     "publishedAt": null,
     "tags": [],
@@ -3373,5 +3373,13 @@
         "sources": ["src/modules/docker/view.rs", "src/modules/docker/tests.rs"]
       }
     ]
+  },
+  {
+    "version": "unreleased",
+    "status": "prepared",
+    "publishedAt": null,
+    "tags": [],
+    "source": null,
+    "items": []
   }
 ]
