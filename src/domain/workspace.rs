@@ -113,6 +113,7 @@ pub(crate) struct Preferences {
     pub terminal_size: u16,
     pub terminal_line_height: u16,
     pub terminal_font: CodeFont,
+    pub terminal_shell: TerminalShell,
     pub window_zoom: u16,
     pub show_git: bool,
     pub show_pipelines: bool,
@@ -139,6 +140,39 @@ pub(crate) enum CodeFont {
     System,
     JetBrainsMono,
     FiraCode,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum TerminalProfile {
+    Fast,
+    Custom,
+    #[default]
+    #[serde(other)]
+    System,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub(crate) struct TerminalShell {
+    pub profile: TerminalProfile,
+    pub executable: String,
+    pub arguments: String,
+}
+
+impl TerminalShell {
+    pub(crate) fn custom_executable(&self) -> Option<&Path> {
+        let path = Path::new(&self.executable);
+        (path.is_absolute() && !self.executable.contains('\0')).then_some(path)
+    }
+
+    pub(crate) fn custom_arguments(&self) -> Option<Vec<String>> {
+        let arguments = shell_words::split(&self.arguments).ok()?;
+        arguments
+            .iter()
+            .all(|argument| !argument.contains('\0'))
+            .then_some(arguments)
+    }
 }
 
 impl Preferences {
@@ -204,6 +238,7 @@ impl Default for Preferences {
             terminal_size: 14,
             terminal_line_height: 140,
             terminal_font: CodeFont::default(),
+            terminal_shell: TerminalShell::default(),
             window_zoom: 100,
             show_git: false,
             show_pipelines: false,

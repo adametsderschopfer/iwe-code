@@ -10,3 +10,17 @@ terminal-hide = Скрыть панель терминала
 terminal-paste-too-large = Текст слишком длинный для вставки. Выберите меньший фрагмент.
 terminal-find = Найти в терминале
 terminal-match-count = { $current } из { $total }
+
+terminal-launch-group = Запуск новых сессий
+terminal-profile = Профиль оболочки
+terminal-profile-system = Системный
+terminal-profile-fast = Быстрый
+terminal-profile-custom = Пользовательский
+terminal-profile-system-description = Запускайте новые вкладки с обычной оболочкой и её настройками.
+terminal-profile-fast-description = Пропускает настройки запуска поддерживаемых оболочек. Другие оболочки используют обычные настройки.
+terminal-profile-custom-description = Выберите оболочку для новых вкладок. Укажите полный путь к её исполняемому файлу.
+terminal-executable = Исполняемый файл оболочки
+terminal-choose-executable = Выбрать файл
+terminal-arguments = Параметры запуска
+terminal-arguments-description = Необязательно. Заключайте параметры с пробелами или обратными косыми чертами в одинарные кавычки.
+terminal-local-failed = Проверьте профиль оболочки в настройках и откройте новую вкладку.

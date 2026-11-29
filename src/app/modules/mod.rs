@@ -259,7 +259,11 @@ impl App {
         let start = self
             .modules
             .terminal
-            .update(terminal::Event::Start, Some(directory))
+            .update(
+                terminal::Event::Start,
+                Some(directory),
+                &self.workspace.preferences.terminal_shell,
+            )
             .map(terminal_message);
         let focus = self
             .modules
@@ -313,6 +317,7 @@ impl App {
             .update(
                 event,
                 self.workspace.directory().map(std::path::PathBuf::as_path),
+                &self.workspace.preferences.terminal_shell,
             )
             .map(terminal_message);
         if opens_panel || was_open != self.modules.terminal.open {

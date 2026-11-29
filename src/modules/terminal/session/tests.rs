@@ -8,7 +8,7 @@ async fn late_startup_and_input_preserve_a_finished_commands_buffered_output() {
     let mut terminal = State::default();
     let first = Some(Path::new("first"));
     let second = Some(Path::new("second"));
-    let _ = terminal.update(Event::Start, first);
+    let _ = terminal.update(Event::Start, first, &Default::default());
     let request = terminal.active.unwrap();
     terminal.switch_project(first, second);
 
@@ -25,15 +25,23 @@ async fn late_startup_and_input_preserve_a_finished_commands_buffered_output() {
         output: tokio::sync::Mutex::new(output),
         stop,
     });
-    let _ = terminal.update(Event::Started(request, Ok(session)), None);
-    let _ = terminal.update(Event::Input(request, b"x".to_vec()), None);
+    let _ = terminal.update(
+        Event::Started(request, Ok(session)),
+        None,
+        &Default::default(),
+    );
+    let _ = terminal.update(
+        Event::Input(request, b"x".to_vec()),
+        None,
+        &Default::default(),
+    );
     let mut subscriptions = iced::advanced::subscription::into_recipes(terminal.subscription());
     let mut events = subscriptions
         .pop()
         .unwrap()
         .stream(Box::pin(stream::pending()));
     while let Some(event) = events.next().await {
-        let _ = terminal.update(event, None);
+        let _ = terminal.update(event, None, &Default::default());
     }
     terminal.switch_project(second, first);
     let tab = terminal.active_tab().unwrap();
@@ -46,8 +54,12 @@ async fn late_startup_and_input_preserve_a_finished_commands_buffered_output() {
 async fn shell_starts_without_cursor_reply_and_drains_output_before_closing() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().to_path_buf();
-    let mut command = CommandBuilder::new("cmd.exe");
-    command.args(["/D", "/Q", "/C", "echo FINAL-OUTPUT"]);
+    let executable = Path::new(&std::env::var("SystemRoot").unwrap()).join(r"System32\cmd.exe");
+    let mut system = CommandBuilder::new_default_prog();
+    system.env("ComSpec", executable);
+    let mut command = fast_command(system);
+    assert!(!command.is_default_prog());
+    command.args(["/Q", "/C", "echo FINAL-OUTPUT"]);
     let session = tokio::task::spawn_blocking(move || {
         Session::spawn(&path, 24, 80, command, Lifetime::default())
     })
@@ -72,26 +84,33 @@ async fn shell_starts_without_cursor_reply_and_drains_output_before_closing() {
 }
 
 #[tokio::test]
-async fn project_shell_accepts_input_and_reports_output_and_exit() {
+async fn custom_shell_accepts_input_and_reports_output_and_exit() {
     let directory = tempfile::tempdir().unwrap();
     #[cfg(unix)]
-    let command = {
-        let mut command = CommandBuilder::new("/bin/sh");
-        command.args([
+    let (executable, arguments) = (
+        "/bin/sh".to_owned(),
+        shell_words::join([
             "-c",
             "printf 'READY\\n'; read value; printf 'RESULT:%s\\n' \"$value\"; pwd",
-        ]);
-        command
-    };
+        ]),
+    );
     #[cfg(windows)]
-    let command = {
-        let mut command = CommandBuilder::new("cmd.exe");
-        command.args(["/D", "/Q"]);
-        command
+    let (executable, arguments) = (
+        Path::new(&std::env::var("SystemRoot").unwrap())
+            .join(r"System32\cmd.exe")
+            .to_str()
+            .unwrap()
+            .to_owned(),
+        "/D /Q".to_owned(),
+    );
+    let shell = TerminalShell {
+        profile: TerminalProfile::Custom,
+        executable,
+        arguments,
     };
     let path = directory.path().to_path_buf();
     let session = tokio::task::spawn_blocking(move || {
-        Session::spawn(&path, 24, 80, command, Lifetime::default())
+        Session::start(&path, 24, 80, Lifetime::default(), &shell)
     })
     .await
     .unwrap()
@@ -177,7 +196,8 @@ fn missing_project_directory_cannot_start_a_shell() {
             &directory.path().join("missing"),
             24,
             80,
-            Lifetime::default()
+            Lifetime::default(),
+            &TerminalShell::default(),
         )
         .is_err()
     );
@@ -215,4 +235,118 @@ while :; do sleep 0.05; done"#,
     .await
     .unwrap();
     assert_eq!(std::fs::read_to_string(marker).unwrap(), "stopped");
+}
+
+#[test]
+fn fast_shell_uses_arguments_appropriate_to_its_executable() {
+    #[cfg(unix)]
+    let cases = [
+        ("/bin/zsh", &["-f", "-i"][..]),
+        ("/bin/bash", &["--noprofile", "--norc", "-i"][..]),
+        ("/usr/bin/fish", &["--no-config", "-i"][..]),
+        ("/opt/bin/pwsh", &["-NoProfile"][..]),
+    ];
+    #[cfg(windows)]
+    let cases = [
+        (r"C:\Windows\System32\CMD.EXE", &["/D"][..]),
+        (
+            r"C:\Program Files\PowerShell\7\pwsh.exe",
+            &["-NoProfile"][..],
+        ),
+        (r"C:\Windows\System32\PowerShell.EXE", &["-NoProfile"][..]),
+    ];
+    for (program, arguments) in cases {
+        assert_eq!(fast_arguments(Path::new(program)), Some(arguments));
+    }
+    assert_eq!(fast_arguments(Path::new("other-shell")), None);
+}
+
+#[test]
+fn system_profile_uses_the_pty_defaults() {
+    let mut default = CommandBuilder::new_default_prog();
+    default.env("IWE_TERMINAL_TEST", "kept");
+    let command = shell_command(&TerminalShell::default(), default).unwrap();
+    assert!(command.is_default_prog());
+    assert_eq!(
+        command.get_env("IWE_TERMINAL_TEST"),
+        Some(std::ffi::OsStr::new("kept"))
+    );
+}
+
+#[test]
+fn fast_profile_preserves_the_default_for_an_unknown_shell() {
+    let mut default = CommandBuilder::new_default_prog();
+    #[cfg(unix)]
+    let directory = tempfile::tempdir().unwrap();
+    #[cfg(unix)]
+    {
+        let shell = directory.path().join("shell-wrapper");
+        std::os::unix::fs::symlink("/bin/sh", &shell).unwrap();
+        default.env("SHELL", shell);
+        assert!(default.get_shell().ends_with("/shell-wrapper"));
+    }
+    #[cfg(windows)]
+    default.env("ComSpec", r"C:\tools\other.exe");
+    let shell = TerminalShell {
+        profile: TerminalProfile::Fast,
+        ..Default::default()
+    };
+    assert!(shell_command(&shell, default).unwrap().is_default_prog());
+}
+
+#[test]
+fn custom_profile_rejects_missing_and_relative_executables() {
+    let directory = tempfile::tempdir().unwrap();
+    for executable in [
+        "project-shell".to_owned(),
+        directory
+            .path()
+            .join("missing-shell")
+            .to_str()
+            .unwrap()
+            .into(),
+    ] {
+        let shell = TerminalShell {
+            profile: TerminalProfile::Custom,
+            executable,
+            ..Default::default()
+        };
+        assert!(Session::start(directory.path(), 24, 80, Lifetime::default(), &shell).is_err());
+    }
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn fast_bash_skips_the_rc_file_and_remains_interactive() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().to_path_buf();
+    std::fs::write(path.join(".bashrc"), "touch bashrc-ran\n").unwrap();
+    let mut system = CommandBuilder::new_default_prog();
+    system.env("SHELL", "/bin/bash");
+    let mut command = fast_command(system);
+    command.env("HOME", directory.path());
+    let session = tokio::task::spawn_blocking(move || {
+        Session::spawn(&path, 24, 80, command, Lifetime::default())
+    })
+    .await
+    .unwrap()
+    .unwrap();
+    session
+        .input(b"touch interactive-command-ran; exit\r".to_vec())
+        .unwrap();
+    tokio::time::timeout(Duration::from_secs(15), async {
+        loop {
+            for event in session.next().await {
+                match event {
+                    Output::Bytes(_) => {}
+                    Output::Closed => return,
+                    Output::Failed => panic!("terminal worker failed"),
+                }
+            }
+        }
+    })
+    .await
+    .unwrap();
+    assert!(directory.path().join("interactive-command-ran").is_file());
+    assert!(!directory.path().join("bashrc-ran").exists());
 }

@@ -11,9 +11,17 @@ fn tab_context_menu_and_rename_field_emit_actions_for_the_right_tab() {
         let i18n = I18n::new(language);
         let preferences = Default::default();
         let mut terminal = TerminalState::default();
-        let _ = terminal.update(Event::Start, Some(std::path::Path::new("one")));
+        let _ = terminal.update(
+            Event::Start,
+            Some(std::path::Path::new("one")),
+            &Default::default(),
+        );
         let first = terminal.active.unwrap();
-        let _ = terminal.update(Event::Start, Some(std::path::Path::new("two")));
+        let _ = terminal.update(
+            Event::Start,
+            Some(std::path::Path::new("two")),
+            &Default::default(),
+        );
         let mut ui = iced_test::Simulator::with_size(
             iced::Settings::default(),
             (900., 300.),
@@ -36,7 +44,7 @@ fn tab_context_menu_and_rename_field_emit_actions_for_the_right_tab() {
             Event::Title(id, TitleAction::Menu(anchor)) if *id == first && *anchor == point)
             })
             .unwrap();
-        let _ = terminal.update(menu, None);
+        let _ = terminal.update(menu, None, &Default::default());
         let base = view(&terminal, &i18n, &preferences, true);
         let mut ui = iced_test::Simulator::with_size(
             iced::Settings::default(),
@@ -48,7 +56,7 @@ fn tab_context_menu_and_rename_field_emit_actions_for_the_right_tab() {
             .into_messages()
             .find(|e| matches!(e, Event::Title(id, TitleAction::Rename) if *id == first))
             .unwrap();
-        let _ = terminal.update(rename, None);
+        let _ = terminal.update(rename, None, &Default::default());
         assert_eq!(terminal.active, Some(first));
         for key in [Named::Enter, Named::Escape] {
             let mut ui = iced_test::Simulator::with_size(
@@ -149,21 +157,25 @@ fn selection_copies_cells_without_escape_sequences_or_wide_continuations() {
 #[test]
 fn terminal_screen_revisions_track_resize_and_real_scrollback_changes() {
     let mut terminal = TerminalState::default();
-    let _ = terminal.update(Event::Start, Some(std::path::Path::new("project")));
+    let _ = terminal.update(
+        Event::Start,
+        Some(std::path::Path::new("project")),
+        &Default::default(),
+    );
     let request = terminal.active.unwrap();
     let revision = terminal.active_tab().unwrap().revision;
-    let _ = terminal.update(Event::Resize(request, 24, 80), None);
-    let _ = terminal.update(Event::Scroll(request, 0), None);
+    let _ = terminal.update(Event::Resize(request, 24, 80), None, &Default::default());
+    let _ = terminal.update(Event::Scroll(request, 0), None, &Default::default());
     assert_eq!(terminal.active_tab().unwrap().revision, revision);
-    let _ = terminal.update(Event::Resize(request, 3, 12), None);
+    let _ = terminal.update(Event::Resize(request, 3, 12), None, &Default::default());
     assert_ne!(terminal.active_tab().unwrap().revision, revision);
     terminal.tabs[0].parser.process(b"1\r\n2\r\n3\r\n4");
     let revision = terminal.active_tab().unwrap().revision;
-    let _ = terminal.update(Event::Scroll(request, 2), None);
+    let _ = terminal.update(Event::Scroll(request, 2), None, &Default::default());
     assert!(terminal.active_tab().unwrap().parser.screen().scrollback() > 0);
     assert_ne!(terminal.active_tab().unwrap().revision, revision);
     let revision = terminal.active_tab().unwrap().revision;
-    let _ = terminal.update(Event::Hide, None);
+    let _ = terminal.update(Event::Hide, None, &Default::default());
     assert_eq!(terminal.active_tab().unwrap().revision, revision);
 }
 
@@ -340,7 +352,11 @@ fn search_floats_inside_the_screen_and_only_intercepts_clicks_on_its_panel() {
     let preferences = Default::default();
     for width in [320., 900.] {
         let mut terminal = TerminalState::default();
-        let _ = terminal.update(Event::Start, Some(std::path::Path::new("project")));
+        let _ = terminal.update(
+            Event::Start,
+            Some(std::path::Path::new("project")),
+            &Default::default(),
+        );
         let request = terminal.active.unwrap();
         let mut closed = iced_test::Simulator::with_size(
             iced::Settings::default(),
@@ -353,7 +369,11 @@ fn search_floats_inside_the_screen_and_only_intercepts_clicks_on_its_panel() {
             .visible_bounds()
             .unwrap();
         drop(closed);
-        let _ = terminal.update(Event::Search(request, SearchAction::Open), None);
+        let _ = terminal.update(
+            Event::Search(request, SearchAction::Open),
+            None,
+            &Default::default(),
+        );
         let mut ui = iced_test::Simulator::with_size(
             iced::Settings::default(),
             (width, 300.),

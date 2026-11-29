@@ -436,6 +436,11 @@ pub(crate) enum Message {
     Shortcut(shortcuts::Event),
     SetCodeSize(u16),
     SetTerminalSize(u16),
+    SetTerminalProfile(crate::domain::workspace::TerminalProfile),
+    SetTerminalExecutable(String),
+    SetTerminalArguments(String),
+    ChooseTerminalExecutable,
+    TerminalExecutableChosen(Option<PathBuf>),
     SetLineHeight(bool, u16),
     SetFont(bool, crate::domain::workspace::CodeFont),
     SetWindowZoom(u16),
@@ -1808,6 +1813,39 @@ impl App {
             Message::SetAppearance(appearance) => {
                 self.workspace.preferences.appearance = appearance;
                 return self.save();
+            }
+            Message::SetTerminalProfile(profile) => {
+                self.workspace.preferences.terminal_shell.profile = profile;
+                return self.save();
+            }
+            Message::SetTerminalExecutable(executable) => {
+                self.workspace.preferences.terminal_shell.executable = executable;
+                return self.save();
+            }
+            Message::SetTerminalArguments(arguments) => {
+                self.workspace.preferences.terminal_shell.arguments = arguments;
+                return self.save();
+            }
+            Message::ChooseTerminalExecutable => {
+                let title = self.i18n.text(Key::TerminalChooseExecutable);
+                return Task::perform(
+                    async move {
+                        rfd::AsyncFileDialog::new()
+                            .set_title(title)
+                            .pick_file()
+                            .await
+                            .map(|file| file.path().to_owned())
+                    },
+                    Message::TerminalExecutableChosen,
+                );
+            }
+            Message::TerminalExecutableChosen(path) => {
+                if let Some(executable) =
+                    path.and_then(|path| path.into_os_string().into_string().ok())
+                {
+                    self.workspace.preferences.terminal_shell.executable = executable;
+                    return self.save();
+                }
             }
             Message::SetTerminalSize(size) => {
                 self.workspace.preferences.terminal_size = size.clamp(10, 32);

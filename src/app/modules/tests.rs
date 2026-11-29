@@ -859,6 +859,64 @@ async fn send(app: &mut App, event: Event) -> Vec<Message> {
     replies
 }
 
+#[tokio::test]
+async fn terminal_profile_affects_new_local_tabs_and_leaves_other_sessions_alone() {
+    use crate::domain::workspace::TerminalProfile;
+
+    let directory = tempfile::tempdir().unwrap();
+    let mut app = App::new(Rc::new(I18n::new(Language::English)));
+    app.save_blocked = true;
+    app.workspace
+        .create_space("Work".into(), vec![directory.path().into()]);
+    let _ = app.update(Message::SetTerminalProfile(TerminalProfile::Custom));
+    let _ = app.update(Message::SetTerminalExecutable("missing-shell".into()));
+    let _ = app.update(Message::SetTerminalArguments("--invalid".into()));
+
+    let replies = send(&mut app, Event::Toggle(ModuleId::Terminal)).await;
+    assert!(replies.iter().any(|message| matches!(
+        message,
+        Message::Module(Event::Terminal(TerminalEvent::Started(_, Err(()))))
+    )));
+    assert_eq!(
+        app.modules.terminal.active_tab().unwrap().status,
+        Status::Failed
+    );
+
+    #[cfg(unix)]
+    let (executable, args) = (PathBuf::from("/bin/sh"), vec!["-c".into(), "exit".into()]);
+    #[cfg(windows)]
+    let (executable, args) = (
+        PathBuf::from(std::env::var_os("SystemRoot").unwrap()).join(r"System32\cmd.exe"),
+        vec!["/D".into(), "/C".into(), "exit".into()],
+    );
+    let replies = send(
+        &mut app,
+        Event::Terminal(TerminalEvent::StartProgram {
+            program: terminal::Program::Docker,
+            title: "Container".into(),
+            executable,
+            args,
+        }),
+    )
+    .await;
+    assert!(replies.iter().any(|message| matches!(
+        message,
+        Message::Module(Event::Terminal(TerminalEvent::Started(_, Ok(_))))
+    )));
+    let active = app.modules.terminal.active;
+    let _ = app.update(Message::SetTerminalProfile(TerminalProfile::Fast));
+    assert_eq!(app.modules.terminal.active, active);
+    assert_eq!(app.modules.terminal.tabs.len(), 2);
+    assert_eq!(
+        app.workspace.preferences.terminal_shell.executable,
+        "missing-shell"
+    );
+    assert_eq!(
+        app.workspace.preferences.terminal_shell.arguments,
+        "--invalid"
+    );
+}
+
 /// Run only against a dedicated loopback registry and disposable cluster.
 /// The fixture supplies an existing Deployment named sample in iwe-acceptance.
 #[tokio::test]

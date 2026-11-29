@@ -10,3 +10,17 @@ terminal-hide = Hide terminal panel
 terminal-paste-too-large = This text is too long to paste. Paste a smaller selection.
 terminal-find = Find in terminal
 terminal-match-count = { $current } of { $total }
+
+terminal-launch-group = Start new sessions
+terminal-profile = Shell profile
+terminal-profile-system = System
+terminal-profile-fast = Fast
+terminal-profile-custom = Custom
+terminal-profile-system-description = Start new tabs with your usual shell and startup settings.
+terminal-profile-fast-description = Skip startup settings for supported shells. Other shells use their usual settings.
+terminal-profile-custom-description = Choose a shell for new tabs. Enter the full path to its executable.
+terminal-executable = Shell executable
+terminal-choose-executable = Choose file
+terminal-arguments = Startup arguments
+terminal-arguments-description = Optional. Put arguments that contain spaces or backslashes in single quotes.
+terminal-local-failed = Check the shell profile in Settings and open a new tab.

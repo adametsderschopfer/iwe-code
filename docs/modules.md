@@ -239,6 +239,20 @@ In the project tree, right-click a folder or file and choose **Open terminal her
 focuses a new local tab. For a file, the shell starts in the parent folder. The plus always starts a
 shell in the active project root.
 
+### Choose a shell profile
+
+Open **Settings → Terminal** to choose how IWE starts new local tabs. **System** uses your default
+shell and its usual settings. **Fast** skips startup settings for zsh, Bash, Fish, PowerShell, and
+Windows Command Prompt. If IWE does not recognize the system shell, Fast uses its usual settings.
+
+**Custom** takes the full path to a shell executable and optional startup arguments. Put arguments
+with spaces or backslashes in single quotes. For example, select Bash and enter `--rcfile
+'/home/alex/shell profiles/iwe.bash'` to use a separate Bash configuration. If a custom shell fails,
+check the path and arguments or choose System, then open a new tab.
+
+The profile applies to new local tabs, including **Open terminal here**. Existing sessions and
+Docker or Kubernetes shells keep their own launch settings. IWE starts a shell when you open a tab.
+
 ### Find terminal output
 
 Focus the terminal and press **Command+F** on macOS or **Ctrl+Shift+F** on Windows and Linux. The

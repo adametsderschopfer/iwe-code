@@ -405,9 +405,8 @@ fn settings_window_fits_all_languages_without_the_project_sidebar() {
                 assert!(heading.x >= navigation.x + navigation.width);
                 let first_label = match tab {
                     super::super::SettingsTab::General => Key::Language,
-                    super::super::SettingsTab::Code | super::super::SettingsTab::Terminal => {
-                        Key::FontFamily
-                    }
+                    super::super::SettingsTab::Code => Key::FontFamily,
+                    super::super::SettingsTab::Terminal => Key::TerminalProfile,
                     super::super::SettingsTab::LanguageServers => Key::LanguageServersDescription,
                     super::super::SettingsTab::Modules => Key::ModulesDescription,
                     super::super::SettingsTab::Shortcuts => Key::GoToLine,
@@ -870,6 +869,45 @@ fn escape_in_secondary_window_closes_only_the_top_dialog() {
             assert!(
                 matches!(&events[0], Message::WindowShortcut(window, message) if *window == id && matches!(**message, Message::DismissDialog))
             );
+        }
+    }
+}
+
+#[test]
+fn terminal_settings_show_custom_fields_in_every_language() {
+    use crate::domain::workspace::TerminalProfile;
+    use iced::widget::Id;
+
+    for language in [Language::English, Language::Russian, Language::Spanish] {
+        let mut app = App::new(Rc::new(I18n::new(language)));
+        let _ = app.open_settings();
+        app.settings_tab = super::super::SettingsTab::Terminal;
+        let window = app.windows.settings.unwrap();
+        let size = settings_settings().min_size.unwrap();
+        for profile in [
+            TerminalProfile::System,
+            TerminalProfile::Fast,
+            TerminalProfile::Custom,
+        ] {
+            app.workspace.preferences.terminal_shell.profile = profile;
+            let mut ui = iced_test::Simulator::with_size(
+                iced::Settings::default(),
+                size,
+                app.view_window(window),
+            );
+            for id in [
+                "settings-terminal-executable",
+                "settings-terminal-arguments",
+            ] {
+                let field = ui.find(Id::new(id));
+                if profile == TerminalProfile::Custom {
+                    let bounds = field.unwrap().visible_bounds().unwrap();
+                    assert!(bounds.x >= 0. && bounds.x + bounds.width <= size.width);
+                } else {
+                    assert!(field.is_err());
+                }
+            }
+            assert!(ui.find(Id::new("settings-terminal-profile")).is_ok());
         }
     }
 }

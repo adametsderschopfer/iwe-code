@@ -7,6 +7,7 @@ use super::{
     search::{Action as SearchAction, Search},
     session::{Lifetime, MAX_INPUT, Output, Session},
 };
+use crate::domain::workspace::TerminalShell;
 use iced::{Subscription, Task};
 use std::{
     collections::BTreeMap,
@@ -295,7 +296,12 @@ impl State {
         };
     }
 
-    pub(crate) fn update(&mut self, event: Event, directory: Option<&Path>) -> Task<Event> {
+    pub(crate) fn update(
+        &mut self,
+        event: Event,
+        directory: Option<&Path>,
+        shell: &TerminalShell,
+    ) -> Task<Event> {
         match event {
             Event::Start | Event::StartProgram { .. } => {
                 let Some(directory) = directory.map(Path::to_owned) else {
@@ -321,13 +327,14 @@ impl State {
                     .push(Tab::new(request, title, program, lifetime.clone()));
                 self.active = Some(request);
                 self.open = true;
+                let shell = shell.clone();
                 let start = Task::perform(
                     async move {
                         tokio::task::spawn_blocking(move || match event {
                             Event::StartProgram {
                                 executable, args, ..
                             } => Session::program(&directory, &executable, args, lifetime),
-                            _ => Session::start(&directory, 24, 80, lifetime),
+                            _ => Session::start(&directory, 24, 80, lifetime, &shell),
                         })
                         .await
                         .unwrap_or(Err(()))

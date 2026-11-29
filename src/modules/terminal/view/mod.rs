@@ -65,6 +65,7 @@ pub(crate) fn view<'a>(
     };
     let status = match tab.status {
         Status::Starting => Some(Key::TerminalStarting),
+        Status::Failed if tab.program.is_none() => Some(Key::TerminalLocalFailed),
         Status::Failed => Some(Key::TerminalFailed),
         Status::Exited => Some(Key::TerminalExited),
         Status::Running => None,

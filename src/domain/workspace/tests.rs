@@ -400,3 +400,35 @@ fn batch_project_moves_validate_every_entry_and_keep_source_order() {
     assert_eq!(workspace.spaces[1].projects[0].name, "copy");
     assert_eq!(workspace.spaces[2].projects[0].name, "a");
 }
+
+#[test]
+fn terminal_preferences_load_older_and_unknown_profiles() {
+    for raw in [r#"{}"#, r#"{"terminal_shell":{"profile":"future"}}"#] {
+        let preferences: Preferences = serde_json::from_str(raw).unwrap();
+        assert_eq!(preferences.terminal_shell.profile, TerminalProfile::System);
+    }
+    let shell = TerminalShell {
+        profile: TerminalProfile::Custom,
+        executable: "my shell".into(),
+        arguments: r#"--config 'a directory/config' ''"#.into(),
+    };
+    let preferences = Preferences {
+        terminal_shell: shell.clone(),
+        ..Default::default()
+    };
+    let restored: Preferences =
+        serde_json::from_value(serde_json::to_value(preferences).unwrap()).unwrap();
+    assert_eq!(restored.terminal_shell, shell);
+    assert_eq!(
+        shell.custom_arguments().unwrap(),
+        ["--config", "a directory/config", ""]
+    );
+    assert!(
+        TerminalShell {
+            arguments: "'unfinished".into(),
+            ..shell
+        }
+        .custom_arguments()
+        .is_none()
+    );
+}

@@ -1,5 +1,7 @@
 //! Run a project shell through the operating system's pseudo-terminal.
 
+use crate::domain::workspace::{TerminalProfile, TerminalShell};
+
 #[cfg(unix)]
 use portable_pty::{CommandBuilder, PtySize, native_pty_system};
 use std::{
@@ -83,8 +85,9 @@ impl Session {
         rows: u16,
         cols: u16,
         lifetime: Lifetime,
+        shell: &TerminalShell,
     ) -> Result<Arc<Self>, ()> {
-        let command = CommandBuilder::new_default_prog();
+        let command = shell_command(shell, CommandBuilder::new_default_prog())?;
         Self::spawn(directory, rows, cols, command, lifetime)
     }
 
@@ -243,6 +246,65 @@ impl Session {
             }
         }
         events
+    }
+}
+
+fn shell_command(shell: &TerminalShell, system: CommandBuilder) -> Result<CommandBuilder, ()> {
+    match shell.profile {
+        TerminalProfile::System => Ok(system),
+        TerminalProfile::Fast => Ok(fast_command(system)),
+        TerminalProfile::Custom => {
+            let executable = shell
+                .custom_executable()
+                .filter(|path| path.is_file())
+                .ok_or(())?;
+            let mut command = CommandBuilder::new(executable);
+            command.args(shell.custom_arguments().ok_or(())?);
+            #[cfg(unix)]
+            command.env("SHELL", executable);
+            Ok(command)
+        }
+    }
+}
+
+fn fast_command(mut system: CommandBuilder) -> CommandBuilder {
+    let shell = system.get_shell();
+    let executable = Path::new(&shell);
+    #[cfg(windows)]
+    let default_cmd = system
+        .get_env("SystemRoot")
+        .map(|root| Path::new(root).join(r"System32\cmd.exe"));
+    #[cfg(windows)]
+    let executable = if system.get_env("ComSpec").is_none() {
+        default_cmd.as_deref().unwrap_or(executable)
+    } else {
+        executable
+    };
+
+    if let Some(arguments) = fast_arguments(executable)
+        && executable.is_absolute()
+    {
+        system.get_argv_mut().push(executable.as_os_str().into());
+        system.args(arguments);
+    }
+    system
+}
+
+fn fast_arguments(executable: &Path) -> Option<&'static [&'static str]> {
+    let name = executable.file_name()?.to_str()?;
+    #[cfg(unix)]
+    return match name {
+        "zsh" => Some(&["-f", "-i"]),
+        "bash" => Some(&["--noprofile", "--norc", "-i"]),
+        "fish" => Some(&["--no-config", "-i"]),
+        "pwsh" => Some(&["-NoProfile"]),
+        _ => None,
+    };
+    #[cfg(windows)]
+    match name.to_ascii_lowercase().as_str() {
+        "cmd" | "cmd.exe" => Some(&["/D"]),
+        "powershell" | "powershell.exe" | "pwsh" | "pwsh.exe" => Some(&["-NoProfile"]),
+        _ => None,
     }
 }
 

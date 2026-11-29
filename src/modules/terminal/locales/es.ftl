@@ -10,3 +10,17 @@ terminal-hide = Ocultar panel del terminal
 terminal-paste-too-large = El texto es demasiado largo para pegarlo. Selecciona un fragmento más pequeño.
 terminal-find = Buscar en el terminal
 terminal-match-count = { $current } de { $total }
+
+terminal-launch-group = Inicio de sesiones
+terminal-profile = Perfil de intérprete
+terminal-profile-system = Del sistema
+terminal-profile-fast = Rápido
+terminal-profile-custom = Personalizado
+terminal-profile-system-description = Abre las pestañas nuevas con tu intérprete habitual y su configuración de inicio.
+terminal-profile-fast-description = Omite la configuración de inicio de los intérpretes compatibles. Los demás usan su configuración habitual.
+terminal-profile-custom-description = Elige el intérprete para las pestañas nuevas. Introduce la ruta completa a su ejecutable.
+terminal-executable = Ejecutable del intérprete
+terminal-choose-executable = Elegir archivo
+terminal-arguments = Argumentos de inicio
+terminal-arguments-description = Opcional. Usa comillas simples para los argumentos con espacios o barras invertidas.
+terminal-local-failed = Revisa el perfil de intérprete en Ajustes y abre otra pestaña.

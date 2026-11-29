@@ -3342,6 +3342,16 @@
           "es": "Actualizamos la biblioteca de verificación de firmas para corregir una vulnerabilidad."
         },
         "sources": ["Cargo.toml", "Cargo.lock", "src/infrastructure/updates/mod.rs"]
+      },
+      {
+        "id": "terminal-shell-profiles",
+        "category": "added",
+        "text": {
+          "en": "Choose a system, fast, or custom shell profile for new terminal tabs.",
+          "ru": "Выбирайте системный, быстрый или пользовательский профиль оболочки для новых вкладок терминала.",
+          "es": "Elige un perfil de intérprete del sistema, rápido o personalizado para las pestañas nuevas del terminal."
+        },
+        "sources": ["src/ui/screens/settings.rs", "src/modules/terminal/session/mod.rs"]
       }
     ]
   }

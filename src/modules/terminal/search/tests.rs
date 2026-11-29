@@ -58,31 +58,50 @@ fn terminal_tabs_retain_their_queries_and_reject_late_search_input() {
     use crate::modules::terminal::{Event, State};
     let mut state = State::default();
     let root = std::path::Path::new("project");
-    let _ = state.update(Event::Start, Some(root));
+    let _ = state.update(Event::Start, Some(root), &Default::default());
     let first = state.active.unwrap();
-    let _ = state.update(Event::Search(first, Action::Open), Some(root));
+    let _ = state.update(
+        Event::Search(first, Action::Open),
+        Some(root),
+        &Default::default(),
+    );
     let _ = state.update(
         Event::Search(first, Action::Query("alpha".into())),
         Some(root),
+        &Default::default(),
     );
-    let _ = state.update(Event::Search(first, Action::Close), Some(root));
+    let _ = state.update(
+        Event::Search(first, Action::Close),
+        Some(root),
+        &Default::default(),
+    );
     assert!(!state.active_tab().unwrap().search.open);
-    let _ = state.update(Event::Start, Some(root));
+    let _ = state.update(Event::Start, Some(root), &Default::default());
     let second = state.active.unwrap();
     assert!(state.active_tab().unwrap().search.query.is_empty());
-    let _ = state.update(Event::Search(second, Action::Open), Some(root));
+    let _ = state.update(
+        Event::Search(second, Action::Open),
+        Some(root),
+        &Default::default(),
+    );
     let _ = state.update(
         Event::Search(second, Action::Query("beta".into())),
         Some(root),
+        &Default::default(),
     );
-    let _ = state.update(Event::Select(first), Some(root));
+    let _ = state.update(Event::Select(first), Some(root), &Default::default());
     let _ = state.update(
         Event::Search(second, Action::Query("late".into())),
         Some(root),
+        &Default::default(),
     );
-    let _ = state.update(Event::Search(first, Action::Open), Some(root));
+    let _ = state.update(
+        Event::Search(first, Action::Open),
+        Some(root),
+        &Default::default(),
+    );
     assert_eq!(state.active_tab().unwrap().search.query, "alpha");
-    let _ = state.update(Event::Select(second), Some(root));
+    let _ = state.update(Event::Select(second), Some(root), &Default::default());
     assert_eq!(state.active_tab().unwrap().search.query, "beta");
 }
 

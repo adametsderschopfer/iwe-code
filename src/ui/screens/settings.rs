@@ -6,7 +6,7 @@ use crate::{
     domain::{
         shortcuts::Command,
         theme::{BUILTIN_ID, ISLANDS_ID},
-        workspace::Appearance,
+        workspace::{Appearance, TerminalProfile},
     },
     i18n::{Key, Language},
     ui::theme,
@@ -223,6 +223,7 @@ fn view_for(app: &App, deployment: Option<bool>) -> Element<'_, Message> {
         .spacing(0)
         .into(),
         SettingsTab::Terminal => column![
+            terminal_profiles(app),
             group_heading(t(Key::SettingsTypographyGroup)),
             typography(app, true),
             setting(
@@ -596,6 +597,74 @@ fn group_heading<'a>(title: String) -> Element<'a, Message> {
             left: 0.,
         })
         .into()
+}
+
+fn terminal_profiles(app: &App) -> Element<'_, Message> {
+    let t = |key| app.i18n.text(key);
+    let shell = &app.workspace.preferences.terminal_shell;
+    let choices = [
+        (TerminalProfile::System, Key::TerminalProfileSystem),
+        (TerminalProfile::Fast, Key::TerminalProfileFast),
+        (TerminalProfile::Custom, Key::TerminalProfileCustom),
+    ]
+    .map(|(value, key)| SelectOption {
+        value,
+        label: t(key),
+    });
+    let selected = choices
+        .iter()
+        .find(|choice| choice.value == shell.profile)
+        .cloned();
+    let description = match shell.profile {
+        TerminalProfile::System => Key::TerminalProfileSystemDescription,
+        TerminalProfile::Fast => Key::TerminalProfileFastDescription,
+        TerminalProfile::Custom => Key::TerminalProfileCustomDescription,
+    };
+    let fields = (shell.profile == TerminalProfile::Custom).then(|| {
+        let executable = theme::text_field("", &shell.executable)
+            .on_input(Message::SetTerminalExecutable)
+            .style(theme::validated_input(shell.custom_executable().is_none()))
+            .id("settings-terminal-executable");
+        let choose = theme::compact_button(t(Key::TerminalChooseExecutable))
+            .on_press(Message::ChooseTerminalExecutable)
+            .style(theme::action(false));
+        let arguments = theme::text_field("", &shell.arguments)
+            .on_input(Message::SetTerminalArguments)
+            .style(theme::validated_input(shell.custom_arguments().is_none()))
+            .id("settings-terminal-arguments");
+        column![
+            theme::labeled_field(
+                t(Key::TerminalExecutable),
+                row![executable, choose]
+                    .spacing(8)
+                    .align_y(Alignment::Center)
+            ),
+            theme::labeled_field(t(Key::TerminalArguments), arguments),
+            text(t(Key::TerminalArgumentsDescription))
+                .size(12)
+                .style(theme::MUTED.text()),
+        ]
+        .spacing(8)
+        .padding([8, 0])
+    });
+    column![
+        group_heading(t(Key::TerminalLaunchGroup)),
+        setting(
+            t(Key::TerminalProfile),
+            t(description),
+            container(
+                theme::Select::Standard
+                    .view(choices, selected, |option| Message::SetTerminalProfile(
+                        option.value
+                    ))
+                    .width(180)
+            )
+            .id("settings-terminal-profile")
+            .into()
+        ),
+        fields,
+    ]
+    .into()
 }
 
 fn typography(app: &App, terminal: bool) -> Element<'_, Message> {
