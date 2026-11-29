@@ -22,6 +22,8 @@ the saved space unchanged. Removing a project only detaches its folder. The appl
 deletes the folder. The header shows **Space • Project** whenever a project is selected. Without a
 selected project, it shows only the space name. Settings keeps its own heading.
 
+The sidebar indents each project's row and the **Add project** button below its space heading.
+
 Use the sidebar button in the header to hide or show **Spaces**. Drag the sidebar's right edge to
 change its width. The sidebar slides open and closed below the window header. On macOS, Reduce
 Motion skips this animation. IWE Code keeps the current project and open files. It remembers the

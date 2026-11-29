@@ -3175,6 +3175,16 @@
     "source": null,
     "items": [
       {
+        "id": "indented-space-projects",
+        "category": "changed",
+        "text": {
+          "en": "The sidebar indents project rows and the Add project button under each space. Project rows omit folder icons.",
+          "ru": "В боковой панели проекты и кнопка «Добавить проект» отображаются с отступом под названием пространства. Значки папок убраны из списка проектов.",
+          "es": "La barra lateral aplica una sangría a los proyectos y al botón Añadir proyecto de cada espacio. Las filas de proyectos omiten los iconos de carpeta."
+        },
+        "sources": ["src/ui/screens/workspace.rs"]
+      },
+      {
         "id": "project-file-hover-preview",
         "category": "fixed",
         "text": {

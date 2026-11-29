@@ -667,6 +667,7 @@ fn sidebar(app: &App) -> Element<'_, Message> {
                         .map(|&(space, project)| project_entry(app, space, project)),
                 )
                 .spacing(2)
+                .padding(iced::padding::left(theme::SPACE_PROJECT_INDENT))
                 .width(Length::Fill),
             );
         }
@@ -678,7 +679,7 @@ fn sidebar(app: &App) -> Element<'_, Message> {
                         .size(12)
                         .style(theme::FAINT.text()),
                 )
-                .padding([3, 9]),
+                .padding(iced::padding::left(theme::SPACE_PROJECT_INDENT + 9.).vertical(3)),
             );
         }
         let selected = matches!(app.space_menu, Some((index, spaces::Menu::AddProject { parent: None, .. })) if index == space_index);
@@ -710,7 +711,8 @@ fn sidebar(app: &App) -> Element<'_, Message> {
         } else {
             add
         };
-        group_body = group_body.push(add);
+        group_body = group_body
+            .push(container(add).padding(iced::padding::left(theme::SPACE_PROJECT_INDENT)));
         groups = groups.push(group_body);
     }
     let browser: Element<'_, Message> = if app.workspace.spaces.is_empty() {
@@ -1074,25 +1076,11 @@ fn project_entry(app: &App, space_index: usize, project_index: usize) -> Element
                 .style(theme::FAINT.text()),
         );
     }
-    let mut contents = row![
-        icon(
-            if marked == Some(true) {
-                Icon::Check
-            } else {
-                Icon::Folder
-            },
-            if marked == Some(true) {
-                theme::BLUE
-            } else if active {
-                theme::TEXT
-            } else {
-                theme::MUTED
-            }
-        ),
-        title.width(Length::Fill),
-    ]
-    .spacing(7)
-    .align_y(Alignment::Center);
+    let mut contents = Row::new().spacing(7).align_y(Alignment::Center);
+    if marked == Some(true) {
+        contents = contents.push(icon(Icon::Check, theme::BLUE));
+    }
+    contents = contents.push(title.width(Length::Fill));
     if app.project_has_changes(&project.directory) {
         contents = contents.push(tooltip::view(
             container(sized_icon(

@@ -63,6 +63,25 @@ fn file_tool_order_changes_by_dragging_and_selects_the_first_tool() {
 }
 
 #[test]
+fn sidebar_indents_projects_and_the_add_project_button_under_the_space() {
+    use iced::widget::Id;
+
+    let mut app = state(Language::English);
+    app.workspace
+        .create_space("Team".into(), vec![PathBuf::from("dashboard")]);
+    let mut ui = iced_test::Simulator::with_size(settings(), (1080., 720.), app.view());
+    let mut bounds = |id: Id| ui.find(id).unwrap().visible_bounds().unwrap();
+    let space = bounds(Id::new("space-group-0"));
+    let project = bounds(Id::new("space-project-0-0"));
+    let add = bounds(add_project_id(0, false));
+    let name = ui.find("dashboard").unwrap().visible_bounds().unwrap();
+
+    assert!(project.x > space.x);
+    assert!((project.x - add.x).abs() < 0.1);
+    assert!((name.x - project.x - 9.).abs() < 0.1);
+}
+
+#[test]
 fn project_context_menu_pins_above_spaces_and_persists_without_duplicates() {
     use iced::{Event, mouse, widget::Id};
     for (language, suffix) in [

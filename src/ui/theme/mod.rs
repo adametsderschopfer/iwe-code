@@ -119,6 +119,7 @@ pub(crate) const COMMIT_REPOSITORY_MAX_WIDTH: f32 = 160.;
 pub(crate) const SIDEBAR_WIDTH: f32 =
     crate::domain::workspace::Preferences::DEFAULT_SPACES_SIDEBAR_WIDTH;
 pub(crate) const SIDEBAR_SCROLL_GAP: f32 = 6.0;
+pub(crate) const SPACE_PROJECT_INDENT: f32 = 28.0;
 pub(crate) const SETTINGS_SIDEBAR_WIDTH: f32 = 220.0;
 pub(crate) const SETTINGS_CONTENT_INSET: f32 = 24.0;
 pub(crate) const SETTINGS_CONTENT_WIDTH: f32 = 860.0;
