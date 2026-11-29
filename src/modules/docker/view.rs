@@ -1,14 +1,16 @@
 //! Present available Docker operations, their results and confirmations.
 
 use crate::ui::theme::iced;
+mod control;
 mod form;
 mod output;
+mod services;
 
-use super::{Action, Error, Event, Kind, PAGE, State};
+use super::{Action, Error, Event, Filter, Item, Kind, PAGE, State, model};
 use crate::{
     i18n::{I18n, Key},
     ui::{
-        context_menu, ellipsis,
+        context_menu, ellipsis, hover_action,
         icons::{Icon, sized_icon},
         modal,
         presentation::{IconButton, vertical_divider},
@@ -16,8 +18,8 @@ use crate::{
     },
 };
 use iced::{
-    Alignment, Element, Length,
-    widget::{button, column, container, responsive, row, scrollable, space, text},
+    Alignment, Element, Length, Point,
+    widget::{Id, button, column, container, responsive, row, scrollable, space, text},
 };
 
 pub(super) fn error_key(error: Error) -> Key {
@@ -40,6 +42,16 @@ const GUTTER: f32 = 8.;
 const HEADER: f32 = theme::PANEL_HEADER_HEIGHT;
 
 const COMPACT_WIDTH: f32 = 720.;
+const LABELED_WIDTH: f32 = 1024.;
+const ROW_MENU_WIDTH: f32 = 28.;
+pub(super) const ROWS: &str = "docker-rows";
+pub(super) const FILTER: &str = "docker-filter";
+
+pub(super) fn row_id(id: &str) -> Id {
+    Id::from(format!("docker-resource-{id}"))
+}
+
+pub(super) use services::log_id as service_log_id;
 
 fn caption<'a>(value: String) -> iced::widget::Text<'a> {
     text(value)
@@ -93,7 +105,14 @@ fn heading<'a>(state: &'a State, i18n: &I18n, width: f32) -> Element<'a, Event> 
     if width >= 520. {
         heading = heading.push(caption(i18n.text(Key::DockerConnection)));
     }
-    heading
+    let (connection_key, color) = if state.connection_error.is_some() {
+        (Key::DockerConnectionUnavailable, theme::RED)
+    } else if state.connected {
+        (Key::DockerConnected, theme::GREEN)
+    } else {
+        (Key::DockerCheckingConnection, theme::MUTED)
+    };
+    let mut heading = heading
         .push(
             theme::Select::Compact
                 .view(
@@ -102,8 +121,19 @@ fn heading<'a>(state: &'a State, i18n: &I18n, width: f32) -> Element<'a, Event> 
                     Event::Context,
                 )
                 .placeholder(i18n.text(Key::DockerConnection))
-                .width((width - 185.).clamp(55., 188.)),
+                .width((width - 330.).clamp(63., 174.)),
         )
+        .push(
+            if state.context.is_some() || state.connection_error.is_some() || !ready {
+                container(status(i18n.text(connection_key), color)).width(Length::Fill)
+            } else {
+                container(space().width(Length::Fill))
+            },
+        );
+    if width >= 520. && state.connection_error.is_some() {
+        heading = heading.push(retry(state, i18n));
+    }
+    heading
         .push(IconButton::Compact.view(
             i18n,
             Icon::Plus,
@@ -113,15 +143,14 @@ fn heading<'a>(state: &'a State, i18n: &I18n, width: f32) -> Element<'a, Event> 
         .push(IconButton::Compact.view(
             i18n,
             Icon::Refresh,
-            Key::DockerRefresh,
+            Key::DockerRefreshConnections,
             ready.then_some(Event::Connections),
         ))
-        .push(space().width(Length::Fill))
         .push(IconButton::Compact.view(i18n, Icon::Close, Key::DockerClose, Some(Event::Hide)))
         .into()
 }
 
-fn navigation<'a>(state: &State, i18n: &I18n) -> Element<'a, Event> {
+fn navigation<'a>(state: &State, i18n: &I18n, labeled: bool) -> Element<'a, Event> {
     let mut links = column![];
     for (kind, id) in Kind::ALL.into_iter().zip([
         "docker-kind-containers",
@@ -130,24 +159,39 @@ fn navigation<'a>(state: &State, i18n: &I18n) -> Element<'a, Event> {
         "docker-kind-volumes",
         "docker-kind-compose",
     ]) {
-        links = links.push(tool_rail::item(
+        links = links.push(tool_rail::item_with_label(
             id,
             glyph(kind),
             i18n.text(kind.key()),
             !state.registry_open && kind == state.kind,
             (state.busy.is_none() || state.loading_inventory()).then_some(Event::Kind(kind)),
+            labeled,
         ));
     }
     if super::registry::VISIBLE {
-        links = links.push(tool_rail::item(
+        links = links.push(tool_rail::item_with_label(
             "docker-registries",
             Icon::Tag,
             i18n.text(Key::Registries),
             state.registry_open,
             Some(Event::Registry(super::registry::Event::Open)),
+            labeled,
         ));
     }
-    tool_rail::view("docker-navigation", "docker-navigation-scroll", links)
+    tool_rail::view_with_width(
+        "docker-navigation",
+        "docker-navigation-scroll",
+        links,
+        rail_width(labeled),
+    )
+}
+
+fn rail_width(labeled: bool) -> f32 {
+    if labeled {
+        tool_rail::LABELED_WIDTH
+    } else {
+        tool_rail::WIDTH
+    }
 }
 
 fn status_key(kind: Kind) -> Key {
@@ -158,11 +202,16 @@ fn status_key(kind: Kind) -> Key {
     }
 }
 
-fn inventory<'a>(state: &'a State, i18n: &'a I18n, width: f32) -> Element<'a, Event> {
+fn inventory<'a>(
+    state: &'a State,
+    i18n: &'a I18n,
+    width: f32,
+    retry_in_header: bool,
+) -> Element<'a, Event> {
     let ready = state.busy.is_none();
     let create = state.kind.create();
     let search = theme::compact_field(&i18n.text(Key::DockerFilter), &state.query)
-        .id("docker-filter")
+        .id(FILTER)
         .on_input(Event::Search);
     let mut header = row![
         text(i18n.text(state.kind.key()))
@@ -178,13 +227,18 @@ fn inventory<'a>(state: &'a State, i18n: &'a I18n, width: f32) -> Element<'a, Ev
     let command = |action: Action, symbol| -> Element<'a, Event> {
         let available = ready && state.context.is_some() && state.connection_error.is_none();
         let event = available.then_some(Event::Act(action));
+        let key = if state.kind == Kind::Containers && action == Action::Create {
+            Key::DockerCreateContainer
+        } else {
+            action.key()
+        };
         if width < 440. {
-            IconButton::Compact.view(i18n, symbol, action.key(), event)
+            IconButton::Compact.view(i18n, symbol, key, event)
         } else {
             button(
                 row![
                     sized_icon(symbol, theme::MUTED, 14.),
-                    text(i18n.text(action.key())).size(12)
+                    text(i18n.text(key)).size(12)
                 ]
                 .align_y(Alignment::Center)
                 .spacing(4),
@@ -211,21 +265,35 @@ fn inventory<'a>(state: &'a State, i18n: &'a I18n, width: f32) -> Element<'a, Ev
         ready.then_some(Event::Refresh),
     ));
     if let Some(error) = state.connection_error {
+        let mut message = column![status(i18n.text(error_key(error)), theme::RED)];
+        if !retry_in_header {
+            message = message.push(retry(state, i18n));
+        }
         return section(
             "docker-inventory",
             header.into(),
-            container(
-                text(i18n.text(error_key(error)))
-                    .size(13)
-                    .style(theme::MUTED.text()),
-            )
-            .padding(GUTTER)
-            .center(Length::Fill)
-            .into(),
+            container(message.align_x(Alignment::Center).spacing(GUTTER))
+                .padding(GUTTER)
+                .center(Length::Fill)
+                .into(),
             Length::Fill,
         );
     }
     let mut content = column![];
+    let containers = state.kind == Kind::Containers;
+    let quick_width = if width >= 465. { 154. } else { 53. };
+    if containers {
+        let filters = [Filter::All, Filter::Running, Filter::Stopped]
+            .into_iter()
+            .fold(row![].spacing(4), |row, filter| {
+                row.push(
+                    theme::compact_button(i18n.text(filter.key()))
+                        .on_press(Event::Filter(filter))
+                        .style(theme::action(filter == state.filter)),
+                )
+            });
+        content = content.push(container(filters.wrap()).padding([3, 8]));
+    }
     if !state.filtered.is_empty() {
         content = content
             .push(
@@ -233,6 +301,11 @@ fn inventory<'a>(state: &'a State, i18n: &'a I18n, width: f32) -> Element<'a, Ev
                     row![
                         caption(i18n.text(Key::DockerName)).width(Length::FillPortion(3)),
                         caption(i18n.text(status_key(state.kind))).width(Length::FillPortion(2)),
+                        space().width(if containers {
+                            quick_width + ROW_MENU_WIDTH + 4.
+                        } else {
+                            0.
+                        }),
                     ]
                     .spacing(GUTTER),
                 )
@@ -247,30 +320,49 @@ fn inventory<'a>(state: &'a State, i18n: &'a I18n, width: f32) -> Element<'a, Ev
     for &index in state.filtered.iter().take(shown) {
         let item = &state.items[index];
         let id = &item.id;
-        let color = if item.state == "running" {
-            theme::GREEN
+        let state_label = if containers {
+            container(container_status(state, item, i18n)).width(Length::FillPortion(2))
         } else {
-            theme::MUTED
+            container(ellipsis::text(item.status.as_str(), 12.)).width(Length::FillPortion(2))
         };
         let label = row![
             container(ellipsis::text(item.name.as_str(), 13.)).width(Length::FillPortion(3)),
-            container(ellipsis::text(item.status.as_str(), 12.))
-                .width(Length::FillPortion(2))
-                .style(move |theme| container::Style {
-                    text_color: Some(color.resolve(theme)),
-                    ..Default::default()
-                })
+            state_label,
         ]
         .spacing(GUTTER)
         .align_y(Alignment::Center);
+        let selected = state.selected.as_ref() == Some(id);
+        let select = ready.then(|| Event::Select(id.clone()));
         let row = button(label)
             .width(Length::Fill)
             .padding([4, 8])
-            .on_press_maybe(ready.then(|| Event::Select(id.clone())))
-            .style(theme::tree_item(state.selected.as_ref() == Some(id)));
+            .on_press_maybe(select.clone())
+            .style(theme::tree_item(selected));
+        let row = control::view(row_id(id), row, select, state.list_scroll);
+        let row = if containers {
+            let actions = quick_actions(state, item, i18n, quick_width, width < 465.);
+            let more = ready.then(|| Event::Menu(id.clone(), Point::ORIGIN));
+            let menu = control::view(
+                Id::from(format!("docker-menu-{id}")),
+                IconButton::Compact.view(i18n, Icon::More, Key::DockerRowActions, more.clone()),
+                more,
+                state.list_scroll,
+            );
+            container(
+                row![
+                    hover_action::reserved_trailing(row, actions, selected),
+                    container(menu).width(ROW_MENU_WIDTH),
+                ]
+                .align_y(Alignment::Center),
+            )
+            .width(Length::Fill)
+            .into()
+        } else {
+            row
+        };
         let resource = context_menu::trigger(row, move |point| Event::Menu(id.clone(), point));
         let mut resource = container(resource).width(Length::Fill);
-        if state.selected.as_ref() == Some(id) {
+        if selected {
             resource = resource.id("docker-selected-row");
         }
         rows = rows.push(resource);
@@ -285,14 +377,31 @@ fn inventory<'a>(state: &'a State, i18n: &'a I18n, width: f32) -> Element<'a, Ev
     if state.filtered.is_empty() && loading {
         content = content.push(loading_footer(i18n, delayed));
     } else if state.filtered.is_empty() && ready && state.error.is_none() {
-        let key = if state.query.trim().is_empty() {
+        let filtered = !state.query.trim().is_empty() || state.filter != Filter::All;
+        let key = if !filtered {
             Key::DockerEmptyList
         } else {
             Key::DockerEmpty
         };
+        let action = if filtered {
+            Some(
+                theme::compact_button(i18n.text(Key::DockerClearFilters))
+                    .on_press(Event::ClearFilters),
+            )
+        } else if containers && state.context.is_some() {
+            Some(
+                theme::compact_button(i18n.text(Key::DockerCreateContainer))
+                    .on_press(Event::Act(Action::Create)),
+            )
+        } else {
+            None
+        };
+        let mut message = column![text(i18n.text(key)).size(13).style(theme::MUTED.text())];
+        if let Some(action) = action {
+            message = message.push(action);
+        }
         content = content.push(
-            container(text(i18n.text(key)).size(13).style(theme::MUTED.text()))
-                .center(Length::Fill),
+            container(message.align_x(Alignment::Center).spacing(GUTTER)).center(Length::Fill),
         );
     } else {
         if delayed {
@@ -300,7 +409,8 @@ fn inventory<'a>(state: &'a State, i18n: &'a I18n, width: f32) -> Element<'a, Ev
         }
         content = content.push(context_menu::window_anchor(
             scrollable(rows)
-                .id("docker-rows")
+                .id(ROWS)
+                .on_scroll(|viewport| Event::ScrollList(viewport.absolute_offset().y))
                 .height(Length::Fill)
                 .style(theme::scroll)
                 .into(),
@@ -316,6 +426,113 @@ fn inventory<'a>(state: &'a State, i18n: &'a I18n, width: f32) -> Element<'a, Ev
         content.into(),
         Length::Fill,
     )
+}
+
+fn retry<'a>(state: &State, i18n: &I18n) -> iced::widget::Button<'a, Event> {
+    let checking = state.loading_inventory() || state.busy.is_some();
+    theme::compact_button(i18n.text(if checking {
+        Key::DockerCheckingConnection
+    } else {
+        Key::Retry
+    }))
+    .on_press_maybe((!checking).then_some(Event::Refresh))
+}
+
+fn status<'a>(label: String, color: theme::Tone) -> Element<'a, Event> {
+    row![
+        container(space()).width(6).height(6).style(move |theme| {
+            let color = color.resolve(theme);
+            container::Style {
+                background: Some(color.into()),
+                border: iced::Border {
+                    radius: 3.0.into(),
+                    ..Default::default()
+                },
+                ..Default::default()
+            }
+        }),
+        ellipsis::text(label, 12.),
+    ]
+    .spacing(5)
+    .align_y(Alignment::Center)
+    .into()
+}
+
+fn resource_status<'a>(i18n: &I18n, value: &str, failed: bool) -> Element<'a, Event> {
+    let key = model::state_key(value, failed);
+    let color = match key {
+        Key::DockerStateRunning => theme::GREEN,
+        Key::DockerStatePaused | Key::DockerStateRestarting => theme::YELLOW,
+        Key::DockerStateFailed => theme::RED,
+        _ => theme::MUTED,
+    };
+    status(i18n.text(key), color)
+}
+
+fn container_status<'a>(state: &State, item: &Item, i18n: &I18n) -> Element<'a, Event> {
+    let Some(operation) = state
+        .row_operation
+        .as_ref()
+        .filter(|operation| operation.target == item.id)
+    else {
+        return resource_status(i18n, &item.state, false);
+    };
+    let key = match (operation.action, operation.failed) {
+        (Action::Start, false) => Key::DockerStarting,
+        (Action::Start, true) => Key::DockerStartFailed,
+        (_, false) => Key::DockerResuming,
+        (_, true) => Key::DockerResumeFailed,
+    };
+    status(
+        i18n.text(key),
+        if operation.failed {
+            theme::RED
+        } else {
+            theme::BLUE
+        },
+    )
+}
+
+fn quick_actions<'a>(
+    state: &State,
+    item: &Item,
+    i18n: &'a I18n,
+    width: f32,
+    compact: bool,
+) -> Element<'a, Event> {
+    let ready = state.busy.is_none() && !state.loading_inventory() && state.context.is_some();
+    let actions = [Some(Action::Logs), Action::quick(&item.state)]
+        .into_iter()
+        .flatten();
+    let buttons = actions.fold(row![].spacing(3), |buttons, action| {
+        let event = ready.then(|| Event::RowAction(item.id.clone(), action));
+        let control = if compact {
+            IconButton::Compact.view(
+                i18n,
+                if action == Action::Logs {
+                    Icon::ExpandLines
+                } else {
+                    Icon::Play
+                },
+                action.key(),
+                event.clone(),
+            )
+        } else {
+            theme::compact_button(i18n.text(action.key()))
+                .on_press_maybe(event.clone())
+                .into()
+        };
+        buttons.push(control::view(
+            Id::from(format!("docker-quick-{}-{}", action as u8, item.id)),
+            control,
+            event,
+            state.list_scroll,
+        ))
+    });
+    container(buttons)
+        .width(width)
+        .align_x(Alignment::End)
+        .into()
 }
 
 fn load_more<'a>(shown: usize, event: Event) -> Element<'a, Event> {
@@ -474,11 +691,22 @@ fn properties<'a>(
             .wrapping(text::Wrapping::WordOrGlyph)
     ]
     .spacing(4);
+    if state.kind == Kind::Containers {
+        summary = summary.push(container_status(state, item, i18n));
+    } else if state.kind == Kind::Compose {
+        summary = summary.push(
+            text(item.status.as_str())
+                .size(12)
+                .style(theme::MUTED.text()),
+        );
+    }
     for (key, value) in [
         (detail_key, &item.detail),
         (status_key(state.kind), &item.status),
     ] {
-        if !value.is_empty() {
+        if !value.is_empty()
+            && (key != Key::DockerStatus || !matches!(state.kind, Kind::Containers | Kind::Compose))
+        {
             let detail: Element<'a, Event> = if key == Key::DockerImageLabel {
                 container(
                     button(
@@ -540,13 +768,17 @@ fn properties<'a>(
                 }),
         );
     }
-    let details = column![
-        summary.padding(GUTTER),
-        context_menu::separator(),
+    let mut details = column![summary.padding(GUTTER), context_menu::separator()];
+    if state.kind == Kind::Compose {
+        details = details
+            .push(services::view(state, i18n))
+            .push(context_menu::separator());
+    }
+    details = details.push(
         column![caption(i18n.text(Key::DockerActions)), buttons.wrap()]
             .spacing(5)
-            .padding(GUTTER)
-    ];
+            .padding(GUTTER),
+    );
     section(
         "docker-properties",
         header.into(),
@@ -561,8 +793,10 @@ fn properties<'a>(
 pub(crate) fn panel<'a>(state: &'a State, i18n: &'a I18n, terminal: bool) -> Element<'a, Event> {
     responsive(move |size| {
         let compact = size.width < COMPACT_WIDTH;
+        let labeled = size.width >= LABELED_WIDTH;
         let selected = state.selected();
-        let mut body = row![navigation(state, i18n), vertical_divider()].height(Length::Fill);
+        let mut body =
+            row![navigation(state, i18n, labeled), vertical_divider()].height(Length::Fill);
         let body = if state.registry_open {
             body.push(
                 crate::ui::focus::form(super::registry::panel(
@@ -578,7 +812,7 @@ pub(crate) fn panel<'a>(state: &'a State, i18n: &'a I18n, terminal: bool) -> Ele
             )
             .into()
         } else {
-            let available = (size.width - tool_rail::WIDTH - 1.).max(0.);
+            let available = (size.width - rail_width(labeled) - 1.).max(0.);
             let split = selected.is_some() && !compact;
             let limits = 188. ..=(available - 280.).max(188.);
             let ratio = if state.kind == Kind::Containers {
@@ -596,7 +830,7 @@ pub(crate) fn panel<'a>(state: &'a State, i18n: &'a I18n, terminal: bool) -> Ele
                 } else {
                     available
                 };
-                body = body.push(inventory(state, i18n, width));
+                body = body.push(inventory(state, i18n, width, size.width >= 520.));
             }
             if let Some(item) = selected {
                 let properties = properties(state, item, i18n, terminal, compact);
@@ -655,11 +889,13 @@ pub(crate) fn panel<'a>(state: &'a State, i18n: &'a I18n, terminal: bool) -> Ele
                     .padding([3., GUTTER]),
             );
         }
-        container(panel)
-            .width(Length::Fill)
-            .height(Length::Fill)
-            .style(theme::surface)
-            .into()
+        crate::ui::focus::form(
+            container(panel)
+                .width(Length::Fill)
+                .height(Length::Fill)
+                .style(theme::surface)
+                .into(),
+        )
     })
     .into()
 }
@@ -719,7 +955,7 @@ pub(crate) fn overlay<'a, M: Clone + 'a>(
         && let Some(item) = state.find(Some(id))
     {
         let actions = Action::actions(state.kind, item, terminal);
-        return context_menu::overlay_with(
+        let popup = context_menu::overlay_with(
             base,
             *point,
             move |available| {
@@ -730,19 +966,26 @@ pub(crate) fn overlay<'a, M: Clone + 'a>(
                         .push(
                             container(
                                 context_menu::row(context_menu::label(key, i18n.text(key)))
-                                    .style(context_menu::action_style(key, false))
+                                    .style(context_menu::action_style(
+                                        key,
+                                        state.menu_index == Some(0),
+                                    ))
                                     .on_press(map(Event::ProjectGraph(id.clone()))),
                             )
                             .id("docker-menu-project-graph"),
                         )
                         .push(context_menu::separator());
                 }
-                let rows = rows.extend(actions.iter().map(|action| {
+                let rows = rows.extend(actions.iter().enumerate().map(|(index, action)| {
+                    let menu_index = index + usize::from(state.kind == Kind::Compose);
                     let row = context_menu::row(context_menu::label(
                         action.key(),
                         i18n.text(action.key()),
                     ))
-                    .style(context_menu::action_style(action.key(), false))
+                    .style(context_menu::action_style(
+                        action.key(),
+                        state.menu_index == Some(menu_index),
+                    ))
                     .on_press(map(Event::Act(*action)));
                     if *action == Action::Remove {
                         container(row).id("docker-menu-remove").into()
@@ -760,6 +1003,26 @@ pub(crate) fn overlay<'a, M: Clone + 'a>(
             },
             map(Event::Dismiss),
         );
+        return context_menu::on_key(popup, move |event| {
+            use iced::keyboard::{Event as KeyEvent, Key as PressedKey, Modifiers, key::Named};
+            let KeyEvent::KeyPressed {
+                key: PressedKey::Named(key),
+                modifiers,
+                ..
+            } = event
+            else {
+                return None;
+            };
+            if *modifiers != Modifiers::NONE {
+                return None;
+            }
+            match key {
+                Named::ArrowDown => Some(map(Event::MoveMenu(true))),
+                Named::ArrowUp => Some(map(Event::MoveMenu(false))),
+                Named::Enter | Named::Space => Some(map(Event::ActivateMenu)),
+                _ => None,
+            }
+        });
     }
     base
 }

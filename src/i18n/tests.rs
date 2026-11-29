@@ -61,6 +61,10 @@ fn all_catalogs_have_the_complete_key_set_and_resolve_without_errors() {
                     args.set("operation", "Docker");
                     args.set("seconds", 1);
                 }
+                Key::DockerServiceCount => {
+                    args.set("running", 1);
+                    args.set("total", 2);
+                }
                 Key::ExplainFile | Key::ExplainDirectory => args.set("path", "/tmp/project"),
                 Key::ExplainCommit => args.set("commit", "abc123"),
                 Key::ExplainBranch => args.set("branch", "main"),

@@ -82,6 +82,45 @@ impl Item {
     }
 }
 
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Filter {
+    #[default]
+    All,
+    Running,
+    Stopped,
+}
+
+impl Filter {
+    pub(super) fn matches(self, state: &str) -> bool {
+        match self {
+            Self::All => true,
+            Self::Running => state == "running",
+            Self::Stopped => matches!(state, "created" | "exited" | "dead"),
+        }
+    }
+
+    pub(super) fn key(self) -> Key {
+        match self {
+            Self::All => Key::DockerFilterAll,
+            Self::Running => Key::DockerStateRunning,
+            Self::Stopped => Key::DockerFilterStopped,
+        }
+    }
+}
+
+pub(super) fn state_key(state: &str, failed: bool) -> Key {
+    match state {
+        "running" => Key::DockerStateRunning,
+        "paused" => Key::DockerStatePaused,
+        "restarting" => Key::DockerStateRestarting,
+        "exited" if failed => Key::DockerStateFailed,
+        "created" | "exited" => Key::DockerStateStopped,
+        "dead" => Key::DockerStateFailed,
+        "removing" => Key::DockerStateRemoving,
+        _ => Key::DockerStateUnknown,
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Action {
     Inspect,
@@ -104,6 +143,14 @@ pub(crate) enum Action {
 }
 
 impl Action {
+    pub(super) fn quick(state: &str) -> Option<Self> {
+        match state {
+            "created" | "exited" => Some(Self::Start),
+            "paused" => Some(Self::Resume),
+            _ => None,
+        }
+    }
+
     pub(super) fn key(self) -> Key {
         match self {
             Self::Inspect => Key::DockerInspect,

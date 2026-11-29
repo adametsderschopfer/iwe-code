@@ -7,7 +7,14 @@ use std::{path::Path, sync::Arc};
 pub(super) struct Request {
     pub action: Action,
     pub name: String,
-    args: Vec<String>,
+    pub(super) args: Vec<String>,
+    pub(super) origin: Option<Origin>,
+}
+
+#[derive(Clone)]
+pub(super) enum Origin {
+    Row(String),
+    Control(iced::widget::Id),
 }
 
 pub(super) struct Dialog {
@@ -41,12 +48,13 @@ impl State {
                 action,
                 name: item.name.clone(),
                 args,
+                origin: (action == Action::Logs).then(|| Origin::Row(item.id.clone())),
             },
             root,
         )
     }
 
-    fn read_output(&mut self, request: Request, root: &Path) -> Task<Event> {
+    pub(super) fn read_output(&mut self, request: Request, root: &Path) -> Task<Event> {
         let Some(context) = self.context.clone() else {
             return Task::none();
         };
@@ -79,7 +87,13 @@ impl State {
         };
         match event {
             Event::Dismiss => {
+                let origin = dialog.request.origin.clone();
                 self.output = None;
+                return match origin {
+                    Some(Origin::Row(row)) => self.restore_list(Some(&row)),
+                    Some(Origin::Control(control)) => operation::focus(control),
+                    None => Task::none(),
+                };
             }
             Event::Refresh if !matches!(dialog.content, Content::Loading { .. }) => {
                 let request = dialog.request.clone();

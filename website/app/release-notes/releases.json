@@ -3175,6 +3175,20 @@
     "source": null,
     "items": [
       {
+        "id": "docker-panel-workflow",
+        "category": "changed",
+        "text": {
+          "en": "Filter containers by status and act directly from their rows. Browse Compose services and open their logs. Retry unavailable Docker connections.",
+          "ru": "Фильтруйте контейнеры по состоянию и управляйте ими из списка. Просматривайте сервисы Compose и их журналы. Повторяйте проверку подключения Docker.",
+          "es": "Filtra contenedores por estado y actúa desde sus filas. Consulta los servicios de Compose y sus registros. Reintenta las conexiones de Docker."
+        },
+        "sources": [
+          "src/modules/docker/mod.rs",
+          "src/modules/docker/view.rs",
+          "src/modules/docker/view/services.rs"
+        ]
+      },
+      {
         "id": "space-settings-hover",
         "category": "changed",
         "text": {

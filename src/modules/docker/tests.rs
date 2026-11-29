@@ -704,12 +704,12 @@ fn resource_sections_reflow_and_keep_the_filter_when_returning_to_a_narrow_list(
 }
 
 #[test]
-fn docker_navigation_shows_only_icons_and_selects_each_resource() {
+fn docker_navigation_adds_labels_when_the_panel_has_room() {
     use crate::i18n::{I18n, Language};
     use iced::widget::Id;
     let i18n = I18n::new(Language::English);
     let state = State::default();
-    for width in [390., 850.] {
+    for width in [390., 850., 1200.] {
         let mut ui = iced_test::Simulator::with_size(
             iced::Settings::default(),
             (width, 300.),
@@ -720,9 +720,17 @@ fn docker_navigation_shows_only_icons_and_selects_each_resource() {
             .unwrap()
             .visible_bounds()
             .unwrap();
+        assert_eq!(
+            nav.width,
+            if width >= 1024. {
+                crate::ui::tool_rail::LABELED_WIDTH
+            } else {
+                crate::ui::tool_rail::WIDTH
+            }
+        );
         for (index, kind) in Kind::ALL.into_iter().enumerate() {
             if kind != state.kind {
-                assert!(ui.find(i18n.text(kind.key())).is_err());
+                assert_eq!(ui.find(i18n.text(kind.key())).is_ok(), width >= 1024.);
             }
             // Start at the center of the first button and advance one row per resource.
             ui.point_at(iced::Point::new(
@@ -741,6 +749,243 @@ fn docker_navigation_shows_only_icons_and_selects_each_resource() {
             Kind::ALL,
         );
     }
+}
+
+#[test]
+fn container_filters_intersect_with_search_and_reset() {
+    let rows = adapter::parse(
+        Kind::Containers,
+        r#"
+{"ID":"a","Names":"api-blue","State":"running"}
+{"ID":"b","Names":"api-green","State":"exited"}
+{"ID":"c","Names":"api-canary","State":"paused"}
+{"ID":"d","Names":"worker","State":"exited"}
+"#,
+    )
+    .unwrap();
+    let mut state = State {
+        items: Arc::new(rows),
+        ..State::default()
+    };
+    let root = Path::new(".");
+    let _ = state.update(Event::Search("api".into()), root, false);
+    let _ = state.update(Event::Filter(Filter::Stopped), root, false);
+    assert_eq!(state.filtered.len(), 1);
+    assert_eq!(state.items[state.filtered[0]].id, "b");
+    let _ = state.update(Event::ClearFilters, root, false);
+    assert_eq!(state.filtered.len(), 4);
+    assert!(state.query.is_empty());
+}
+
+#[test]
+fn quick_actions_target_their_row_even_when_another_container_is_selected() {
+    let rows = adapter::parse(
+        Kind::Containers,
+        r#"
+{"ID":"a","Names":"api","State":"running"}
+{"ID":"b","Names":"worker","State":"exited"}
+"#,
+    )
+    .unwrap();
+    let mut state = State {
+        items: Arc::new(rows),
+        selected: Some("a".into()),
+        context: Some("remote".into()),
+        ..State::default()
+    };
+    let root = Path::new(".");
+    let _ = state.update(Event::RowAction("b".into(), Action::Logs), root, false);
+    let request = &state.output.as_ref().expect("worker log").request;
+    assert_eq!(request.name, "worker");
+    assert_eq!(request.args.last().map(String::as_str), Some("b"));
+    let _ = state.update(Event::Dismiss, root, false);
+    assert_eq!(state.selected.as_deref(), Some("a"));
+
+    let _ = state.update(Event::RowAction("a".into(), Action::Start), root, false);
+    assert!(state.pending_form.is_none());
+    let _ = state.update(Event::RowAction("b".into(), Action::Start), root, false);
+    let target = state.pending_form.as_ref().unwrap().target.as_deref();
+    assert_eq!(target, Some("b"));
+    let request = state.request;
+    let _ = state.update(
+        Event::Finished(request, Action::Start, Err(Error::Refused)),
+        root,
+        false,
+    );
+    assert!(state.draft.is_none());
+    let operation = state.row_operation.as_ref().unwrap();
+    assert_eq!(operation.target, "b");
+    assert!(operation.failed);
+}
+
+#[test]
+fn keyboard_reaches_row_logs_from_the_search_field() {
+    use crate::i18n::{I18n, Language};
+    use iced::keyboard::{Key, key::Named};
+    let items = adapter::parse(
+        Kind::Containers,
+        r#"{"ID":"worker-id","Names":"worker","State":"running"}"#,
+    )
+    .unwrap();
+    let mut state = State {
+        context: Some("remote".into()),
+        items: Arc::new(items),
+        ..State::default()
+    };
+    state.filter();
+    let i18n = I18n::new(Language::English);
+    let mut ui = iced_test::Simulator::with_size(
+        iced::Settings::default(),
+        (920., 350.),
+        panel(&state, &i18n, false),
+    );
+    ui.click(iced::widget::Id::new("docker-filter")).unwrap();
+    ui.simulate(
+        [Named::Tab, Named::Tab, Named::Enter]
+            .map(|key| iced_test::simulator::press_key(Key::Named(key), None)),
+    );
+    assert!(
+        ui.into_messages().any(|event| {
+            matches!(event, Event::RowAction(id, Action::Logs) if id == "worker-id")
+        })
+    );
+}
+
+#[test]
+fn container_status_aligns_under_its_heading_with_space_for_actions() {
+    use crate::i18n::{I18n, Language};
+    let items = adapter::parse(
+        Kind::Containers,
+        r#"{"ID":"worker-id","Names":"worker","State":"paused"}"#,
+    )
+    .unwrap();
+    let mut state = State {
+        context: Some("remote".into()),
+        items: Arc::new(items),
+        ..State::default()
+    };
+    state.filter();
+    let i18n = I18n::new(Language::English);
+    for width in [390., 1200.] {
+        let mut ui = iced_test::Simulator::with_size(
+            iced::Settings::default(),
+            (width, 350.),
+            panel(&state, &i18n, false),
+        );
+        let heading = ui
+            .find(i18n.text(Key::DockerStatus))
+            .unwrap()
+            .visible_bounds()
+            .unwrap();
+        let label = ui
+            .find(i18n.text(Key::DockerStatePaused))
+            .unwrap()
+            .visible_bounds()
+            .unwrap();
+        assert!(
+            (label.x - heading.x - 11.).abs() < 10.,
+            "{heading:?} {label:?}"
+        );
+    }
+}
+
+#[test]
+fn compose_service_logs_keep_project_service_and_container_scopes() {
+    let first = r#"{"ID":"a","Project":"demo","Service":"worker","Name":"worker-1","State":"running","Health":"healthy"}"#;
+    let second = r#"{"ID":"b","Project":"demo","Service":"worker","Name":"worker-2","State":"exited","ExitCode":1}"#;
+    let foreign = r#"{"ID":"x","Project":"other","Service":"worker","Name":"other-worker","State":"running"}"#;
+    let output = format!("{second}\n{first}\n{foreign}");
+    let rows = compose::parse("demo", &output).unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(
+        rows[0]
+            .members
+            .iter()
+            .map(|member| member.id.as_str())
+            .collect::<Vec<_>>(),
+        ["a", "b"]
+    );
+    let array = format!("[{first},{second}]");
+    assert_eq!(compose::parse("demo", &array).unwrap()[0].members.len(), 2);
+    assert_eq!(rows[0].members[1].exit_code, 1);
+    assert!(rows[0].members[1].health.is_empty());
+
+    let mut state = State {
+        kind: Kind::Compose,
+        context: Some("remote".into()),
+        selected: Some("demo".into()),
+        services: Services {
+            result: Some(Ok(Arc::new(rows))),
+            ..Services::default()
+        },
+        ..State::default()
+    };
+    let root = Path::new(".");
+    let _ = state.update(
+        Event::ServiceLogs("worker".into(), Some("x".into())),
+        root,
+        false,
+    );
+    assert!(state.output.is_none());
+    let _ = state.update(Event::ServiceLogs("worker".into(), None), root, false);
+    let request = &state.output.as_ref().unwrap().request;
+    assert_eq!(request.name, "worker");
+    assert_eq!(
+        request.args,
+        [
+            "compose",
+            "--project-name",
+            "demo",
+            "logs",
+            "--no-color",
+            "--tail",
+            "500",
+            "--",
+            "worker"
+        ]
+    );
+    let _ = state.update(Event::Dismiss, root, false);
+    let _ = state.update(
+        Event::ServiceLogs("worker".into(), Some("b".into())),
+        root,
+        false,
+    );
+    let request = &state.output.as_ref().unwrap().request;
+    assert_eq!(request.name, "worker-2");
+    assert_eq!(
+        request.args,
+        ["container", "logs", "--tail", "500", "--", "b"]
+    );
+}
+
+#[test]
+fn retry_reads_the_same_connection_and_restores_the_filtered_view() {
+    let root = Path::new(".");
+    let mut state = State {
+        context: Some("remote".into()),
+        query: "worker".into(),
+        filter: Filter::Stopped,
+        connected: true,
+        ..State::default()
+    };
+    state.list_failed(Error::Unavailable);
+    assert!(!state.connected);
+    assert!(state.items.is_empty());
+    let _ = state.update(Event::Refresh, root, false);
+    assert_eq!(state.context.as_deref(), Some("remote"));
+    assert!(state.loading_inventory());
+    let request = state.request;
+    let rows = adapter::parse(
+        Kind::Containers,
+        r#"{"ID":"b","Names":"worker","State":"exited"}"#,
+    )
+    .unwrap();
+    let _ = state.update(Event::Listed(request, Ok(Arc::new(rows))), root, false);
+    assert!(state.connected);
+    assert!(state.connection_error.is_none());
+    assert_eq!(state.query, "worker");
+    assert_eq!(state.filter, Filter::Stopped);
+    assert_eq!(state.filtered, [0]);
 }
 
 #[test]

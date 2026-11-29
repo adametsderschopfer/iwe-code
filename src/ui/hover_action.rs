@@ -7,7 +7,11 @@ use iced::{
     advanced::{
         Clipboard, Layout, Shell, Widget, layout, mouse, overlay,
         renderer::{self, Renderer as _},
-        widget::{Operation, Tree, tree},
+        widget::{
+            Operation, Tree,
+            operation::{self, focusable},
+            tree,
+        },
     },
     window,
 };
@@ -21,12 +25,30 @@ pub(crate) fn trailing<'a, Message: 'a>(
     Element::new(Trailing {
         children: [content.into(), action.into()],
         animate,
+        reserve: false,
+        selected: false,
+    })
+}
+
+/// Keep columns aligned while a row action is hidden.
+pub(crate) fn reserved_trailing<'a, Message: 'a>(
+    content: impl Into<Element<'a, Message>>,
+    action: impl Into<Element<'a, Message>>,
+    selected: bool,
+) -> Element<'a, Message> {
+    Element::new(Trailing {
+        children: [content.into(), action.into()],
+        animate: false,
+        reserve: true,
+        selected,
     })
 }
 
 struct Trailing<'a, Message> {
     children: [Element<'a, Message>; 2],
     animate: bool,
+    reserve: bool,
+    selected: bool,
 }
 
 struct State {
@@ -78,11 +100,16 @@ impl<Message> Widget<Message, Theme, Renderer> for Trailing<'_, Message> {
             &layout::Limits::new(Size::ZERO, limits.max()),
         );
         let progress = tree.state.downcast_ref::<State>().progress;
-        let reserved = (action.size().width + GAP) * progress;
+        let reserved = (action.size().width + GAP) * if self.reserve { 1. } else { progress };
+        let content_limits = if self.reserve {
+            limits.shrink(Size::new(reserved, 0.))
+        } else {
+            limits.width((width - reserved).max(0.))
+        };
         let content = self.children[0].as_widget_mut().layout(
             &mut tree.children[0],
             renderer,
-            &limits.width((width - reserved).max(0.)),
+            &content_limits,
         );
         let height = content.size().height.max(action.size().height);
         let action_y = (height - action.size().height) / 2.;
@@ -120,15 +147,26 @@ impl<Message> Widget<Message, Theme, Renderer> for Trailing<'_, Message> {
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
-        let state = tree.state.downcast_mut::<State>();
         let visible = layout.bounds().intersection(viewport);
         let active = visible.is_some_and(|bounds| cursor.is_over(bounds));
+        let focused = self.reserve && !active && !self.selected && {
+            let mut count = focusable::count();
+            self.operate(
+                tree,
+                layout,
+                renderer,
+                &mut operation::black_box(&mut count),
+            );
+            matches!(count.finish(), operation::Outcome::Some(count) if count.focused.is_some())
+        };
+        let reveal = active || focused || self.selected;
+        let state = tree.state.downcast_mut::<State>();
         let now = match event {
             Event::Window(window::Event::RedrawRequested(now)) => *now,
             _ => Instant::now(),
         };
-        if active != state.animation.value() {
-            state.animation.go_mut(active, now);
+        if reveal != state.animation.value() {
+            state.animation.go_mut(reveal, now);
             shell.request_redraw();
         }
         let redraw = matches!(event, Event::Window(window::Event::RedrawRequested(_)));
@@ -136,11 +174,13 @@ impl<Message> Widget<Message, Theme, Renderer> for Trailing<'_, Message> {
             let progress = if self.animate {
                 state.animation.interpolate(0., 1., now)
             } else {
-                f32::from(active)
+                f32::from(reveal)
             };
             if progress != state.progress {
                 state.progress = progress;
-                shell.invalidate_layout();
+                if !self.reserve {
+                    shell.invalidate_layout();
+                }
                 shell.request_redraw();
             }
             if self.animate && state.animation.is_animating(now) {
@@ -192,12 +232,16 @@ impl<Message> Widget<Message, Theme, Renderer> for Trailing<'_, Message> {
         {
             return mouse::Interaction::None;
         }
+        let show_actions =
+            !self.reserve || self.selected || tree.state.downcast_ref::<State>().progress > 0.;
         self.children
             .iter()
             .zip(&tree.children)
             .zip(layout.children())
+            .enumerate()
             .rev()
-            .map(|((child, tree), layout)| {
+            .filter(|(index, _)| *index == 0 || show_actions)
+            .map(|(_, ((child, tree), layout))| {
                 child
                     .as_widget()
                     .mouse_interaction(tree, layout, cursor, viewport, renderer)
@@ -219,14 +263,17 @@ impl<Message> Widget<Message, Theme, Renderer> for Trailing<'_, Message> {
         let Some(clip) = layout.bounds().intersection(viewport) else {
             return;
         };
+        let show_actions =
+            !self.reserve || self.selected || tree.state.downcast_ref::<State>().progress > 0.;
         renderer.with_layer(clip, |renderer| {
-            for ((child, tree), layout) in self
+            for (index, ((child, tree), layout)) in self
                 .children
                 .iter()
                 .zip(&tree.children)
                 .zip(layout.children())
+                .enumerate()
             {
-                if layout.bounds().intersects(&clip) {
+                if (index == 0 || show_actions) && layout.bounds().intersects(&clip) {
                     child
                         .as_widget()
                         .draw(tree, renderer, theme, style, layout, cursor, &clip);

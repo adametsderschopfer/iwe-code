@@ -40,21 +40,33 @@ The application has no module store. Users install external modules from local p
 Open **Docker** on the vertical toolbar. Choose a connection above the resource list. IWE reads
 existing Docker CLI contexts. The initial selection follows the current Docker context. Choose **Add
 SSH connection** to save another named context. Docker uses your existing SSH configuration.
-Changing the panel selection only changes the connection used by IWE. The panel reports when the
-local Docker socket or named pipe stops accepting connections. It lists resources automatically when
-Docker becomes available again.
+Changing the panel selection only changes the connection used by IWE. The panel shows the connection
+status beside its name. IWE shows a message in place of the list when Docker is unavailable. Choose
+**Retry** to check the same connection immediately. IWE restores the current list and filters after
+a successful check.
 
-Git and Docker share a 42-pixel toolbar with 16-pixel icons. Use the icons on the left to select a
-resource type. Clicking the active resource or tab preserves its current view. Hover over an icon to
-see its name. A slow load shows a message at the bottom of the list. Revisiting a section displays
-its last results while Docker refreshes them. Changing connections clears these results. The
-adjacent list shows matching resources and their count. Select a row to open **Properties** with the
-available actions. Thin dividers separate the sections. Each section scrolls independently. In a
-narrow panel, properties occupy the list area. In wider panels, drag the divider to resize the
-properties. Container properties initially use 30% of the space beside the navigation. Click the
-image name in container properties to reveal the exact image in the inventory. In image properties,
-open **Containers** to see running containers created from that image. Click a container in the tab
-to reveal it in the inventory. Use **Back to list** to return to the filtered results.
+Choose a resource type on the left. A wide Docker panel shows icons and labels. A narrow panel shows
+icons and tooltips. Clicking the active resource type preserves its current view. A slow load shows
+a message at the bottom of the list. Revisiting a section displays its last results while Docker
+refreshes them. Changing connections clears these results. The adjacent list shows matching
+resources and their count. Select a row to open **Properties** with the available actions. Thin
+dividers separate the sections. Each section scrolls independently. In a narrow panel, properties
+occupy the list area. In wider panels, drag the divider to resize the properties. Container
+properties initially use 30% of the space beside the navigation. Click the image name in container
+properties to reveal the exact image in the inventory. In image properties, open **Containers** to
+see running containers created from that image. Click a container in the tab to reveal it in the
+inventory. Use **Back to list** to return to the filtered results and scroll position.
+
+In **Containers**, use the status filters with search. A search without matches offers **Reset
+filters**. An empty container list offers **Create container**. Hover over, select, or focus a row
+to show **Logs** and the available start or resume action. Use the row menu to reach other actions.
+The row shows start and resume progress or an error. Closing a log dialog returns focus to the row
+or control that opened it.
+
+In **Compose**, select a project to see **Services** in its properties. Each service shows how many
+of its containers are running. Expand a service to see each container's state and any health check
+result Docker reports. Choose **Service logs** for all containers in that service. Choose **Logs**
+on a container to read that container's output.
 
 In **Compose**, right-click a project and choose **Relationships**, or open **Relationships** from
 its **Properties**. The diagram shows the project's containers and their images, networks, and

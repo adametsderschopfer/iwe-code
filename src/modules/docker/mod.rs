@@ -1,6 +1,7 @@
 //! Coordinate Docker connections, resource lists and explicit operations.
 
 mod adapter;
+mod compose;
 mod container;
 mod graph;
 mod model;
@@ -11,8 +12,12 @@ mod view;
 use crate::i18n::Key;
 use adapter::Error;
 use iced::{Point, Task};
-use model::{Action, Item, Kind};
-use std::{collections::BTreeMap, path::Path, sync::Arc};
+use model::{Action, Filter, Item, Kind};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::Path,
+    sync::Arc,
+};
 pub(crate) use view::{overlay, panel};
 
 const PAGE: usize = 40;
@@ -62,6 +67,10 @@ pub(crate) enum Event {
     Kind(Kind),
     Listed(u64, Result<Arc<Vec<Item>>, Error>),
     Search(String),
+    Filter(Filter),
+    ClearFilters,
+    ScrollList(f32),
+    Focus(iced::widget::Id),
     MoreRows(Kind, usize),
     Select(String),
     BackToList,
@@ -77,8 +86,14 @@ pub(crate) enum Event {
     OpenContainer(String),
     Linked(u64, Kind, Result<(Arc<Vec<Item>>, String), Error>),
     Menu(String, Point),
+    MoveMenu(bool),
+    ActivateMenu,
     Dismiss,
     Act(Action),
+    RowAction(String, Action),
+    ServicesLoaded(u64, Result<Arc<Vec<compose::Service>>, Error>),
+    ToggleService(String),
+    ServiceLogs(String, Option<String>),
     Value(String),
     Extra(String),
     ContainerField(container::Field, String),
@@ -98,6 +113,20 @@ struct Draft {
     extra: String,
     target: Option<String>,
     container: container::Options,
+}
+
+#[derive(Default)]
+struct Services {
+    request: u64,
+    loading: Option<iced::task::Handle>,
+    result: Option<Result<Arc<Vec<compose::Service>>, Error>>,
+    expanded: BTreeSet<String>,
+}
+
+struct RowOperation {
+    target: String,
+    action: Action,
+    failed: bool,
 }
 
 impl Draft {
@@ -126,7 +155,9 @@ pub(crate) struct State {
     inventory_request: Option<u64>,
     filtered: Vec<usize>,
     query: String,
+    filter: Filter,
     extra_batches: usize,
+    list_scroll: f32,
     properties_width: Option<f32>,
     project_graph: Option<graph::Project>,
     show_running: bool,
@@ -134,14 +165,18 @@ pub(crate) struct State {
     running_batches: usize,
     selected: Option<String>,
     menu: Option<(String, Point)>,
+    menu_index: Option<usize>,
     draft: Option<Draft>,
     pending_form: Option<Draft>,
     started: Option<std::time::Instant>,
     busy: Option<Key>,
     error: Option<Error>,
     connection_error: Option<Error>,
+    connected: bool,
     output: Option<output::Dialog>,
     completed: Option<Action>,
+    services: Services,
+    row_operation: Option<RowOperation>,
 }
 
 impl State {
@@ -166,6 +201,10 @@ impl State {
         *self = Self {
             registry: std::mem::take(&mut self.registry),
             request: self.request + 1,
+            services: Services {
+                request: self.services.request + 1,
+                ..Services::default()
+            },
             ..Default::default()
         };
     }
@@ -200,7 +239,7 @@ impl State {
             .items
             .iter()
             .enumerate()
-            .filter(|(_, item)| item.search.contains(&query))
+            .filter(|(_, item)| item.search.contains(&query) && self.filter.matches(&item.state))
             .map(|(i, _)| i)
             .collect();
         self.extra_batches = self
@@ -215,6 +254,10 @@ impl State {
         self.menu = None;
         self.draft = None;
         self.completed = None;
+        self.services = Services {
+            request: self.services.request + 1,
+            ..Services::default()
+        };
     }
     fn list_failed(&mut self, error: Error) {
         if let Some(project) = &mut self.project_graph {
@@ -224,6 +267,7 @@ impl State {
         if matches!(error, Error::Stopped | Error::Unavailable | Error::Missing) {
             self.inventories.clear();
             self.connection_error = Some(error);
+            self.connected = false;
             self.items = Arc::default();
             self.clear_selection();
             self.filter();
@@ -285,6 +329,24 @@ impl State {
             move |result| Event::RunningLoaded(id, result),
         )
     }
+    fn load_services(&mut self, root: &Path) -> Task<Event> {
+        let (Some(context), Some(project)) = (self.context.clone(), self.selected.clone()) else {
+            return Task::none();
+        };
+        if self.kind != Kind::Compose || self.services.loading.is_some() {
+            return Task::none();
+        }
+        self.services.request += 1;
+        let id = self.services.request;
+        let root = root.to_owned();
+        let (task, handle) = Task::perform(
+            async move { compose::load(&context, &root, &project).await.map(Arc::new) },
+            move |result| Event::ServicesLoaded(id, result),
+        )
+        .abortable();
+        self.services.loading = Some(handle.abort_on_drop());
+        task
+    }
     fn reveal_link(&mut self, kind: Kind, items: Arc<Vec<Item>>, id: String) -> Task<Event> {
         let Some(index) = items.iter().position(|row| row.id == id) else {
             self.error = Some(Error::NotFound);
@@ -295,6 +357,7 @@ impl State {
         self.kind = kind;
         self.set_inventory(items);
         self.query.clear();
+        self.filter = Filter::All;
         self.filter();
         self.extra_batches = index / PAGE;
         self.selected = Some(id);
@@ -306,6 +369,9 @@ impl State {
         self.inventories.clear();
         self.context = Some(name);
         self.connection_error = None;
+        self.connected = false;
+        self.row_operation = None;
+        self.list_scroll = 0.;
         self.items = Arc::default();
         self.clear_selection();
         self.filter();
@@ -320,6 +386,18 @@ impl State {
     }
 
     pub(crate) fn update(&mut self, event: Event, root: &Path, terminal: bool) -> Task<Event> {
+        if let Event::ServicesLoaded(id, result) = event {
+            if id == self.services.request {
+                self.services.loading = None;
+                if let Ok(services) = &result {
+                    self.services
+                        .expanded
+                        .retain(|name| services.iter().any(|service| &service.name == name));
+                }
+                self.services.result = Some(result);
+            }
+            return Task::none();
+        }
         if let Event::Registry(e) = event {
             if matches!(
                 e,
@@ -384,12 +462,23 @@ impl State {
                 match result {
                     Ok(items) => {
                         self.connection_error = None;
+                        self.connected = true;
                         self.set_inventory(items);
+                        if self.row_operation.as_ref().is_some_and(|operation| {
+                            operation.failed
+                                && self.find(Some(&operation.target)).is_none_or(|item| {
+                                    Action::quick(&item.state) != Some(operation.action)
+                                })
+                        }) {
+                            self.row_operation = None;
+                        }
                         self.filter();
                         if self.selected.is_some() && self.selected().is_none() {
                             self.clear_selection();
                         } else if self.show_running {
                             return self.load_running(root);
+                        } else {
+                            return self.load_services(root);
                         }
                     }
                     Err(error) => self.list_failed(error),
@@ -436,8 +525,28 @@ impl State {
             Event::Finished(id, action, result) if id == self.request => {
                 let form = self.pending_form.take();
                 self.busy = None;
+                if let Some(operation) = &mut self.row_operation
+                    && operation.action == action
+                    && !operation.failed
+                {
+                    match result {
+                        Ok(()) => self.row_operation = None,
+                        Err(error)
+                            if !matches!(
+                                error,
+                                Error::Stopped | Error::Missing | Error::Unavailable
+                            ) =>
+                        {
+                            operation.failed = true;
+                            return Task::none();
+                        }
+                        Err(_) => self.row_operation = None,
+                    }
+                }
                 match result {
-                    Err(error @ (Error::Stopped | Error::Missing)) => self.list_failed(error),
+                    Err(error @ (Error::Stopped | Error::Missing | Error::Unavailable)) => {
+                        self.list_failed(error)
+                    }
                     Err(error) => {
                         self.error = Some(error);
                         self.draft = form;
@@ -468,8 +577,22 @@ impl State {
             }
             Event::Search(query) => {
                 self.query = query;
-                self.extra_batches = 0;
-                self.filter();
+                return self.apply_filters();
+            }
+            Event::Filter(filter) if self.kind == Kind::Containers && self.filter != filter => {
+                self.filter = filter;
+                return self.apply_filters();
+            }
+            Event::ClearFilters => {
+                self.query.clear();
+                self.filter = Filter::All;
+                return self.apply_filters();
+            }
+            Event::ScrollList(y) => {
+                self.list_scroll = y;
+            }
+            Event::Focus(id) => {
+                return iced::widget::operation::focus(id);
             }
             Event::ResizeProperties(width) if width.is_finite() => {
                 self.properties_width = Some(width)
@@ -510,6 +633,9 @@ impl State {
                 self.items = self.inventories.get(&kind).cloned().unwrap_or_default();
                 self.extra_batches = 0;
                 self.query.clear();
+                self.filter = Filter::All;
+                self.list_scroll = 0.;
+                self.row_operation = None;
                 self.clear_selection();
                 self.filter();
                 return self.list(root);
@@ -626,14 +752,51 @@ impl State {
             }
             Event::Menu(id, point) if self.items.iter().any(|item| item.id == id) => {
                 self.menu = Some((id, point));
+                self.menu_index = None;
             }
-            Event::BackToList => self.clear_selection(),
+            Event::MoveMenu(next) => {
+                let count = self.menu_item_count(terminal);
+                if count > 0 {
+                    self.menu_index = Some(self.menu_index.map_or(
+                        if next { 0 } else { count - 1 },
+                        |index| {
+                            if next {
+                                (index + 1) % count
+                            } else {
+                                (index + count - 1) % count
+                            }
+                        },
+                    ));
+                }
+            }
+            Event::ActivateMenu => {
+                if let Some((id, _)) = &self.menu
+                    && let Some(item) = self.find(Some(id))
+                {
+                    let index = self.menu_index.unwrap_or(0);
+                    let graph = usize::from(self.kind == Kind::Compose);
+                    if graph == 1 && index == 0 {
+                        return self.update(Event::ProjectGraph(id.clone()), root, terminal);
+                    }
+                    if let Some(&action) =
+                        Action::actions(self.kind, item, terminal).get(index - graph)
+                    {
+                        return self.update(Event::Act(action), root, terminal);
+                    }
+                }
+            }
+            Event::BackToList => {
+                let target = self.selected.clone();
+                self.clear_selection();
+                return self.restore_list(target.as_deref());
+            }
             Event::Select(id)
                 if self.selected.as_ref() != Some(&id)
                     && self.items.iter().any(|item| item.id == id) =>
             {
                 self.clear_selection();
                 self.selected = Some(id);
+                return self.load_services(root);
             }
             Event::Act(action) => {
                 let target = self
@@ -641,39 +804,35 @@ impl State {
                     .take()
                     .map(|(id, _)| id)
                     .or_else(|| self.selected.clone());
-                let available = self.find(target.as_deref()).is_some_and(|item| {
-                    Action::actions(self.kind, item, terminal).contains(&action)
-                });
-                if action != Action::AddContext
-                    && (self.connection_error.is_some()
-                        || self.context.is_none()
-                        || action != self.kind.create()
-                            && !(self.kind == Kind::Images && action == Action::Build)
-                            && !available)
-                {
-                    return Task::none();
+                return self.act(action, target, root, terminal);
+            }
+            Event::RowAction(id, action)
+                if self.kind == Kind::Containers
+                    && !self.loading_inventory()
+                    && self.find(Some(&id)).is_some_and(|item| {
+                        action == Action::Logs || Action::quick(&item.state) == Some(action)
+                    }) =>
+            {
+                self.menu = None;
+                let task = self.act(action, Some(id.clone()), root, terminal);
+                if self.pending_form.as_ref().is_some_and(|form| {
+                    form.action == action && form.target.as_deref() == Some(id.as_str())
+                }) {
+                    self.row_operation = Some(RowOperation {
+                        target: id,
+                        action,
+                        failed: false,
+                    });
                 }
-                if matches!(action, Action::Inspect | Action::Logs) {
-                    return self.open_output(action, target.as_deref(), root);
+                return task;
+            }
+            Event::ToggleService(name) if self.service(&name).is_some() => {
+                if !self.services.expanded.remove(&name) {
+                    self.services.expanded.insert(name);
                 }
-                self.error = None;
-                if action == Action::Terminal {
-                    self.request += 1;
-                }
-                self.draft = Some(Draft {
-                    action,
-                    value: if action == Action::Terminal {
-                        "sh".into()
-                    } else {
-                        String::new()
-                    },
-                    extra: String::new(),
-                    target,
-                    container: Default::default(),
-                });
-                if matches!(action, Action::Start | Action::Resume) {
-                    return self.submit(root);
-                }
+            }
+            Event::ServiceLogs(name, member) => {
+                return self.service_logs(&name, member.as_deref(), root);
             }
             Event::Value(value) => {
                 if let Some(draft) = &mut self.draft {
@@ -720,6 +879,137 @@ impl State {
             }
             Event::Submit => return self.submit(root),
             _ => {}
+        }
+        Task::none()
+    }
+
+    fn apply_filters(&mut self) -> Task<Event> {
+        self.extra_batches = 0;
+        self.list_scroll = 0.;
+        self.filter();
+        if self.selected.as_ref().is_some_and(|id| {
+            !self
+                .filtered
+                .iter()
+                .any(|&index| &self.items[index].id == id)
+        }) {
+            self.clear_selection();
+        }
+        iced::widget::operation::scroll_to(
+            view::ROWS,
+            iced::widget::operation::AbsoluteOffset { x: 0., y: 0. },
+        )
+    }
+
+    fn menu_item_count(&self, terminal: bool) -> usize {
+        self.menu
+            .as_ref()
+            .and_then(|(id, _)| self.find(Some(id)))
+            .map_or(0, |item| {
+                Action::actions(self.kind, item, terminal).len()
+                    + usize::from(self.kind == Kind::Compose)
+            })
+    }
+
+    fn restore_list(&self, target: Option<&str>) -> Task<Event> {
+        use iced::widget::operation;
+        let id = target
+            .filter(|target| {
+                self.filtered
+                    .iter()
+                    .take((self.extra_batches + 1) * PAGE)
+                    .any(|&index| self.items[index].id == *target)
+            })
+            .map_or_else(|| view::FILTER.into(), view::row_id);
+        Task::batch([
+            operation::scroll_to(
+                view::ROWS,
+                operation::AbsoluteOffset {
+                    x: 0.,
+                    y: self.list_scroll,
+                },
+            ),
+            operation::focus(id),
+        ])
+    }
+
+    fn service(&self, name: &str) -> Option<&compose::Service> {
+        self.services
+            .result
+            .as_ref()?
+            .as_ref()
+            .ok()?
+            .iter()
+            .find(|service| service.name == name)
+    }
+
+    fn service_logs(&mut self, name: &str, id: Option<&str>, root: &Path) -> Task<Event> {
+        let (Some(project), Some(service)) = (self.selected.as_deref(), self.service(name)) else {
+            return Task::none();
+        };
+        if self.kind != Kind::Compose || self.connection_error.is_some() {
+            return Task::none();
+        }
+        let member = match id {
+            Some(id) => {
+                let Some(member) = service.members.iter().find(|member| member.id == id) else {
+                    return Task::none();
+                };
+                Some(member)
+            }
+            None => None,
+        };
+        self.read_output(
+            output::Request {
+                action: Action::Logs,
+                name: member.map_or_else(|| name.to_owned(), |member| member.name.clone()),
+                args: compose::log_args(project, name, member),
+                origin: Some(output::Origin::Control(view::service_log_id(name, id))),
+            },
+            root,
+        )
+    }
+
+    fn act(
+        &mut self,
+        action: Action,
+        target: Option<String>,
+        root: &Path,
+        terminal: bool,
+    ) -> Task<Event> {
+        let available = self
+            .find(target.as_deref())
+            .is_some_and(|item| Action::actions(self.kind, item, terminal).contains(&action));
+        if action != Action::AddContext
+            && (self.connection_error.is_some()
+                || self.context.is_none()
+                || action != self.kind.create()
+                    && !(self.kind == Kind::Images && action == Action::Build)
+                    && !available)
+        {
+            return Task::none();
+        }
+        if matches!(action, Action::Inspect | Action::Logs) {
+            return self.open_output(action, target.as_deref(), root);
+        }
+        self.error = None;
+        self.row_operation = None;
+        if action == Action::Terminal {
+            self.request += 1;
+        }
+        self.draft = Some(Draft {
+            action,
+            value: if action == Action::Terminal {
+                "sh".into()
+            } else {
+                String::new()
+            },
+            extra: String::new(),
+            target,
+            container: Default::default(),
+        });
+        if matches!(action, Action::Start | Action::Resume) {
+            return self.submit(root);
         }
         Task::none()
     }
