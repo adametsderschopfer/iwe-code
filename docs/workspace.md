@@ -415,13 +415,14 @@ grammar, which also handles C declarations. C# highlighting covers `.cs` and `.c
 extensions also work in uppercase, with `.C` specifically selecting C++ instead of C.
 
 The project tree uses 24-pixel rows, 14-pixel text, 16-pixel icons, and 20-pixel nesting steps,
-following the supplied JetBrains reference. Each row centers its name and icon. Folders show
-separate expansion arrows and folder icons. Recognized Python packages show a package marker.
-Selecting a folder highlights its row without closing the source preview. Long filenames remain
-complete and scroll horizontally. File-type icons also appear beside changed files in Git. The
-active working file stays highlighted in project files and uncommitted files when selecting a
-folder. File highlights span the available row width and follow panel resizing. Commit-file lists
-highlight the active file only when its repository and revision match the selected commit.
+following the supplied JetBrains reference. Each row centers its name and icon. Hover over a file or
+folder to highlight its row. Folders show separate expansion arrows and folder icons. Recognized
+Python packages show a package marker. Selecting a folder highlights its row without closing the
+source preview. Long filenames remain complete and scroll horizontally. File-type icons also appear
+beside changed files in Git. The active working file stays highlighted in project files and
+uncommitted files when selecting a folder. File highlights span the available row width and follow
+panel resizing. Commit-file lists highlight the active file only when its repository and revision
+match the selected commit.
 
 Git decorations color modified and renamed filenames cyan. Added and untracked filenames appear
 green. Deleted files and conflicts appear red. Status letters and folder dots are absent. Commit

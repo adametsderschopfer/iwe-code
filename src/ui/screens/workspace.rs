@@ -1501,25 +1501,35 @@ fn file_tree<'a>(
             }
             let preview_mode = !entry.directory && app.workspace.preferences.preview_tab;
             let item: Element<'_, Message> = if preview_mode {
-                widget::mouse_area(container(item).padding([0, 6]).width(Length::Fill).style(
-                    move |theme| {
-                        let style = crate::ui::theme::tree_item(active)(
-                            theme,
-                            iced::widget::button::Status::Active,
-                        );
-                        container::Style {
-                            background: style.background,
-                            text_color: Some(style.text_color),
-                            ..Default::default()
-                        }
-                    },
-                ))
-                .on_press(Message::Files(crate::app::files::Event::Preview(
-                    entry.path.clone(),
-                )))
-                .on_double_click(event)
-                .interaction(iced::mouse::Interaction::Pointer)
-                .into()
+                let background = |status| {
+                    container(space())
+                        .width(Length::Fill)
+                        .height(Length::Fill)
+                        .style(move |theme| {
+                            let style = theme::tree_item(active)(theme, status);
+                            container::Style {
+                                background: style.background,
+                                border: style.border,
+                                ..Default::default()
+                            }
+                        })
+                };
+                let idle = background(button::Status::Active);
+                let background = if active {
+                    idle.into()
+                } else {
+                    widget::hover(idle, background(button::Status::Hovered))
+                };
+                let row = widget::Stack::new()
+                    .push(container(item).padding([0, 6]).width(Length::Fill))
+                    .push_under(background);
+                mouse_area(row)
+                    .on_press(Message::Files(crate::app::files::Event::Preview(
+                        entry.path.clone(),
+                    )))
+                    .on_double_click(event)
+                    .interaction(iced::mouse::Interaction::Pointer)
+                    .into()
             } else {
                 button(item)
                     .on_press(event)

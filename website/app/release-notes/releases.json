@@ -3175,6 +3175,16 @@
     "source": null,
     "items": [
       {
+        "id": "project-file-hover-preview",
+        "category": "fixed",
+        "text": {
+          "en": "Project files highlight on hover when preview tabs are enabled.",
+          "ru": "Файлы проекта подсвечиваются при наведении, если включены вкладки предварительного просмотра.",
+          "es": "Los archivos del proyecto se resaltan al pasar el cursor con las pestañas de vista previa activadas."
+        },
+        "sources": ["src/ui/screens/workspace.rs"]
+      },
+      {
         "id": "docker-panel-workflow",
         "category": "changed",
         "text": {

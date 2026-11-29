@@ -287,6 +287,39 @@ fn file_tree_centers_names_inside_each_row() {
 }
 
 #[test]
+fn file_tree_highlights_files_on_hover_with_or_without_preview_tabs() {
+    use iced::{Event as UiEvent, Point, mouse};
+
+    let mut app = app();
+    directory(&mut app, "/project", vec![entry("/project/main.rs", false)]);
+    let snapshot = tempfile::tempdir().unwrap();
+    for preview_tab in [false, true] {
+        app.workspace.preferences.preview_tab = preview_tab;
+        let mut ui =
+            iced_test::Simulator::with_size(iced::Settings::default(), (1080., 720.), app.view());
+        let row = ui
+            .find(iced::widget::Id::new("file-tree-/project/main.rs"))
+            .unwrap()
+            .visible_bounds()
+            .unwrap();
+        let idle = snapshot.path().join(format!("idle-{preview_tab}"));
+        let outside_row = Point::new(row.center_x(), row.y + row.height + 2.);
+        let inside_row = Point::new(row.x + row.width - 8., row.center_y());
+        let mut move_to = |position| {
+            ui.point_at(position);
+            ui.simulate([UiEvent::Mouse(mouse::Event::CursorMoved { position })]);
+            ui.snapshot(&iced::Theme::Dark)
+                .unwrap()
+                .matches_hash(&idle)
+                .unwrap()
+        };
+        assert!(move_to(outside_row));
+        assert!(!move_to(inside_row), "preview_tab={preview_tab}");
+        assert!(move_to(outside_row));
+    }
+}
+
+#[test]
 fn compact_tree_keeps_full_filenames_and_folder_selection() {
     let mut app = app();
     let long_name = "a_very_long_component_filename_that_must_remain_complete.tsx";
