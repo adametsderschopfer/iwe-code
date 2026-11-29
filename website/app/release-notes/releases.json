@@ -3168,7 +3168,7 @@
     ]
   },
   {
-    "version": "unreleased",
+    "version": "1.6.5",
     "status": "prepared",
     "publishedAt": null,
     "tags": [],
@@ -3250,5 +3250,13 @@
         "sources": ["Cargo.toml", "Cargo.lock", "src/infrastructure/updates/mod.rs"]
       }
     ]
+  },
+  {
+    "version": "unreleased",
+    "status": "prepared",
+    "publishedAt": null,
+    "tags": [],
+    "source": null,
+    "items": []
   }
 ]
