@@ -3168,6 +3168,90 @@
     ]
   },
   {
+    "version": "1.6.5",
+    "status": "released",
+    "publishedAt": "2026-11-29T18:29:07Z",
+    "tags": ["v1.6.5"],
+    "source": "d19886bfee5967e5312f1b228c76f9dceea9b02e",
+    "items": [
+      {
+        "id": "space-settings-hover",
+        "category": "changed",
+        "text": {
+          "en": "The settings button slides in when you hover over a space.",
+          "ru": "Кнопка настроек выезжает при наведении на пространство.",
+          "es": "El botón de configuración se desliza al pasar el cursor sobre un espacio."
+        },
+        "sources": ["src/ui/screens/workspace.rs"]
+      },
+      {
+        "id": "markdown-preview-selection",
+        "category": "added",
+        "text": {
+          "en": "Select and copy text in the Markdown preview.",
+          "ru": "Выделяйте и копируйте текст в предпросмотре Markdown.",
+          "es": "Selecciona y copia texto en la vista previa de Markdown."
+        },
+        "sources": ["src/ui/markdown/mod.rs", "src/ui/markdown/selection.rs"]
+      },
+      {
+        "id": "drag-projects-between-spaces",
+        "category": "added",
+        "text": {
+          "en": "Drag projects between spaces in the sidebar.",
+          "ru": "Перетаскивайте проекты между пространствами в боковой панели.",
+          "es": "Arrastra proyectos entre espacios en la barra lateral."
+        },
+        "sources": ["src/ui/reorder/mod.rs", "src/app/spaces.rs"]
+      },
+      {
+        "id": "workspace-themes",
+        "category": "added",
+        "text": {
+          "en": "Choose a theme and its light or dark variant in General settings. Import themes from JSON files.",
+          "ru": "Выбирайте тему и её светлый или тёмный вариант в общих настройках. Импортируйте темы из файлов JSON.",
+          "es": "Elige un tema y su variante clara u oscura en los ajustes generales. Importa temas desde archivos JSON."
+        },
+        "sources": [
+          "src/ui/screens/settings.rs",
+          "src/infrastructure/themes/mod.rs",
+          "docs/themes.md"
+        ]
+      },
+      {
+        "id": "islands-workspace-theme",
+        "category": "added",
+        "text": {
+          "en": "Choose Islands for a cooler workspace palette, rounded controls, and JetBrains Mono.",
+          "ru": "Выберите Islands для более холодной палитры, скруглённых элементов управления и шрифта JetBrains Mono.",
+          "es": "Elige Islands para usar una paleta más fría, controles redondeados y la fuente JetBrains Mono."
+        },
+        "sources": ["assets/themes/islands.json", "src/ui/theme/runtime.rs"]
+      },
+      {
+        "id": "closed-tab-cache-test-32-bit",
+        "category": "maintenance",
+        "text": {
+          "en": "The closed-tab cache test covers the memory limit on 32-bit Windows and Linux.",
+          "ru": "Тест кэша закрытых вкладок проверяет лимит памяти на 32-битных Windows и Linux.",
+          "es": "La prueba de pestañas cerradas verifica el límite de memoria en Windows y Linux de 32 bits."
+        },
+        "sources": ["src/app/tabs/tests.rs"],
+        "platforms": ["windows", "linux"]
+      },
+      {
+        "id": "ed25519-curve25519-security-update",
+        "category": "maintenance",
+        "text": {
+          "en": "Updated the signature verification library to address a security advisory.",
+          "ru": "Обновили библиотеку проверки подписей, чтобы устранить уязвимость.",
+          "es": "Actualizamos la biblioteca de verificación de firmas para corregir una vulnerabilidad."
+        },
+        "sources": ["Cargo.toml", "Cargo.lock", "src/infrastructure/updates/mod.rs"]
+      }
+    ]
+  },
+  {
     "version": "unreleased",
     "status": "prepared",
     "publishedAt": null,
@@ -3267,81 +3351,6 @@
           "src/modules/docker/view.rs",
           "src/modules/docker/view/services.rs"
         ]
-      },
-      {
-        "id": "space-settings-hover",
-        "category": "changed",
-        "text": {
-          "en": "The settings button slides in when you hover over a space.",
-          "ru": "Кнопка настроек выезжает при наведении на пространство.",
-          "es": "El botón de configuración se desliza al pasar el cursor sobre un espacio."
-        },
-        "sources": ["src/ui/screens/workspace.rs"]
-      },
-      {
-        "id": "markdown-preview-selection",
-        "category": "added",
-        "text": {
-          "en": "Select and copy text in the Markdown preview.",
-          "ru": "Выделяйте и копируйте текст в предпросмотре Markdown.",
-          "es": "Selecciona y copia texto en la vista previa de Markdown."
-        },
-        "sources": ["src/ui/markdown/mod.rs", "src/ui/markdown/selection.rs"]
-      },
-      {
-        "id": "drag-projects-between-spaces",
-        "category": "added",
-        "text": {
-          "en": "Drag projects between spaces in the sidebar.",
-          "ru": "Перетаскивайте проекты между пространствами в боковой панели.",
-          "es": "Arrastra proyectos entre espacios en la barra lateral."
-        },
-        "sources": ["src/ui/reorder/mod.rs", "src/app/spaces.rs"]
-      },
-      {
-        "id": "workspace-themes",
-        "category": "added",
-        "text": {
-          "en": "Choose a theme and its light or dark variant in General settings. Import themes from JSON files.",
-          "ru": "Выбирайте тему и её светлый или тёмный вариант в общих настройках. Импортируйте темы из файлов JSON.",
-          "es": "Elige un tema y su variante clara u oscura en los ajustes generales. Importa temas desde archivos JSON."
-        },
-        "sources": [
-          "src/ui/screens/settings.rs",
-          "src/infrastructure/themes/mod.rs",
-          "docs/themes.md"
-        ]
-      },
-      {
-        "id": "islands-workspace-theme",
-        "category": "added",
-        "text": {
-          "en": "Choose Islands for a cooler workspace palette, rounded controls, and JetBrains Mono.",
-          "ru": "Выберите Islands для более холодной палитры, скруглённых элементов управления и шрифта JetBrains Mono.",
-          "es": "Elige Islands para usar una paleta más fría, controles redondeados y la fuente JetBrains Mono."
-        },
-        "sources": ["assets/themes/islands.json", "src/ui/theme/runtime.rs"]
-      },
-      {
-        "id": "closed-tab-cache-test-32-bit",
-        "category": "maintenance",
-        "text": {
-          "en": "The closed-tab cache test covers the memory limit on 32-bit Windows and Linux.",
-          "ru": "Тест кэша закрытых вкладок проверяет лимит памяти на 32-битных Windows и Linux.",
-          "es": "La prueba de pestañas cerradas verifica el límite de memoria en Windows y Linux de 32 bits."
-        },
-        "sources": ["src/app/tabs/tests.rs"],
-        "platforms": ["windows", "linux"]
-      },
-      {
-        "id": "ed25519-curve25519-security-update",
-        "category": "maintenance",
-        "text": {
-          "en": "Updated the signature verification library to address a security advisory.",
-          "ru": "Обновили библиотеку проверки подписей, чтобы устранить уязвимость.",
-          "es": "Actualizamos la biblioteca de verificación de firmas para corregir una vulnerabilidad."
-        },
-        "sources": ["Cargo.toml", "Cargo.lock", "src/infrastructure/updates/mod.rs"]
       },
       {
         "id": "terminal-shell-profiles",
