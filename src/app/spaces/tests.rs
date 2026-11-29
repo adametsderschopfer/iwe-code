@@ -915,22 +915,33 @@ fn dragging_spaces_preserves_selection_collapsed_state_and_saved_order() {
         .unwrap()
         .visible_bounds()
         .unwrap();
-    let third = ui
-        .find(Id::new("space-project-2-0"))
-        .unwrap()
-        .visible_bounds()
-        .unwrap();
     ui.point_at(first.center());
     ui.simulate([Event::Mouse(mouse::Event::ButtonPressed(
         mouse::Button::Left,
     ))]);
-    // Move past the last group's midpoint, including its project rows.
-    let end = Point::new(third.center_x(), third.y + third.height - 1.);
+    let start = Point::new(first.center_x(), first.center_y() + 10.);
+    ui.point_at(start);
+    ui.simulate([Event::Mouse(mouse::Event::CursorMoved { position: start })]);
+    for index in 0..3 {
+        assert!(
+            ui.find(Id::from(format!("space-project-{index}-0")))
+                .is_err()
+        );
+    }
+    let third = ui
+        .find(Id::new("space-group-2"))
+        .unwrap()
+        .visible_bounds()
+        .unwrap();
+    let end = Point::new(third.center_x(), third.y + third.height + 12.);
     ui.point_at(end);
     ui.simulate([
         Event::Mouse(mouse::Event::CursorMoved { position: end }),
         Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)),
     ]);
+    assert!(ui.find(Id::new("space-project-0-0")).is_err());
+    assert!(ui.find(Id::new("space-project-1-0")).is_ok());
+    assert!(ui.find(Id::new("space-project-2-0")).is_ok());
     let messages = ui.into_messages().collect::<Vec<_>>();
     assert!(
         matches!(
@@ -961,6 +972,60 @@ fn dragging_spaces_preserves_selection_collapsed_state_and_saved_order() {
     let before = serde_json::to_value(&app.workspace).unwrap();
     let _ = app.update_space(Message::MoveSpace(99, 0));
     assert_eq!(serde_json::to_value(&app.workspace).unwrap(), before);
+}
+
+#[test]
+fn canceling_a_space_drag_restores_the_layout_and_leaves_pinned_projects_visible() {
+    use iced::{Event, Point, keyboard::key::Named, mouse, widget::Id, window};
+
+    let mut app = state(Language::English);
+    app.workspace
+        .create_space("First".into(), vec!["pinned".into(), "project".into()]);
+    app.workspace.spaces[0].projects[0].pinned = true;
+    app.workspace
+        .create_space("Second".into(), vec!["hidden".into()]);
+    app.collapsed_spaces.insert(1);
+    let mut ui = iced_test::Simulator::with_size(settings(), (1080., 720.), app.view());
+    let heading = Id::new("space-group-0");
+    let pinned = Id::new("space-project-0-0");
+    let project = Id::new("space-project-0-1");
+    let hidden = Id::new("space-project-1-0");
+    let original = ui.find(project.clone()).unwrap().visible_bounds();
+
+    for cancel in [
+        None,
+        Some(Event::Window(window::Event::Unfocused)),
+        Some(Event::Mouse(mouse::Event::CursorLeft)),
+    ] {
+        let start = ui
+            .find(heading.clone())
+            .unwrap()
+            .visible_bounds()
+            .unwrap()
+            .center();
+        ui.point_at(start);
+        ui.simulate([Event::Mouse(mouse::Event::ButtonPressed(
+            mouse::Button::Left,
+        ))]);
+        assert_eq!(ui.find(project.clone()).unwrap().visible_bounds(), original);
+        let end = Point::new(start.x, start.y + 10.);
+        ui.point_at(end);
+        ui.simulate([Event::Mouse(mouse::Event::CursorMoved { position: end })]);
+        assert!(ui.find(project.clone()).is_err());
+        assert!(ui.find(pinned.clone()).unwrap().visible_bounds().is_some());
+
+        if let Some(event) = cancel {
+            ui.simulate([event]);
+        } else {
+            ui.tap_key(Named::Escape);
+        }
+        ui.simulate([Event::Mouse(mouse::Event::ButtonReleased(
+            mouse::Button::Left,
+        ))]);
+        assert_eq!(ui.find(project.clone()).unwrap().visible_bounds(), original);
+        assert!(ui.find(hidden.clone()).is_err());
+    }
+    assert!(ui.into_messages().next().is_none());
 }
 
 #[test]

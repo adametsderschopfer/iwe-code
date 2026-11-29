@@ -11,6 +11,7 @@ use iced::{
         renderer::{self, Renderer as _},
         widget::{Operation, Tree, tree},
     },
+    keyboard,
     widget::Column,
     window,
 };
@@ -94,7 +95,10 @@ struct Drop<Message> {
 
 enum Indicator {
     Line(Rectangle),
-    Project { space: Rectangle, edge: Option<f32> },
+    Project {
+        space: Rectangle,
+        insertion: Option<Rectangle>,
+    },
 }
 
 #[derive(Default)]
@@ -140,7 +144,38 @@ fn insertion(rows: impl Iterator<Item = Rectangle>, y: f32, top: f32) -> (usize,
     (slot, edge, count)
 }
 
+fn collapse_groups(node: layout::Node, skip: usize) -> layout::Node {
+    let mut removed = 0.;
+    let children = node
+        .children()
+        .iter()
+        .enumerate()
+        .map(|(index, group)| {
+            if index < skip {
+                return group.clone();
+            }
+            // A group column pairs its widgets with the supplied layout children.
+            // Keep just the heading in the layout and leave the widget tree intact.
+            let heading = group.children()[0].clone();
+            let bounds = group.bounds();
+            let height = heading.bounds().y + heading.size().height;
+            let position = Point::new(bounds.x, bounds.y - removed);
+            removed += bounds.height - height;
+            layout::Node::with_children(Size::new(bounds.width, height), vec![heading])
+                .move_to(position)
+        })
+        .collect();
+    layout::Node::with_children(
+        Size::new(node.size().width, node.size().height - removed),
+        children,
+    )
+}
+
 impl<Message> Reorder<'_, Message> {
+    fn dragging_space(&self, drag: &Drag) -> bool {
+        self.groups.is_some() && drag.active && matches!(drag.source, Source::Row(_))
+    }
+
     fn source_at(&self, layout: Layout<'_>, point: Point) -> Option<Source> {
         for (group, entry) in layout.children().enumerate() {
             if !entry.bounds().contains(point) {
@@ -220,8 +255,13 @@ impl<Message> Reorder<'_, Message> {
                     y: layout.children().nth(skip)?.bounds().y,
                     ..bounds
                 };
+                let bottom = if self.groups.is_some() {
+                    viewport.y + viewport.height
+                } else {
+                    layout.bounds().y + layout.bounds().height
+                };
                 let bounds = Rectangle {
-                    height: layout.bounds().y + layout.bounds().height - bounds.y,
+                    height: (bottom - bounds.y).max(0.),
                     ..bounds
                 };
                 let source = source.checked_sub(skip)?;
@@ -256,14 +296,19 @@ impl<Message> Reorder<'_, Message> {
                         && position.y >= projects.bounds().y
                         && position.y <= projects.bounds().y + projects.bounds().height
                 });
-                let (slot, edge) = project_list.map_or((None, None), |projects| {
+                let (slot, insertion) = project_list.map_or((None, None), |projects| {
                     let (slot, edge, _) = insertion(
                         projects.children().map(|project| project.bounds()),
                         position.y,
                         projects.bounds().y,
                     );
                     let slot = slot.saturating_sub(usize::from(group == destination && slot > row));
-                    (Some(slot), Some(edge))
+                    let insertion = projects.children().next().map(|project| Rectangle {
+                        y: edge,
+                        height: source.height,
+                        ..project.bounds()
+                    });
+                    (Some(slot), insertion)
                 });
                 if group == destination && slot.is_none_or(|slot| slot == row) {
                     return None;
@@ -272,7 +317,7 @@ impl<Message> Reorder<'_, Message> {
                     message: (groups.on_project_drop)(group, row, destination, slot)?,
                     indicator: Indicator::Project {
                         space: entry.bounds(),
-                        edge,
+                        insertion,
                     },
                 })
             }
@@ -307,9 +352,22 @@ impl<Message> Widget<Message, Theme, Renderer> for Reorder<'_, Message> {
         renderer: &Renderer,
         limits: &layout::Limits,
     ) -> layout::Node {
-        self.content
+        let node = self
+            .content
             .as_widget_mut()
-            .layout(&mut tree.children[0], renderer, limits)
+            .layout(&mut tree.children[0], renderer, limits);
+        if let Some(groups) = &self.groups
+            && tree
+                .state
+                .downcast_ref::<State>()
+                .drag
+                .as_ref()
+                .is_some_and(|drag| self.dragging_space(drag))
+        {
+            collapse_groups(node, usize::from(groups.has_pinned))
+        } else {
+            node
+        }
     }
 
     fn operate(
@@ -360,7 +418,12 @@ impl<Message> Widget<Message, Theme, Renderer> for Reorder<'_, Message> {
                     && let Some(position) = cursor.position()
                 {
                     // Scroll containers translate the cursor, but retain window coordinates in events.
-                    drag.active |= drag.origin.distance(position) > 6.;
+                    if !drag.active && drag.origin.distance(position) > 6. {
+                        drag.active = true;
+                        if self.dragging_space(drag) {
+                            shell.invalidate_layout();
+                        }
+                    }
                     drag.pointer_offset = position - viewport.position();
                     if drag.active {
                         shell.request_redraw();
@@ -383,6 +446,9 @@ impl<Message> Widget<Message, Theme, Renderer> for Reorder<'_, Message> {
                         };
                         if let Some(drop) = self.drop_at(layout, cursor, viewport, drag.source) {
                             shell.publish(drop.message);
+                        }
+                        if self.dragging_space(&drag) {
+                            shell.invalidate_layout();
                         }
                         shell.request_redraw();
                         shell.capture_event();
@@ -425,8 +491,28 @@ impl<Message> Widget<Message, Theme, Renderer> for Reorder<'_, Message> {
                 }
             }
             Event::Window(window::Event::Unfocused) | Event::Mouse(mouse::Event::CursorLeft) => {
-                state.drag = None;
+                if state
+                    .drag
+                    .take()
+                    .is_some_and(|drag| self.dragging_space(&drag))
+                {
+                    shell.invalidate_layout();
+                }
                 shell.request_redraw();
+            }
+            Event::Keyboard(keyboard::Event::KeyPressed {
+                key: keyboard::Key::Named(keyboard::key::Named::Escape),
+                ..
+            }) if state
+                .drag
+                .as_ref()
+                .is_some_and(|drag| self.dragging_space(drag)) =>
+            {
+                state.drag = None;
+                shell.invalidate_layout();
+                shell.request_redraw();
+                shell.capture_event();
+                return;
             }
             Event::Window(window::Event::RedrawRequested(now)) => {
                 if let Some(drag) = &mut state.drag
@@ -463,7 +549,7 @@ impl<Message> Widget<Message, Theme, Renderer> for Reorder<'_, Message> {
         let cursor = if state
             .drag
             .as_ref()
-            .is_some_and(|drag| drag.active && matches!(drag.source, Source::Project { .. }))
+            .is_some_and(|drag| drag.active && self.groups.is_some())
         {
             mouse::Cursor::Unavailable
         } else {
@@ -542,7 +628,7 @@ impl<Message> Widget<Message, Theme, Renderer> for Reorder<'_, Message> {
                     )
                 })
                 .and_then(|drop| match drop.indicator {
-                    Indicator::Project { space, edge } => Some((space, edge)),
+                    Indicator::Project { space, insertion } => Some((space, insertion)),
                     Indicator::Line(_) => None,
                 });
             project::Paint {

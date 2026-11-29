@@ -137,10 +137,10 @@ move. **Save changes** applies the form's project order.
 Drag a project row in the sidebar. The row follows the pointer as you drag. Hover actions stay
 hidden during the drag. Dashed outlines mark the source space and any valid destination space. The
 original list closes the vacated row. Move the pointer between projects to open a gap at the drop
-position. Drop over a space heading to append the project. The destination expands after the move.
-You can also drag pinned projects and selected projects between spaces. A space accepts each project
-folder once. Sidebar changes save immediately and survive restarts. Moving projects preserves their
-folders, open file tabs, and loaded history.
+position. A dashed border marks the gap. Drop over a space heading to append the project. The
+destination expands after the move. You can also drag pinned projects and selected projects between
+spaces. A space accepts each project folder once. Sidebar changes save immediately and survive
+restarts. Moving projects preserves their folders, open file tabs, and loaded history.
 
 The **Spaces** heading and its add button stay fixed above the scrolling project list.
 
@@ -152,6 +152,9 @@ survives restarts and does not reload the open project.
 The sidebar uses compact rows and narrow gaps between spaces. Click a space heading or its arrow to
 collapse or expand its projects. Spaces collapse independently. Collapsing a space keeps its
 selected project open. The edit button remains available.
+
+Drag a space heading to change its order. All spaces collapse during the drag. Each space returns to
+its previous expanded or collapsed state after the drop. Press Escape to cancel the drag.
 
 Context menus open submenus beside the hovered row. The submenu touches the parent menu and has
 square corners along their shared edge. Moving to another row or outside both menus closes the

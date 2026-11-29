@@ -3178,11 +3178,21 @@
         "id": "sidebar-project-insertion-preview",
         "category": "changed",
         "text": {
-          "en": "Dragged projects follow the pointer. The list closes the original row and opens a gap at the drop position. Hover actions stay hidden during the drag.",
-          "ru": "Проект следует за курсором. Список убирает пустую строку и освобождает место для вставки. Кнопки наведения скрыты во время переноса.",
-          "es": "El proyecto arrastrado sigue al cursor. La lista cierra su fila original y abre un hueco en el destino. Las acciones al pasar el cursor permanecen ocultas durante el arrastre."
+          "en": "Dragged projects follow the pointer. The original row closes, and a dashed border marks the insertion gap. Hover actions stay hidden during the drag.",
+          "ru": "Проект следует за курсором. Исходная строка скрывается, а пунктирная рамка отмечает место вставки. Кнопки наведения скрыты во время переноса.",
+          "es": "El proyecto arrastrado sigue al cursor. La fila original se cierra y un borde discontinuo marca el lugar de inserción. Las acciones al pasar el cursor permanecen ocultas durante el arrastre."
         },
         "sources": ["src/ui/reorder/project.rs", "src/ui/reorder/mod.rs"]
+      },
+      {
+        "id": "collapse-spaces-during-reorder",
+        "category": "changed",
+        "text": {
+          "en": "Spaces collapse while you reorder them. Each space returns to its previous state after the drag.",
+          "ru": "Пространства сворачиваются при перетаскивании. После перетаскивания каждое пространство возвращается в прежнее состояние.",
+          "es": "Los espacios se contraen mientras los reordenas. Cada espacio recupera su estado anterior al terminar el arrastre."
+        },
+        "sources": ["src/ui/reorder/mod.rs"]
       },
       {
         "id": "aligned-space-sidebar-actions",

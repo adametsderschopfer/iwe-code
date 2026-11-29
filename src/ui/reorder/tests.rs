@@ -199,4 +199,24 @@ fn project_drag_closes_the_source_row_and_leaves_only_the_destination_gap() {
         project::row_offset(source, Some(destination), destination),
         0.
     );
+    for (edge, frame_y) in [(20., 21.), (destination, 99.)] {
+        let frame = project::insertion_frame(
+            source,
+            Rectangle {
+                x: 26.,
+                y: edge,
+                width: 186.,
+                height: 28.,
+            },
+        );
+        assert_eq!(
+            frame,
+            Rectangle {
+                x: 26.,
+                y: frame_y,
+                width: 186.,
+                height: 26.
+            }
+        );
+    }
 }

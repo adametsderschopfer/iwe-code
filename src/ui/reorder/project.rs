@@ -35,18 +35,27 @@ pub(super) fn row_offset(source: Rectangle, edge: Option<f32>, y: f32) -> f32 {
     inserted - removed
 }
 
+pub(super) fn insertion_frame(source: Rectangle, insertion: Rectangle) -> Rectangle {
+    Rectangle {
+        y: insertion.y + row_offset(source, None, insertion.y) + 1.,
+        height: insertion.height - 2.,
+        ..insertion
+    }
+}
+
 impl<Message> Paint<'_, Message> {
     pub fn draw(
         &self,
         renderer: &mut Renderer,
         source: Rectangle,
         source_space: Rectangle,
-        destination: Option<(Rectangle, Option<f32>)>,
+        destination: Option<(Rectangle, Option<Rectangle>)>,
         ghost: Option<Point>,
     ) {
         let bounds = self.layout.bounds();
         let source_bottom = source.y + source.height;
-        let edge = destination.and_then(|(_, edge)| edge);
+        let insertion = destination.and_then(|(_, insertion)| insertion);
+        let edge = insertion.map(|insertion| insertion.y);
         let offset = |y| row_offset(source, edge, y);
         let mut cuts = [
             bounds.y,
@@ -77,6 +86,14 @@ impl<Message> Paint<'_, Message> {
             frame(renderer, space_bounds(space), self.viewport, accent);
         } else {
             frame(renderer, space_bounds(source_space), self.viewport, accent);
+        }
+        if let Some(insertion) = insertion {
+            frame(
+                renderer,
+                insertion_frame(source, insertion),
+                self.viewport,
+                accent,
+            );
         }
 
         let Some(ghost) = ghost else { return };
