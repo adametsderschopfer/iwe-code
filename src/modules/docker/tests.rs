@@ -1269,18 +1269,25 @@ fn disconnected_inventory_retries_and_restores_resources_after_docker_starts() {
     assert!(state.filtered.is_empty() && state.selected.is_none());
     for lang in [Language::English, Language::Russian, Language::Spanish] {
         let i18n = I18n::new(lang);
-        let mut panel = iced_test::Simulator::with_size(
-            iced::Settings::default(),
-            (440., 260.),
-            panel(&state, &i18n, false),
-        );
-        assert!(
-            panel
+        for width in [320., 440.] {
+            let mut panel = iced_test::Simulator::with_size(
+                iced::Settings::default(),
+                (width, 260.),
+                panel(&state, &i18n, false),
+            );
+            let bounds = panel
                 .find(i18n.text(Key::DockerStopped))
                 .unwrap()
                 .visible_bounds()
-                .is_some()
-        );
+                .unwrap();
+            assert!(bounds.width > 0. && bounds.x >= 0. && bounds.x + bounds.width <= width);
+            panel.click(i18n.text(Key::Retry)).unwrap();
+            assert!(
+                panel
+                    .into_messages()
+                    .any(|event| matches!(event, Event::Refresh))
+            );
+        }
     }
     let _ = state.update(Event::Act(Action::Create), root, false);
     assert!(state.draft.is_none());

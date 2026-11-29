@@ -41,9 +41,9 @@ Open **Docker** on the vertical toolbar. Choose a connection above the resource 
 existing Docker CLI contexts. The initial selection follows the current Docker context. Choose **Add
 SSH connection** to save another named context. Docker uses your existing SSH configuration.
 Changing the panel selection only changes the connection used by IWE. The panel shows the connection
-status beside its name. IWE shows a message in place of the list when Docker is unavailable. Choose
-**Retry** to check the same connection immediately. IWE restores the current list and filters after
-a successful check.
+status beside its name. IWE shows the full connection message in place of the list when Docker is
+unavailable. Choose **Retry** to check the same connection immediately. IWE restores the current
+list and filters after a successful check.
 
 Choose a resource type on the left. A wide Docker panel shows icons and labels. A narrow panel shows
 icons and tooltips. Clicking the active resource type preserves its current view. A slow load shows

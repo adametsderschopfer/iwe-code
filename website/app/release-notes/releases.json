@@ -3361,6 +3361,16 @@
           "es": "Elige un perfil de intérprete del sistema, rápido o personalizado para las pestañas nuevas del terminal."
         },
         "sources": ["src/ui/screens/settings.rs", "src/modules/terminal/session/mod.rs"]
+      },
+      {
+        "id": "docker-connection-message-wrap",
+        "category": "fixed",
+        "text": {
+          "en": "Docker connection messages wrap in narrow panels.",
+          "ru": "Сообщения о подключении Docker переносятся на несколько строк в узких панелях.",
+          "es": "Los mensajes de conexión de Docker se ajustan en paneles estrechos."
+        },
+        "sources": ["src/modules/docker/view.rs", "src/modules/docker/tests.rs"]
       }
     ]
   }

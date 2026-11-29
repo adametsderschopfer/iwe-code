@@ -179,7 +179,10 @@ async fn quit_flushes_edits_before_exit_and_keeps_conflicting_drafts_open() {
                 }
             }
         }
-        assert_eq!(app.exit_fade_started, !conflict);
+        let should_fade = app.workspace.preferences.interface_animations
+            && !windows::reduce_motion()
+            && !conflict;
+        assert_eq!(app.exit_fade_started, should_fade);
         assert_eq!(app.exit_ready, !conflict);
         assert_eq!(
             std::fs::read_to_string(&path).unwrap(),
@@ -222,30 +225,38 @@ async fn quit_flushes_edits_before_exit_and_keeps_conflicting_drafts_open() {
 }
 
 #[test]
-fn closing_empty_workspace_waits_for_save_and_fade() {
-    let mut app = App::new(Rc::new(I18n::new(Language::English)));
-    let id = window::Id::unique();
-    app.window_id = Some(id);
-    app.loaded = true;
-    app.workspace.preferences.restore_project_tabs = true;
-    assert!(app.workspace.directory().is_none());
+fn closing_empty_workspace_waits_for_save_and_respects_motion_settings() {
+    for animations in [false, true] {
+        let mut app = App::new(Rc::new(I18n::new(Language::English)));
+        let id = window::Id::unique();
+        app.window_id = Some(id);
+        app.loaded = true;
+        app.workspace.preferences.restore_project_tabs = true;
+        app.workspace.preferences.interface_animations = animations;
+        assert!(app.workspace.directory().is_none());
 
-    let close = Message::Window(windows::Event::Close(id));
-    let _ = app.update(close.clone());
-    assert!(app.saving);
-    assert!(!app.exit_fade_started);
+        let close = Message::Window(windows::Event::Close(id));
+        let _ = app.update(close.clone());
+        assert!(app.saving);
+        assert!(!app.exit_fade_started);
+        assert!(!app.exit_ready);
 
-    let _ = app.update(Message::Saved(Err(crate::domain::Failure::Storage)));
-    assert!(!app.exit_fade_started);
-    assert_eq!(app.window_id, Some(id));
+        let _ = app.update(Message::Saved(Err(crate::domain::Failure::Storage)));
+        assert!(!app.exit_fade_started);
+        assert!(!app.exit_ready);
+        assert_eq!(app.window_id, Some(id));
 
-    let _ = app.update(close.clone());
-    let _ = app.update(Message::Saved(Ok(())));
-    assert!(app.exit_fade_started);
-    let _ = app.update(close);
-    assert!(app.exit_fade_started);
-    assert!(!app.exit_ready);
-
-    let _ = app.update(Message::Window(windows::Event::ExitFadeFinished));
-    assert!(app.exit_ready);
+        let _ = app.update(close.clone());
+        let _ = app.update(Message::Saved(Ok(())));
+        let should_fade = animations && !windows::reduce_motion();
+        assert_eq!(app.exit_fade_started, should_fade);
+        assert_eq!(app.exit_ready, !should_fade);
+        if should_fade {
+            let _ = app.update(close);
+            assert!(app.exit_fade_started);
+            assert!(!app.exit_ready);
+            let _ = app.update(Message::Window(windows::Event::ExitFadeFinished));
+            assert!(app.exit_ready);
+        }
+    }
 }

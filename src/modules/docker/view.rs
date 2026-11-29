@@ -265,7 +265,11 @@ fn inventory<'a>(
         ready.then_some(Event::Refresh),
     ));
     if let Some(error) = state.connection_error {
-        let mut message = column![status(i18n.text(error_key(error)), theme::RED)];
+        let label = text(i18n.text(error_key(error)))
+            .font(theme::font())
+            .size(12)
+            .wrapping(text::Wrapping::WordOrGlyph);
+        let mut message = column![status_label(label.into(), theme::RED)];
         if !retry_in_header {
             message = message.push(retry(state, i18n));
         }
@@ -439,6 +443,10 @@ fn retry<'a>(state: &State, i18n: &I18n) -> iced::widget::Button<'a, Event> {
 }
 
 fn status<'a>(label: String, color: theme::Tone) -> Element<'a, Event> {
+    status_label(ellipsis::text(label, 12.), color)
+}
+
+fn status_label(label: Element<'_, Event>, color: theme::Tone) -> Element<'_, Event> {
     row![
         container(space()).width(6).height(6).style(move |theme| {
             let color = color.resolve(theme);
@@ -451,7 +459,7 @@ fn status<'a>(label: String, color: theme::Tone) -> Element<'a, Event> {
                 ..Default::default()
             }
         }),
-        ellipsis::text(label, 12.),
+        label,
     ]
     .spacing(5)
     .align_y(Alignment::Center)
