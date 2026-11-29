@@ -325,12 +325,16 @@ fn transferring_a_project_preserves_selection_and_pin() {
     assert!(workspace.select_project(0, 0));
     workspace.spaces[0].projects[0].pinned = true;
 
-    assert!(
-        !workspace.move_or_remove_projects(&ProjectSelection::single(0, second.clone()), Some(1))
-    );
-    assert!(
-        workspace.move_or_remove_projects(&ProjectSelection::single(0, first.clone()), Some(1))
-    );
+    assert!(!workspace.move_or_remove_projects(
+        &ProjectSelection::single(0, second.clone()),
+        Some(1),
+        None
+    ));
+    assert!(workspace.move_or_remove_projects(
+        &ProjectSelection::single(0, first.clone()),
+        Some(1),
+        None
+    ));
     assert_eq!(workspace.directory(), Some(&first));
     assert_eq!(workspace.selected_space, Some(1));
     assert!(workspace.spaces[1].projects[1].pinned);
@@ -368,17 +372,17 @@ fn batch_project_moves_validate_every_entry_and_keep_source_order() {
     selected.toggle(1, "d".into());
     selected.toggle(3, "existing".into());
     let before = serde_json::to_value(&workspace).unwrap();
-    assert!(!workspace.move_or_remove_projects(&selected, Some(2)));
+    assert!(!workspace.move_or_remove_projects(&selected, Some(2), None));
     let mut stale = selected.clone();
     stale.toggle(0, "missing".into());
-    assert!(!workspace.move_or_remove_projects(&stale, Some(3)));
-    assert!(!workspace.move_or_remove_projects(&stale, None));
+    assert!(!workspace.move_or_remove_projects(&stale, Some(3), None));
+    assert!(!workspace.move_or_remove_projects(&stale, None, None));
     let mut duplicate = selected.clone();
     duplicate.toggle(2, "a".into());
     assert!(duplicate.destinations(&workspace).is_empty());
     assert_eq!(serde_json::to_value(&workspace).unwrap(), before);
 
-    assert!(workspace.move_or_remove_projects(&selected, Some(3)));
+    assert!(workspace.move_or_remove_projects(&selected, Some(3), None));
     assert_eq!(
         workspace.spaces[3]
             .projects

@@ -497,7 +497,7 @@ fn sidebar(app: &App) -> Element<'_, Message> {
                 .width(Length::Fill),
                 tooltip::view(
                     container(
-                        IconButton::Inline(28.).button(
+                        IconButton::Inline(theme::SPACE_ACTION_SIZE).button(
                             Icon::Plus,
                             (app.loaded && !app.picking)
                                 .then_some(Message::Space(crate::app::spaces::Message::New)),
@@ -510,9 +510,10 @@ fn sidebar(app: &App) -> Element<'_, Message> {
                 ),
             ]
             .align_y(Alignment::Center)
-            .spacing(8),
+            .spacing(8)
+            .height(28),
         )
-        .padding([4, 8])
+        .padding(iced::padding::left(8).vertical(4))
         .into()
     };
     let pinned: Vec<_> = app
@@ -566,7 +567,6 @@ fn sidebar(app: &App) -> Element<'_, Message> {
             .count();
         let heading = button(
             row![
-                file_icons::chevron(!app.collapsed_spaces.contains(&space_index)),
                 text(short(&group.name, 22))
                     .size(13)
                     .font(theme::semibold())
@@ -584,7 +584,7 @@ fn sidebar(app: &App) -> Element<'_, Message> {
         .on_press(Message::ToggleSpace(space_index))
         .style(theme::action(false));
         let settings = tooltip::view(
-            container(IconButton::Inline(26.).button(
+            container(IconButton::Inline(theme::SPACE_ACTION_SIZE).button(
                 Icon::Settings,
                 (!app.picking).then_some(Message::Space(spaces::Message::Edit(space_index))),
                 false,
@@ -593,11 +593,26 @@ fn sidebar(app: &App) -> Element<'_, Message> {
             text(app.i18n.text(Key::EditSpace)).size(12),
             tooltip::Position::Right,
         );
+        let chevron = button(
+            container(file_icons::chevron(
+                !app.collapsed_spaces.contains(&space_index),
+            ))
+            .center_y(26),
+        )
+        .padding([0, 6])
+        .on_press(Message::ToggleSpace(space_index))
+        .style(theme::action(false));
+        let chevron = container(chevron).id(format!("space-chevron-{space_index}"));
         group_body = group_body.push(context_menu::trigger(
-            container(hover_action::trailing(heading, settings, animate_actions))
-                .id(format!("space-group-{space_index}"))
-                .padding([1, 0])
-                .width(Length::Fill),
+            container(hover_action::sides(
+                heading,
+                chevron,
+                settings,
+                animate_actions,
+            ))
+            .id(format!("space-group-{space_index}"))
+            .padding([1, 0])
+            .width(Length::Fill),
             move |point| Message::SpaceMenu(space_index, point),
         ));
         if app.collapsed_spaces.contains(&space_index) {
@@ -692,7 +707,8 @@ fn sidebar(app: &App) -> Element<'_, Message> {
             move |group, row, destination, slot| {
                 let (source, project) = *visible_projects.get(group)?.get(row)?;
                 let target = destination.checked_sub(usize::from(has_pinned))?;
-                if let Some(slot) = slot {
+                if group == destination {
+                    let slot = slot?;
                     let (_, to) = *visible_projects.get(group)?.get(slot)?;
                     return Some(Message::Space(spaces::Message::MoveProject(
                         Some(source),
@@ -707,6 +723,10 @@ fn sidebar(app: &App) -> Element<'_, Message> {
                     .projects
                     .get(project)?
                     .directory;
+                let before = slot
+                    .and_then(|slot| visible_projects.get(destination)?.get(slot))
+                    .and_then(|&(_, index)| app.workspace.spaces[target].projects.get(index))
+                    .map(|project| project.directory.clone());
                 let selection = app.project_selection_for(source, path);
                 selection
                     .destinations(&app.workspace)
@@ -716,6 +736,7 @@ fn sidebar(app: &App) -> Element<'_, Message> {
                             source,
                             path: path.clone(),
                             target,
+                            before,
                         })
                     })
             },

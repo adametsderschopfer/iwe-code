@@ -307,14 +307,15 @@ own request counter to reject stale completions and timers. Both use the same tw
 two-second success state.
 
 The shared `ui/reorder` widget handles project dragging, drop indicators, and edge scrolling. Its
-grouped mode handles space reordering and project drops across spaces. The corresponding domain
-operation validates duplicate folders and preserves project membership data. The settings button
-slides in when the pointer enters its space heading. It uses no space while hidden. Domain space
-moves preserve selection. Application coordination remaps collapsed indices and saves without
-reloading the selected project. It defers row clicks until release and preserves trailing action
-buttons. Space forms reorder their drafts. Sidebar drops update domain order and save immediately.
-Both paths preserve the selected directory and existing project metadata. Project metadata includes
-a persistent pinned flag. Sidebar rendering moves pinned rows above the spaces without changing
+grouped mode paints the dragged project, closes its original row, and opens an insertion gap. The
+widget maps drop coordinates to the compacted list. The domain validates the insertion anchor and
+duplicate folders before moving project memberships. The expand arrow and settings button slide in
+when the pointer enters the space heading. They leave no gap when hidden. Domain space moves
+preserve selection. Application coordination remaps collapsed indices and saves without reloading
+the selected project. It defers row clicks until release and preserves trailing action buttons.
+Space forms reorder their drafts. Sidebar drops update domain order and save immediately. Both paths
+preserve the selected directory and existing project metadata. Project metadata includes a
+persistent pinned flag. Sidebar rendering moves pinned rows above the spaces without changing
 membership or selection. The shared reorder widget also handles file-panel icons. Their saved order
 determines the panel selected at startup and after project changes.
 

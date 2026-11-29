@@ -1,5 +1,7 @@
 //! Reorder column rows while preserving clicks and trailing row actions.
 
+mod project;
+
 use super::theme;
 use crate::ui::theme::iced;
 use iced::{
@@ -87,7 +89,12 @@ enum Source {
 
 struct Drop<Message> {
     message: Message,
-    indicator: Rectangle,
+    indicator: Indicator,
+}
+
+enum Indicator {
+    Line(Rectangle),
+    Project { space: Rectangle, edge: Option<f32> },
 }
 
 #[derive(Default)]
@@ -98,6 +105,8 @@ struct State {
 struct Drag {
     source: Source,
     origin: Point,
+    grab_offset: Vector,
+    pointer_offset: Vector,
     active: bool,
     last_scroll: Instant,
 }
@@ -111,22 +120,24 @@ fn target(
 ) -> Option<(usize, f32)> {
     let visible = bounds.intersection(viewport)?;
     let position = cursor.position().filter(|point| visible.contains(*point))?;
+    let (slot, edge, count) = insertion(rows, position.y, bounds.y);
+    (source < count).then_some((slot.saturating_sub(usize::from(slot > source)), edge))
+}
+
+fn insertion(rows: impl Iterator<Item = Rectangle>, y: f32, top: f32) -> (usize, f32, usize) {
     let mut slot = 0;
-    let mut edge = bounds.y;
+    let mut edge = top;
     let mut count = 0;
     for row in rows {
         count += 1;
-        if position.y >= row.center_y() {
+        if y >= row.center_y() {
             slot += 1;
             edge = row.y + row.height;
         } else if slot == count - 1 {
             edge = row.y;
         }
     }
-    if source >= count {
-        return None;
-    }
-    Some((slot.saturating_sub(usize::from(slot > source)), edge))
+    (slot, edge, count)
 }
 
 impl<Message> Reorder<'_, Message> {
@@ -223,7 +234,7 @@ impl<Message> Reorder<'_, Message> {
                 )?;
                 (source != destination).then(|| Drop {
                     message: (self.on_move)(source, destination),
-                    indicator: line(bounds, edge),
+                    indicator: Indicator::Line(line(bounds, edge)),
                 })
             }
             Source::Project { group, row } => {
@@ -231,31 +242,38 @@ impl<Message> Reorder<'_, Message> {
                 let position = cursor
                     .position()
                     .filter(|point| viewport.contains(*point))?;
+                let source = self.source_bounds(layout, source)?;
+                let position = project::original_position(source, position);
                 let (destination, entry) =
                     layout.children().enumerate().find(|(index, entry)| {
                         !(groups.has_pinned && *index == 0) && entry.bounds().contains(position)
                     })?;
-                let heading = entry.children().next()?.bounds();
-                let (slot, indicator) = if group == destination {
-                    let projects = entry.children().nth(1)?;
-                    let bounds = projects.bounds();
-                    let (slot, edge) = target(
-                        bounds,
-                        projects.children().map(|row| row.bounds()),
-                        cursor,
-                        viewport,
-                        row,
-                    )?;
-                    if slot == row {
-                        return None;
-                    }
-                    (Some(slot), line(bounds, edge))
-                } else {
-                    (None, heading)
-                };
+                let project_list = entry.children().nth(1).filter(|projects| {
+                    groups
+                        .project_counts
+                        .get(destination)
+                        .is_some_and(|count| *count > 0)
+                        && position.y >= projects.bounds().y
+                        && position.y <= projects.bounds().y + projects.bounds().height
+                });
+                let (slot, edge) = project_list.map_or((None, None), |projects| {
+                    let (slot, edge, _) = insertion(
+                        projects.children().map(|project| project.bounds()),
+                        position.y,
+                        projects.bounds().y,
+                    );
+                    let slot = slot.saturating_sub(usize::from(group == destination && slot > row));
+                    (Some(slot), Some(edge))
+                });
+                if group == destination && slot.is_none_or(|slot| slot == row) {
+                    return None;
+                }
                 Some(Drop {
                     message: (groups.on_project_drop)(group, row, destination, slot)?,
-                    indicator,
+                    indicator: Indicator::Project {
+                        space: entry.bounds(),
+                        edge,
+                    },
                 })
             }
         }
@@ -323,10 +341,13 @@ impl<Message> Widget<Message, Theme, Renderer> for Reorder<'_, Message> {
                 if let Some(position) = cursor.position()
                     && viewport.contains(position)
                     && let Some(source) = self.source_at(layout, position)
+                    && let Some(bounds) = self.source_bounds(layout, source)
                 {
                     state.drag = Some(Drag {
                         source,
                         origin: position,
+                        grab_offset: position - bounds.position(),
+                        pointer_offset: position - viewport.position(),
                         active: false,
                         last_scroll: Instant::now(),
                     });
@@ -340,6 +361,7 @@ impl<Message> Widget<Message, Theme, Renderer> for Reorder<'_, Message> {
                 {
                     // Scroll containers translate the cursor, but retain window coordinates in events.
                     drag.active |= drag.origin.distance(position) > 6.;
+                    drag.pointer_offset = position - viewport.position();
                     if drag.active {
                         shell.request_redraw();
                     }
@@ -350,6 +372,15 @@ impl<Message> Widget<Message, Theme, Renderer> for Reorder<'_, Message> {
             Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) => {
                 if let Some(drag) = state.drag.take() {
                     if drag.active {
+                        let cursor = if matches!(drag.source, Source::Project { .. })
+                            && cursor
+                                .position()
+                                .is_some_and(|point| viewport.contains(point))
+                        {
+                            mouse::Cursor::Available(viewport.position() + drag.pointer_offset)
+                        } else {
+                            cursor
+                        };
                         if let Some(drop) = self.drop_at(layout, cursor, viewport, drag.source) {
                             shell.publish(drop.message);
                         }
@@ -429,6 +460,15 @@ impl<Message> Widget<Message, Theme, Renderer> for Reorder<'_, Message> {
             }
             _ => {}
         }
+        let cursor = if state
+            .drag
+            .as_ref()
+            .is_some_and(|drag| drag.active && matches!(drag.source, Source::Project { .. }))
+        {
+            mouse::Cursor::Unavailable
+        } else {
+            cursor
+        };
         self.content.as_widget_mut().update(
             &mut tree.children[0],
             event,
@@ -484,6 +524,44 @@ impl<Message> Widget<Message, Theme, Renderer> for Reorder<'_, Message> {
             .drag
             .as_ref()
             .filter(|drag| drag.active);
+        if let Some(drag) = drag
+            && let Source::Project { group, .. } = drag.source
+            && let Some(source) = self.source_bounds(layout, drag.source)
+            && let Some(group) = layout.children().nth(group)
+        {
+            let position = cursor
+                .position()
+                .map(|_| viewport.position() + drag.pointer_offset);
+            let destination = position
+                .and_then(|position| {
+                    self.drop_at(
+                        layout,
+                        mouse::Cursor::Available(position),
+                        viewport,
+                        drag.source,
+                    )
+                })
+                .and_then(|drop| match drop.indicator {
+                    Indicator::Project { space, edge } => Some((space, edge)),
+                    Indicator::Line(_) => None,
+                });
+            project::Paint {
+                content: self.content.as_widget(),
+                tree: &tree.children[0],
+                layout,
+                theme,
+                style,
+                viewport: *viewport,
+            }
+            .draw(
+                renderer,
+                source,
+                group.bounds(),
+                destination,
+                position.map(|position| position - drag.grab_offset),
+            );
+            return;
+        }
         self.content.as_widget().draw(
             &tree.children[0],
             renderer,
@@ -514,25 +592,20 @@ impl<Message> Widget<Message, Theme, Renderer> for Reorder<'_, Message> {
                     },
                     theme::BLUE.resolve(theme).scale_alpha(0.12),
                 );
-                if let Some(drop) = self.drop_at(layout, cursor, viewport, drag.source) {
-                    let mut bounds = drop.indicator;
-                    if bounds.height == 2. {
-                        bounds.y = bounds
-                            .y
-                            .clamp(clip.y, (clip.y + clip.height - 2.).max(clip.y));
-                    }
-                    let color = theme::BLUE.resolve(theme);
-                    let background = if bounds.height == 2. {
-                        color
-                    } else {
-                        color.scale_alpha(0.24)
-                    };
+                if let Some(Drop {
+                    indicator: Indicator::Line(mut bounds),
+                    ..
+                }) = self.drop_at(layout, cursor, viewport, drag.source)
+                {
+                    bounds.y = bounds
+                        .y
+                        .clamp(clip.y, (clip.y + clip.height - bounds.height).max(clip.y));
                     renderer.fill_quad(
                         renderer::Quad {
                             bounds,
                             ..Default::default()
                         },
-                        background,
+                        theme::BLUE.resolve(theme),
                     );
                 }
             });

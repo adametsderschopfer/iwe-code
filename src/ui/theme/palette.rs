@@ -22,7 +22,7 @@ impl Tone {
 pub(super) const BACKGROUND: Tone = Tone(ColorRole::Background);
 pub(super) const CODE_BACKGROUND: Tone = Tone(ColorRole::CodeBackground);
 pub(super) const SIDEBAR: Tone = Tone(ColorRole::Sidebar);
-pub(super) const ELEVATED: Tone = Tone(ColorRole::Elevated);
+pub(crate) const ELEVATED: Tone = Tone(ColorRole::Elevated);
 pub(super) const HOVER: Tone = Tone(ColorRole::Hover);
 pub(super) const SELECTED: Tone = Tone(ColorRole::Selected);
 pub(super) const TREE_SELECTED: Tone = Tone(ColorRole::TreeSelected);

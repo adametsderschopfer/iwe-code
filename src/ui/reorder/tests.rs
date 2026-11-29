@@ -176,3 +176,27 @@ fn scrolled_rows_keep_small_pointer_movements_as_clicks() {
         );
     }
 }
+
+#[test]
+fn project_drag_closes_the_source_row_and_leaves_only_the_destination_gap() {
+    let source = Rectangle {
+        x: 12.,
+        y: 40.,
+        width: 200.,
+        height: 28.,
+    };
+    let next_row = Point::new(20., 70.);
+    let compacted = next_row + Vector::new(0., project::row_offset(source, None, next_row.y));
+    assert_eq!(compacted.y, 42.);
+    assert_eq!(project::original_position(source, compacted), next_row);
+
+    let destination = 126.;
+    assert_eq!(
+        project::row_offset(source, Some(destination), next_row.y),
+        -28.
+    );
+    assert_eq!(
+        project::row_offset(source, Some(destination), destination),
+        0.
+    );
+}

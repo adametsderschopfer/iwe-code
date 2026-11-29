@@ -485,11 +485,13 @@ impl Workspace {
         true
     }
 
-    /// Move the selected entries together, or remove their memberships when no destination is given.
+    /// Move selected memberships before the target entry, or append them to the destination.
+    /// Remove the memberships if there is no destination.
     pub(crate) fn move_or_remove_projects(
         &mut self,
         selection: &ProjectSelection,
         destination: Option<usize>,
+        before: Option<&Path>,
     ) -> bool {
         if selection.0.is_empty()
             || destination.is_some_and(|index| !selection.destinations(self).contains(&index))
@@ -510,6 +512,19 @@ impl Workspace {
                 return false;
             }
         }
+        let insertion = match (destination, before) {
+            (Some(target), Some(before)) => {
+                let Some(index) = self.spaces[target]
+                    .projects
+                    .iter()
+                    .position(|project| project.directory == before)
+                else {
+                    return false;
+                };
+                Some(index)
+            }
+            _ => None,
+        };
         let active = self.selected_space.zip(self.directory().cloned());
         let mut moved = Vec::new();
         for (&index, paths) in &selection.0 {
@@ -522,7 +537,9 @@ impl Workspace {
             }
         }
         if let Some(target) = destination {
-            self.spaces[target].projects.extend(moved);
+            let projects = &mut self.spaces[target].projects;
+            let index = insertion.unwrap_or(projects.len());
+            projects.splice(index..index, moved);
         }
         if let Some((source, path)) = active {
             let space = if selection.contains(source, &path) {

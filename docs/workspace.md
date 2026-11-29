@@ -16,11 +16,12 @@ discards its name, folder choices, and project order.
 In the space form, choose **Add project**, then the folder button to add local folders. Choose the
 Git branch button to clone a repository.
 
-Hover over a space name to slide its settings button in from the right. Use it to edit the space.
-Change its name, add project folders, or remove projects, then choose **Save changes**. Cancel keeps
-the saved space unchanged. Removing a project only detaches its folder. The application never
-deletes the folder. The header shows **Space • Project** whenever a project is selected. Without a
-selected project, it shows only the space name. Settings keeps its own heading.
+Hover over a space to reveal its expand arrow on the left and its settings button on the right. Use
+the settings button to edit the space. Change its name, add project folders, or remove projects,
+then choose **Save changes**. Cancel keeps the saved space unchanged. Removing a project only
+detaches its folder. The application never deletes the folder. The header shows **Space • Project**
+whenever a project is selected. Without a selected project, it shows only the space name. Settings
+keeps its own heading.
 
 The sidebar indents each project's row and the **Add project** button below its space heading.
 
@@ -133,11 +134,13 @@ when more projects exist. Scroll to reach the remaining projects. A line marks t
 Holding a dragged row near the list edge scrolls the list. Dropping outside the list cancels the
 move. **Save changes** applies the form's project order.
 
-Drag project rows within their space in the sidebar to change their order. Drop a project on another
-space to move it there. The destination expands and shows the moved project. You can also drag
-pinned projects and selected projects between spaces. A space accepts each project folder once.
-Sidebar changes save immediately and survive restarts. Moving projects preserves their folders, open
-file tabs, and loaded history.
+Drag a project row in the sidebar. The row follows the pointer as you drag. Hover actions stay
+hidden during the drag. Dashed outlines mark the source space and any valid destination space. The
+original list closes the vacated row. Move the pointer between projects to open a gap at the drop
+position. Drop over a space heading to append the project. The destination expands after the move.
+You can also drag pinned projects and selected projects between spaces. A space accepts each project
+folder once. Sidebar changes save immediately and survive restarts. Moving projects preserves their
+folders, open file tabs, and loaded history.
 
 The **Spaces** heading and its add button stay fixed above the scrolling project list.
 

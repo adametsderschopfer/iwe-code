@@ -119,7 +119,7 @@ pub(crate) const COMMIT_REPOSITORY_MAX_WIDTH: f32 = 160.;
 pub(crate) const SIDEBAR_WIDTH: f32 =
     crate::domain::workspace::Preferences::DEFAULT_SPACES_SIDEBAR_WIDTH;
 pub(crate) const SIDEBAR_SCROLL_GAP: f32 = 6.0;
-pub(crate) const SPACE_PROJECT_INDENT: f32 = 28.0;
+pub(crate) const SPACE_PROJECT_INDENT: f32 = 14.0;
 pub(crate) const SETTINGS_SIDEBAR_WIDTH: f32 = 220.0;
 pub(crate) const SETTINGS_CONTENT_INSET: f32 = 24.0;
 pub(crate) const SETTINGS_CONTENT_WIDTH: f32 = 860.0;
@@ -181,6 +181,7 @@ pub(crate) const WORKSPACE_HEADER_BUTTON_SIZE: f32 = 40.;
 pub(crate) const PANEL_SLIDE_TRANSITION: std::time::Duration =
     std::time::Duration::from_millis(133);
 pub(crate) const DIALOG_TRANSITION: std::time::Duration = std::time::Duration::from_millis(133);
+pub(crate) const SPACE_ACTION_SIZE: f32 = 26.0;
 pub(crate) const SPACE_ACTION_TRANSITION: std::time::Duration =
     std::time::Duration::from_millis(150);
 pub(crate) const FILE_TAB_MIN_WIDTH: f32 = 200.0;

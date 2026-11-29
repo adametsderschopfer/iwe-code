@@ -1,4 +1,4 @@
-//! Reveal a trailing row action without reserving space when it is hidden.
+//! Reveal row actions when the pointer enters the row.
 
 use super::theme;
 use crate::ui::theme::iced;
@@ -17,13 +17,14 @@ use iced::{
 };
 use std::time::{Duration, Instant};
 
-pub(crate) fn trailing<'a, Message: 'a>(
+pub(crate) fn sides<'a, Message: 'a>(
     content: impl Into<Element<'a, Message>>,
-    action: impl Into<Element<'a, Message>>,
+    leading: impl Into<Element<'a, Message>>,
+    trailing: impl Into<Element<'a, Message>>,
     animate: bool,
 ) -> Element<'a, Message> {
-    Element::new(Trailing {
-        children: [content.into(), action.into()],
+    Element::new(Actions {
+        children: vec![content.into(), trailing.into(), leading.into()],
         animate,
         reserve: false,
         selected: false,
@@ -36,16 +37,16 @@ pub(crate) fn reserved_trailing<'a, Message: 'a>(
     action: impl Into<Element<'a, Message>>,
     selected: bool,
 ) -> Element<'a, Message> {
-    Element::new(Trailing {
-        children: [content.into(), action.into()],
+    Element::new(Actions {
+        children: vec![content.into(), action.into()],
         animate: false,
         reserve: true,
         selected,
     })
 }
 
-struct Trailing<'a, Message> {
-    children: [Element<'a, Message>; 2],
+struct Actions<'a, Message> {
+    children: Vec<Element<'a, Message>>,
     animate: bool,
     reserve: bool,
     selected: bool,
@@ -65,7 +66,7 @@ impl Default for State {
     }
 }
 
-impl<Message> Widget<Message, Theme, Renderer> for Trailing<'_, Message> {
+impl<Message> Widget<Message, Theme, Renderer> for Actions<'_, Message> {
     fn tag(&self) -> tree::Tag {
         tree::Tag::of::<State>()
     }
@@ -94,27 +95,49 @@ impl<Message> Widget<Message, Theme, Renderer> for Trailing<'_, Message> {
     ) -> layout::Node {
         const GAP: f32 = 4.;
         let width = limits.width(Length::Fill).max().width;
-        let action = self.children[1].as_widget_mut().layout(
+        let action_limits = layout::Limits::new(Size::ZERO, limits.max());
+        let trailing = self.children[1].as_widget_mut().layout(
             &mut tree.children[1],
             renderer,
-            &layout::Limits::new(Size::ZERO, limits.max()),
+            &action_limits,
         );
+        let leading = self.children.get_mut(2).map(|child| {
+            child
+                .as_widget_mut()
+                .layout(&mut tree.children[2], renderer, &action_limits)
+        });
         let progress = tree.state.downcast_ref::<State>().progress;
-        let reserved = (action.size().width + GAP) * if self.reserve { 1. } else { progress };
+        let trailing_inset =
+            (trailing.size().width + GAP) * if self.reserve { 1. } else { progress };
+        let leading_inset = leading
+            .as_ref()
+            .map_or(0., |node| node.size().width * progress);
         let content_limits = if self.reserve {
-            limits.shrink(Size::new(reserved, 0.))
+            limits.shrink(Size::new(trailing_inset, 0.))
         } else {
-            limits.width((width - reserved).max(0.))
+            limits.width((width - leading_inset - trailing_inset).max(0.))
         };
         let content = self.children[0].as_widget_mut().layout(
             &mut tree.children[0],
             renderer,
             &content_limits,
         );
-        let height = content.size().height.max(action.size().height);
-        let action_y = (height - action.size().height) / 2.;
-        let action = action.move_to(Point::new(width - reserved + GAP, action_y));
-        layout::Node::with_children(Size::new(width, height), vec![content, action])
+        let height = content
+            .size()
+            .height
+            .max(trailing.size().height)
+            .max(leading.as_ref().map_or(0., |node| node.size().height));
+        let trailing_y = (height - trailing.size().height) / 2.;
+        let mut children = vec![
+            content.move_to(Point::new(leading_inset, 0.)),
+            trailing.move_to(Point::new(width - trailing_inset + GAP, trailing_y)),
+        ];
+        if let Some(leading) = leading {
+            let x = leading_inset - leading.size().width;
+            let y = (height - leading.size().height) / 2.;
+            children.push(leading.move_to(Point::new(x, y)));
+        }
+        layout::Node::with_children(Size::new(width, height), children)
     }
 
     fn operate(

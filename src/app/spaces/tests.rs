@@ -76,7 +76,7 @@ fn sidebar_indents_projects_and_the_add_project_button_under_the_space() {
     let add = bounds(add_project_id(0, false));
     let name = ui.find("dashboard").unwrap().visible_bounds().unwrap();
 
-    assert!(project.x > space.x);
+    assert!((project.x - space.x - 14.).abs() < 0.1);
     assert!((project.x - add.x).abs() < 0.1);
     assert!((name.x - project.x - 9.).abs() < 0.1);
 }
@@ -273,7 +273,11 @@ fn dragging_in_the_form_and_sidebar_emits_the_correct_move() {
         ui.simulate([Event::Mouse(mouse::Event::ButtonPressed(
             mouse::Button::Left,
         ))]);
-        let end = Point::new(third.center_x(), third.y + third.height - 4.);
+        let collapsed_height = if editing { 0. } else { first.height };
+        let end = Point::new(
+            third.center_x(),
+            third.y + third.height - collapsed_height - 4.,
+        );
         ui.point_at(end);
         ui.simulate([
             Event::Mouse(mouse::Event::CursorMoved { position: end }),
@@ -1089,7 +1093,7 @@ fn reveal_space_settings(ui: &mut iced_test::Simulator<AppMessage, iced::Theme>)
 }
 
 #[test]
-fn space_settings_slide_in_and_the_hidden_action_leaves_no_gap() {
+fn space_actions_slide_in_and_leave_no_gap_when_hidden() {
     use iced::{Event, Point, mouse, widget::Id, window};
     use std::time::Instant;
 
@@ -1114,6 +1118,18 @@ fn space_settings_slide_in_and_the_hidden_action_leaves_no_gap() {
             .visible_bounds()
             .unwrap()
     };
+    let arrow = |ui: &mut iced_test::Simulator<AppMessage, iced::Theme>| {
+        ui.find(Id::new("space-chevron-0"))
+            .unwrap()
+            .visible_bounds()
+    };
+    assert!(arrow(&mut ui).is_none());
+    let plus = ui
+        .find(Id::new("new-space"))
+        .unwrap()
+        .visible_bounds()
+        .unwrap();
+    let idle_name = ui.find("Team").unwrap().visible_bounds().unwrap();
     let idle_count = count(&mut ui);
     assert!((heading.x + heading.width - idle_count.x - idle_count.width - 8.).abs() < 1.);
 
@@ -1132,6 +1148,11 @@ fn space_settings_slide_in_and_the_hidden_action_leaves_no_gap() {
     ))]);
     let open_count = count(&mut ui);
     let open_gear = gear(&mut ui);
+    assert!((plus.center_x() - open_gear.center_x()).abs() < 0.1);
+    let open_arrow = arrow(&mut ui).unwrap();
+    let open_name = ui.find("Team").unwrap().visible_bounds().unwrap();
+    assert!(open_arrow.x >= heading.x);
+    assert!(open_name.x > idle_name.x);
     assert!(open_count.x < idle_count.x);
     if !crate::app::windows::reduce_motion() {
         assert!(open_count.x < middle_count.x && middle_count.x < idle_count.x);
@@ -1147,6 +1168,14 @@ fn space_settings_slide_in_and_the_hidden_action_leaves_no_gap() {
         Instant::now() + theme::SPACE_ACTION_TRANSITION,
     ))]);
     assert_eq!(count(&mut ui), idle_count);
+    assert!(arrow(&mut ui).is_none());
+
+    reveal_space_settings(&mut ui);
+    ui.click(Id::new("space-chevron-0")).unwrap();
+    assert!(
+        ui.into_messages()
+            .any(|message| matches!(message, AppMessage::ToggleSpace(0)))
+    );
 }
 
 #[test]
@@ -1175,16 +1204,15 @@ fn dragging_a_pinned_project_moves_it_to_a_collapsed_space_and_preserves_the_ope
     ui.simulate([Event::Mouse(mouse::Event::ButtonPressed(
         mouse::Button::Left,
     ))]);
-    ui.point_at(target.center());
+    let target = target.center() - iced::Vector::new(0., source.height);
+    ui.point_at(target);
     ui.simulate([
-        Event::Mouse(mouse::Event::CursorMoved {
-            position: target.center(),
-        }),
+        Event::Mouse(mouse::Event::CursorMoved { position: target }),
         Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)),
     ]);
     let messages = ui.into_messages().collect::<Vec<_>>();
     assert!(
-        matches!(messages.as_slice(), [AppMessage::Space(Message::DropProject { source: 0, target: 1, path })] if path == &PathBuf::from("web"))
+        matches!(messages.as_slice(), [AppMessage::Space(Message::DropProject { source: 0, target: 1, path, before: None })] if path == &PathBuf::from("web"))
     );
     for message in messages {
         let _ = app.update(message);
@@ -1201,6 +1229,87 @@ fn dragging_a_pinned_project_moves_it_to_a_collapsed_space_and_preserves_the_ope
 }
 
 #[test]
+fn dragging_between_project_rows_inserts_at_the_chosen_position() {
+    use iced::{Event, Point, mouse, widget::Id};
+
+    let mut app = state(Language::English);
+    app.workspace
+        .create_space("Source".into(), vec!["web".into()]);
+    app.workspace
+        .create_space("Destination".into(), vec!["first".into(), "last".into()]);
+    app.workspace.select_project(0, 0);
+    for (source_id, target_id, after) in [
+        ("space-project-0-0", "space-project-1-1", false),
+        ("space-project-1-1", "space-project-1-2", true),
+    ] {
+        let mut ui = iced_test::Simulator::with_size(settings(), (1080., 720.), app.view());
+        let start = ui
+            .find(Id::new(source_id))
+            .unwrap()
+            .visible_bounds()
+            .unwrap();
+        let last = ui
+            .find(Id::new(target_id))
+            .unwrap()
+            .visible_bounds()
+            .unwrap();
+        let compacted_center = last.center_y() - start.height;
+        let end = Point::new(
+            last.center_x() + 10.,
+            compacted_center + if after { 3. } else { -3. },
+        );
+        ui.point_at(start.center());
+        ui.simulate([Event::Mouse(mouse::Event::ButtonPressed(
+            mouse::Button::Left,
+        ))]);
+        ui.point_at(end);
+        ui.simulate([Event::Mouse(mouse::Event::CursorMoved { position: end })]);
+        // A release without a move event must keep the position shown during the drag.
+        ui.point_at(Point::new(
+            end.x,
+            compacted_center + if after { -3. } else { 3. },
+        ));
+        ui.simulate([Event::Mouse(mouse::Event::ButtonReleased(
+            mouse::Button::Left,
+        ))]);
+        let messages: Vec<_> = ui.into_messages().collect();
+        assert!(
+            if after {
+                matches!(
+                    messages.as_slice(),
+                    [AppMessage::Space(Message::MoveProject(Some(1), 1, 2))]
+                )
+            } else {
+                matches!(
+                    messages.as_slice(),
+                    [AppMessage::Space(Message::DropProject {
+                        source: 0,
+                        target: 1,
+                        ..
+                    })]
+                )
+            },
+            "{messages:?}"
+        );
+        for message in messages {
+            let _ = app.update(message);
+        }
+        let order: Vec<_> = app.workspace.spaces[1]
+            .projects
+            .iter()
+            .map(|project| project.name.as_str())
+            .collect();
+        if after {
+            assert_eq!(order, ["first", "last", "web"]);
+        } else {
+            assert_eq!(order, ["first", "web", "last"]);
+            assert!(app.workspace.spaces[0].projects.is_empty());
+        }
+        assert_eq!(app.workspace.directory(), Some(&PathBuf::from("web")));
+    }
+}
+
+#[test]
 fn dragging_a_project_to_a_space_with_the_same_folder_cancels_the_move() {
     use iced::{Event, mouse, widget::Id};
     let mut app = state(Language::English);
@@ -1213,15 +1322,15 @@ fn dragging_a_project_to_a_space_with_the_same_folder_cancels_the_move() {
         .find(Id::new("space-project-0-0"))
         .unwrap()
         .visible_bounds()
-        .unwrap()
-        .center();
+        .unwrap();
     let target = ui
         .find(Id::new("space-group-1"))
         .unwrap()
         .visible_bounds()
         .unwrap()
         .center();
-    ui.point_at(source);
+    let target = target - iced::Vector::new(0., source.height);
+    ui.point_at(source.center());
     ui.simulate([Event::Mouse(mouse::Event::ButtonPressed(
         mouse::Button::Left,
     ))]);
@@ -1230,5 +1339,58 @@ fn dragging_a_project_to_a_space_with_the_same_folder_cancels_the_move() {
         Event::Mouse(mouse::Event::CursorMoved { position: target }),
         Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)),
     ]);
+    assert!(ui.into_messages().next().is_none());
+}
+
+#[test]
+fn dragging_a_project_keeps_hover_actions_hidden() {
+    use iced::{Event, Point, mouse, widget::Id, window};
+    use std::time::Instant;
+
+    let mut app = state(Language::English);
+    app.workspace
+        .create_space("Source".into(), vec!["web".into()]);
+    app.workspace
+        .create_space("Destination".into(), vec!["api".into()]);
+    let mut ui = iced_test::Simulator::with_size(settings(), (1080., 720.), app.view());
+    let source = ui
+        .find(Id::new("space-project-0-0"))
+        .unwrap()
+        .visible_bounds()
+        .unwrap();
+    let target = ui
+        .find(Id::new("space-group-1"))
+        .unwrap()
+        .visible_bounds()
+        .unwrap();
+    let add = ui
+        .find(add_project_id(1, false))
+        .unwrap()
+        .visible_bounds()
+        .unwrap();
+    let count_id = Id::new("space-project-count-1");
+    let before = ui.find(count_id.clone()).unwrap().visible_bounds().unwrap();
+
+    ui.point_at(source.center());
+    ui.simulate([Event::Mouse(mouse::Event::ButtonPressed(
+        mouse::Button::Left,
+    ))]);
+    let now = Instant::now();
+    for (index, bounds) in [target, add].into_iter().enumerate() {
+        let now = now + index as u32 * 3 * theme::SPACE_ACTION_TRANSITION;
+        let position = Point::new(bounds.center_x(), bounds.center_y());
+        ui.point_at(position);
+        ui.simulate([
+            Event::Mouse(mouse::Event::CursorMoved { position }),
+            Event::Window(window::Event::RedrawRequested(now)),
+            Event::Window(window::Event::RedrawRequested(
+                now + 2 * theme::SPACE_ACTION_TRANSITION,
+            )),
+        ]);
+        assert_eq!(
+            ui.find(count_id.clone()).unwrap().visible_bounds().unwrap(),
+            before
+        );
+    }
     assert!(ui.into_messages().next().is_none());
 }

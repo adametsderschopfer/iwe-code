@@ -58,6 +58,7 @@ pub(crate) enum Message {
         source: usize,
         path: PathBuf,
         target: usize,
+        before: Option<PathBuf>,
     },
     ScrollSpaces(f32),
     ScrollProjects(Option<usize>, f32),
@@ -115,13 +116,14 @@ impl App {
         {
             return Task::none();
         }
-        self.change_projects(&selection, destination)
+        self.change_projects(&selection, destination, None)
     }
 
     fn change_projects(
         &mut self,
         selection: &ProjectSelection,
         destination: Option<usize>,
+        before: Option<&std::path::Path>,
     ) -> Task<AppMessage> {
         if self.picking
             || self.space_draft.is_some()
@@ -134,7 +136,7 @@ impl App {
         let previous = self.workspace.directory().cloned();
         if !self
             .workspace
-            .move_or_remove_projects(selection, destination)
+            .move_or_remove_projects(selection, destination, before)
         {
             return Task::none();
         }
@@ -291,9 +293,10 @@ impl App {
                 source,
                 path,
                 target,
+                before,
             } if self.loaded => {
                 let selection = self.project_selection_for(source, &path);
-                return self.change_projects(&selection, Some(target));
+                return self.change_projects(&selection, Some(target), before.as_deref());
             }
             Message::MoveSpace(from, to)
                 if self.loaded
