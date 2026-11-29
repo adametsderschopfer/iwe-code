@@ -1267,7 +1267,8 @@ fn closed_tabs_reopen_in_reverse_order_with_cached_documents_and_scroll_position
 fn closed_documents_have_a_byte_budget_without_losing_tab_history() {
     let mut app = app();
     // Distinct lines exercise eviction even when repeated lines share their allocations.
-    let text: String = (0..8000)
+    // The sample exceeds twice the budget even with smaller allocations on 32-bit targets.
+    let text: String = (0..10_000)
         .map(|index| format!("let value_{index} = {index}; // Closed preview.\n"))
         .collect();
     let mut documents = Vec::new();

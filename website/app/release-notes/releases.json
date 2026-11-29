@@ -3227,6 +3227,27 @@
           "es": "Elige Islands para usar una paleta más fría, controles redondeados y la fuente JetBrains Mono."
         },
         "sources": ["assets/themes/islands.json", "src/ui/theme/runtime.rs"]
+      },
+      {
+        "id": "closed-tab-cache-test-32-bit",
+        "category": "maintenance",
+        "text": {
+          "en": "The closed-tab cache test covers the memory limit on 32-bit Windows and Linux.",
+          "ru": "Тест кэша закрытых вкладок проверяет лимит памяти на 32-битных Windows и Linux.",
+          "es": "La prueba de pestañas cerradas verifica el límite de memoria en Windows y Linux de 32 bits."
+        },
+        "sources": ["src/app/tabs/tests.rs"],
+        "platforms": ["windows", "linux"]
+      },
+      {
+        "id": "ed25519-curve25519-security-update",
+        "category": "maintenance",
+        "text": {
+          "en": "Updated the signature verification library to address a security advisory.",
+          "ru": "Обновили библиотеку проверки подписей, чтобы устранить уязвимость.",
+          "es": "Actualizamos la biblioteca de verificación de firmas para corregir una vulnerabilidad."
+        },
+        "sources": ["Cargo.toml", "Cargo.lock", "src/infrastructure/updates/mod.rs"]
       }
     ]
   }

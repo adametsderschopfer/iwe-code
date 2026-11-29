@@ -42,7 +42,7 @@ url = "2.5.9"
 unic-langid = { version = "0.9.6", features = ["macros"] }
 similar = { version = "3.2.1", default-features = false, features = ["text", "std"] }
 semver = { version = "1", features = ["serde"] }
-ed25519-dalek = "2.2"
+ed25519-dalek = "3.0"
 tar = "0.4"
 flate2 = "1"
 vt100 = "=0.16.2"
