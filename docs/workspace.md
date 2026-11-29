@@ -24,6 +24,12 @@ selected project, it shows only the space name. Settings keeps its own heading.
 
 The sidebar indents each project's row and the **Add project** button below its space heading.
 
+Workspace panels slide in and out from their docked edge. This applies to **Spaces**, **Project
+Files**, **Uncommitted Files**, **Deployment**, the bottom tools, and external module zones. Panels
+keep their saved sizes. The left toolbar stays in place as panels move. Dialogs open and dismiss
+with a short transition. Turn off **Interface animations** in **General** settings to skip interface
+transitions. On macOS, the app also respects Reduce Motion.
+
 Use the sidebar button in the header to hide or show **Spaces**. Drag the sidebar's right edge to
 change its width. The sidebar slides open and closed below the window header. On macOS, Reduce
 Motion skips this animation. IWE Code keeps the current project and open files. It remembers the

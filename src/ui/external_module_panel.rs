@@ -171,6 +171,12 @@ pub(crate) fn zone_panel<'a>(
             active_panel = Some((module.manifest.id.as_str(), panel));
         }
     }
+    if modules.is_empty()
+        && let Some(outgoing) = app.outgoing_zone(zone)
+    {
+        tabs = tabs.push(theme::compact_button(outgoing.title.as_str()).style(theme::action(true)));
+        active_panel = Some((&outgoing.id, outgoing.panel.as_ref()));
+    }
     let body = match active_panel {
         Some((id, Some(panel))) => super::focus::form(render(id, panel)),
         _ => container(space()).into(),

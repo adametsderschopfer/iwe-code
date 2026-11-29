@@ -128,36 +128,9 @@ pub(super) fn fade_for_exit(id: window::Id) -> Task<Message> {
 }
 
 impl App {
-    pub(super) fn spaces_sidebar_subscription(&self) -> iced::Subscription<Message> {
-        if self.spaces_sidebar_transition.is_some() {
-            iced::time::every(std::time::Duration::from_millis(8)).map(Message::SpacesSidebarFrame)
-        } else {
-            iced::Subscription::none()
-        }
-    }
-
-    pub(crate) fn spaces_sidebar_progress(&self) -> f32 {
-        self.spaces_sidebar_progress_at(std::time::Instant::now())
-    }
-
-    pub(super) fn spaces_sidebar_progress_at(&self, now: std::time::Instant) -> f32 {
-        let target = if self.workspace.preferences.show_spaces_sidebar {
-            1.
-        } else {
-            0.
-        };
-        let Some((start, from)) = self.spaces_sidebar_transition else {
-            return target;
-        };
-        let time = (now.saturating_duration_since(start).as_secs_f32()
-            / theme::SPACES_SIDEBAR_TRANSITION.as_secs_f32())
-        .min(1.);
-        let eased = time * time * (3. - 2. * time);
-        from + (target - from) * eased
-    }
-
     pub(crate) fn can_resize_spaces_sidebar(&self) -> bool {
-        self.workspace.preferences.show_spaces_sidebar && self.spaces_sidebar_transition.is_none()
+        self.workspace.preferences.show_spaces_sidebar
+            && !self.panel_moving(super::panel_motion::Slot::Spaces)
     }
 
     pub(super) fn open_settings(&mut self) -> Task<Message> {
@@ -388,7 +361,9 @@ impl App {
     }
 
     pub(super) fn view_window(&self, id: window::Id) -> Element<'_, Message> {
-        self.theme().with_typography(|| self.window_content(id))
+        crate::ui::motion::with_presentation(self.motion_presentation(), || {
+            self.theme().with_typography(|| self.window_content(id))
+        })
     }
 
     fn window_content(&self, id: window::Id) -> Element<'_, Message> {

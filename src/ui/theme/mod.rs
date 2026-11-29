@@ -178,8 +178,9 @@ pub(crate) const BRANCH_HEADER_INSET: f32 = 8.0;
 pub(crate) const MACOS_WINDOW_CONTROLS_WIDTH: f32 = 80.;
 pub(crate) const WORKSPACE_HEADER_HEIGHT: f32 = 56.;
 pub(crate) const WORKSPACE_HEADER_BUTTON_SIZE: f32 = 40.;
-pub(crate) const SPACES_SIDEBAR_TRANSITION: std::time::Duration =
+pub(crate) const PANEL_SLIDE_TRANSITION: std::time::Duration =
     std::time::Duration::from_millis(133);
+pub(crate) const DIALOG_TRANSITION: std::time::Duration = std::time::Duration::from_millis(133);
 pub(crate) const SPACE_ACTION_TRANSITION: std::time::Duration =
     std::time::Duration::from_millis(150);
 pub(crate) const FILE_TAB_MIN_WIDTH: f32 = 200.0;
@@ -532,13 +533,6 @@ pub(crate) fn branch_attention(active: bool) -> impl Fn(&Theme) -> container::St
             color: BLUE.resolve(theme),
             ..Default::default()
         },
-        ..Default::default()
-    }
-}
-
-pub(crate) fn backdrop(theme: &Theme) -> container::Style {
-    container::Style {
-        background: Some(Color::BLACK.scale_alpha(theme.backdrop_opacity()).into()),
         ..Default::default()
     }
 }

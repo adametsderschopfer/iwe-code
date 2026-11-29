@@ -158,6 +158,16 @@ fn view_for(app: &App, deployment: Option<bool>) -> Element<'_, Message> {
                 ),
                 theme_setting(app),
                 setting(
+                    t(Key::InterfaceAnimations),
+                    t(Key::InterfaceAnimationsDescription),
+                    container(
+                        theme::switch(preferences.interface_animations)
+                            .on_toggle(Message::SetInterfaceAnimations),
+                    )
+                    .id("settings-interface-animations")
+                    .into(),
+                ),
+                setting(
                     t(Key::Appearance),
                     t(Key::AppearanceDescription),
                     row([Appearance::Dark, Appearance::Light].map(|appearance| {

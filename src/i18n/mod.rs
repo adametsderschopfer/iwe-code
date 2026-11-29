@@ -862,6 +862,8 @@ message_keys! {
     ThemeInvalid => "theme-invalid",
     ThemeLimit => "theme-limit",
     ThemeSaveFailed => "theme-save-failed",
+    InterfaceAnimations => "interface-animations",
+    InterfaceAnimationsDescription => "interface-animations-description",
     Appearance => "appearance",
     AppearanceDescription => "appearance-description",
     Dark => "dark",

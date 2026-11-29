@@ -1,5 +1,7 @@
 //! Compose dialogs from shared surfaces, titles, actions, and keyboard handling.
 
+mod transition;
+
 use crate::ui::theme;
 use crate::ui::theme::iced;
 use iced::{
@@ -44,31 +46,36 @@ pub(crate) fn actions<'a, Message: 'a>() -> Row<'a, Message> {
 fn panel<'a, Message: 'a>(
     content: impl Into<Element<'a, Message>>,
     width: f32,
+    presentation: Option<crate::ui::motion::Presentation>,
 ) -> Element<'a, Message> {
-    container(content)
-        .width(Length::Fill)
-        .max_width(width)
-        .padding(PANEL_INSET)
-        .style(theme::dialog)
-        .into()
+    transition::card(
+        container(content)
+            .width(Length::Fill)
+            .max_width(width)
+            .padding(PANEL_INSET)
+            .style(theme::dialog)
+            .into(),
+        presentation,
+    )
 }
 
 fn layer<'a, Message: 'a>(
     base: Element<'a, Message>,
     foreground: Element<'a, Message>,
 ) -> Element<'a, Message> {
-    let backdrop = container(foreground)
-        .width(Length::Fill)
-        .height(Length::Fill)
-        .style(theme::backdrop);
-    stack![base, super::focus::modal_scope(opaque(backdrop))].into()
+    stack![
+        base,
+        super::focus::modal_scope(opaque(transition::layer(foreground)))
+    ]
+    .into()
 }
 
 fn centered_panel<'a, Message: 'a>(
     content: Element<'a, Message>,
     width: f32,
+    presentation: Option<crate::ui::motion::Presentation>,
 ) -> Element<'a, Message> {
-    container(panel(content, width))
+    container(panel(content, width, presentation))
         .center(Length::Fill)
         .padding(WINDOW_INSET)
         .into()
@@ -80,7 +87,13 @@ pub(crate) fn overlay<'a, Message: Clone + 'a>(
     width: f32,
     dismiss: Message,
 ) -> Element<'a, Message> {
-    super::context_menu::dismiss_on_escape(layer(base, centered_panel(content, width)), dismiss)
+    super::context_menu::dismiss_on_escape(
+        layer(
+            base,
+            centered_panel(content, width, crate::ui::motion::current()),
+        ),
+        dismiss,
+    )
 }
 
 /// Position the panel below the window header and dismiss it on a backdrop press.
@@ -91,7 +104,7 @@ pub(crate) fn top_overlay<'a, Message: Clone + 'a>(
     top: f32,
     dismiss: Message,
 ) -> Element<'a, Message> {
-    let area = container(opaque(panel(content, width)))
+    let area = container(opaque(panel(content, width, crate::ui::motion::current())))
         .width(Length::Fill)
         .height(Length::Fill)
         .align_x(Alignment::Center)
@@ -110,9 +123,10 @@ pub(crate) fn bounded_overlay<'a, Message: Clone + 'a>(
     width: f32,
     dismiss: Message,
 ) -> Element<'a, Message> {
+    let presentation = crate::ui::motion::current();
     let foreground = responsive(move |size| {
         let available = (size.height - 2. * (WINDOW_INSET + PANEL_INSET)).max(0.);
-        centered_panel(content(available), width)
+        centered_panel(content(available), width, presentation)
     });
     super::context_menu::dismiss_on_escape(layer(base, foreground.into()), dismiss)
 }

@@ -26,6 +26,7 @@ pub(crate) fn trigger<'a, Message: 'a>(
         on_key: None,
         window_anchor: None,
         popup_position: None,
+        animate: false,
         leave_submenu: None,
         anchored: false,
         fallback: false,
@@ -43,6 +44,7 @@ pub(crate) fn window_anchor<'a, Message: 'a>(
         on_key: None,
         window_anchor: Some(map),
         popup_position: None,
+        animate: false,
         leave_submenu: None,
         anchored: false,
         fallback: false,
@@ -60,6 +62,7 @@ pub(crate) fn positioned<'a, Message: 'a>(
         on_key: None,
         window_anchor: None,
         popup_position: None,
+        animate: false,
         leave_submenu: None,
         anchored: false,
         fallback: false,
@@ -76,6 +79,7 @@ pub(crate) fn fallback<'a, Message: 'a>(
         on_key: None,
         window_anchor: None,
         popup_position: None,
+        animate: false,
         leave_submenu: None,
         anchored: false,
         fallback: true,
@@ -92,6 +96,7 @@ pub(crate) fn anchored<'a, Message: 'a>(
         on_key: None,
         window_anchor: None,
         popup_position: None,
+        animate: false,
         leave_submenu: None,
         anchored: true,
         fallback: false,
@@ -127,6 +132,7 @@ fn key_handler<'a, Message: 'a>(
         on_key: Some((focused_only, handler)),
         window_anchor: None,
         popup_position: None,
+        animate: false,
         leave_submenu: None,
         anchored: false,
         fallback: false,
@@ -160,6 +166,7 @@ struct Trigger<'a, Message> {
     on_key: Option<(bool, KeyHandler<'a, Message>)>,
     window_anchor: Option<fn(Message, Point) -> Message>,
     popup_position: Option<Placement>,
+    animate: bool,
     leave_submenu: Option<SubmenuExit<'a, Message>>,
     anchored: bool,
     fallback: bool,
@@ -171,12 +178,7 @@ struct Entrance {
 }
 
 impl Entrance {
-    fn new(placement: Placement) -> Self {
-        #[cfg(target_os = "macos")]
-        let animate =
-            !objc2_app_kit::NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion();
-        #[cfg(not(target_os = "macos"))]
-        let animate = true;
+    fn new(placement: Placement, animate: bool) -> Self {
         Self {
             placement,
             start: animate.then(Instant::now),
@@ -203,7 +205,7 @@ impl<Message> Widget<Message, Theme, Renderer> for Trigger<'_, Message> {
     }
     fn state(&self) -> tree::State {
         self.popup_position.map_or(tree::State::None, |placement| {
-            tree::State::new(Entrance::new(placement))
+            tree::State::new(Entrance::new(placement, self.animate))
         })
     }
     fn children(&self) -> Vec<Tree> {
@@ -213,7 +215,7 @@ impl<Message> Widget<Message, Theme, Renderer> for Trigger<'_, Message> {
         if let Some(placement) = self.popup_position {
             let entrance = tree.state.downcast_mut::<Entrance>();
             if entrance.placement != placement {
-                *entrance = Entrance::new(placement);
+                *entrance = Entrance::new(placement, self.animate);
             }
         }
         tree.diff_children(std::slice::from_ref(&self.content));
@@ -674,6 +676,10 @@ fn panel<'a, Message: Clone + 'a>(
     place: impl Fn(f32) -> (Placement, Element<'a, Message>) + 'a,
     leave: Option<(bool, Message)>,
 ) -> Element<'a, Message> {
+    let animate = super::motion::current().map_or_else(
+        || !crate::app::windows::reduce_motion(),
+        |presentation| presentation.animate,
+    );
     responsive(move |available| {
         let (placement, content) = place(available.width);
         Element::new(Trigger {
@@ -682,6 +688,7 @@ fn panel<'a, Message: Clone + 'a>(
             on_key: None,
             window_anchor: None,
             popup_position: Some(placement),
+            animate,
             leave_submenu: leave.clone().map(|(standalone, message)| SubmenuExit {
                 standalone,
                 dismiss: Box::new(move || message.clone()),

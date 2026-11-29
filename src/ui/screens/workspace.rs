@@ -2,7 +2,7 @@ use super::{auth, diff, git, git_actions, pipelines, settings, unified};
 use crate::ui::theme::iced;
 use crate::ui::tooltip;
 use crate::{
-    app::{App, Message, Navigation, Panel, error_key, spaces},
+    app::{App, Message, Navigation, Panel, error_key, panel_motion::Slot, spaces},
     domain::modules::Placement,
     domain::workspace::{DiffView, MarkdownViewMode, Preferences},
     i18n::{FluentArgs, Key},
@@ -10,6 +10,7 @@ use crate::{
     ui::{
         changed_tree, code, context_menu, external_module_panel, file_icons, hover_action,
         icons::{Icon, icon, sized_icon},
+        panel_slide::{self, Edge},
         presentation::{IconButton, center_message, divider, icon_button, short, vertical_divider},
         reorder, resize, tab_label, theme,
     },
@@ -29,124 +30,75 @@ const EXTERNAL_ZONE_HEIGHT: f32 = 220.;
 const EXTERNAL_ZONE_WIDTH: f32 = 320.;
 
 pub(crate) fn view(app: &App) -> Element<'_, Message> {
-    let sidebar_width =
-        app.workspace.preferences.spaces_sidebar_width * app.spaces_sidebar_progress();
+    let sidebar_full_width = app.workspace.preferences.spaces_sidebar_width;
+    let sidebar_progress = app.panel_progress(Slot::Spaces);
+    let sidebar_width = sidebar_full_width * sidebar_progress;
     let content: Element<'_, Message> = if app.navigation == Navigation::Settings {
         settings::view(app)
     } else {
-        let panes = pane_grid(&app.panes, |_, panel, _| {
-            let content: Element<'_, Message> = match panel {
-                Panel::Workspace => {
-                    responsive(move |size| deployment_content(app, size.width)).into()
-                }
-                Panel::Module(id) => {
-                    let content = match id {
-                        ModuleId::Git => git::view(app),
-                        ModuleId::Pipelines => pipelines::view(app),
-                        _ => crate::ui::modules::panel(app, *id),
-                    };
-                    row![
-                        vertical_toolbar(panel_buttons(app), "bottom-toolbar-divider"),
-                        container(content).width(Length::Fill).height(Length::Fill),
-                    ]
-                    .into()
-                }
-            };
-            pane_grid::Content::new(
-                container(content)
-                    .width(Length::Fill)
-                    .height(Length::Fill)
-                    .style(theme::surface),
-            )
-        })
-        .spacing(1)
-        .style(theme::panes)
-        .on_resize(6, Message::Resize);
-        let panes = if app.module_open(ModuleId::Git) || app.module_open(ModuleId::Pipelines) {
-            panes.on_click(Message::PaneClicked)
-        } else {
-            panes
-        };
-        let mut body = column![
-            container(panes)
-                .style(theme::separator)
-                .height(Length::Fill)
-        ];
-        if !app.external_zone_modules(Placement::Bottom).is_empty() {
-            body = body.push(divider()).push(
-                container(external_module_panel::zone_panel(app, Placement::Bottom))
-                    .height(EXTERNAL_ZONE_HEIGHT)
-                    .width(Length::Fill)
-                    .clip(true),
-            );
-        }
-        body.into()
-    };
-    let main = column![content].height(Length::Fill).width(Length::Fill);
-    let mut workspace = Column::new();
-    if !app.external_zone_modules(Placement::Top).is_empty() {
-        workspace = workspace
-            .push(
-                container(external_module_panel::zone_panel(app, Placement::Top))
-                    .height(EXTERNAL_ZONE_HEIGHT)
-                    .width(Length::Fill)
-                    .clip(true),
-            )
-            .push(divider());
-    }
-    workspace = workspace.push(main);
-    let mut center = row![workspace.width(Length::Fill)];
-    let has_left_zone = !app.external_zone_modules(Placement::Left).is_empty();
-    if has_left_zone {
-        center = row![
-            container(external_module_panel::zone_panel(app, Placement::Left))
-                .width(EXTERNAL_ZONE_WIDTH)
-                .height(Length::Fill)
-                .clip(true),
-            vertical_divider(),
-            center,
+        column![
+            workspace_panes(app),
+            external_zone(
+                app,
+                Placement::Bottom,
+                Slot::Bottom,
+                Edge::Bottom,
+                EXTERNAL_ZONE_HEIGHT
+            ),
         ]
-        .width(Length::Fill);
-    }
-    let spaces: Element<'_, Message> = if sidebar_width > 0. {
-        row![
-            // Keep the sidebar's layout at its saved width while its visible edge moves.
-            scrollable(
-                container(sidebar(app)).width(app.workspace.preferences.spaces_sidebar_width)
-            )
-            .id("spaces-slide-viewport")
-            .direction(scrollable::Direction::Horizontal(
-                scrollable::Scrollbar::hidden()
-            ))
-            .anchor_right()
-            .wheel_scroll_scale(0.)
-            .width(sidebar_width)
-            .height(Length::Fill),
-            vertical_divider(),
-        ]
+        .height(Length::Fill)
         .into()
-    } else {
-        space().width(0).into()
     };
+    let workspace = column![
+        external_zone(
+            app,
+            Placement::Top,
+            Slot::Top,
+            Edge::Top,
+            EXTERNAL_ZONE_HEIGHT
+        ),
+        container(content).height(Length::Fill).width(Length::Fill),
+    ]
+    .height(Length::Fill)
+    .width(Length::Fill);
+    let center = row![
+        external_zone(
+            app,
+            Placement::Left,
+            Slot::Left,
+            Edge::Left,
+            EXTERNAL_ZONE_WIDTH
+        ),
+        workspace,
+    ]
+    .height(Length::Fill)
+    .width(Length::Fill);
+    let spaces: Element<'_, Message> = row![
+        panel_slide::viewport(sidebar(app), Edge::Left, sidebar_full_width, sidebar_width)
+            .id("spaces-slide-viewport"),
+        container(vertical_divider()).width(sidebar_progress),
+    ]
+    .into();
     let body = resize::horizontal(
-        row![spaces, center.height(Length::Fill)]
-            .width(Length::Fill)
-            .height(Length::Fill)
-            .into(),
+        {
+            let mut body = Row::new().push(spaces);
+            if app.navigation != Navigation::Settings && app.workspace.directory().is_some() {
+                body = body.push(workspace_toolbar(app));
+            }
+            body.push(center.height(Length::Fill))
+                .width(Length::Fill)
+                .height(Length::Fill)
+                .into()
+        },
         app.can_resize_spaces_sidebar().then_some(sidebar_width),
         sidebar_width,
         crate::domain::workspace::Preferences::MIN_SPACES_SIDEBAR_WIDTH
             ..=crate::domain::workspace::Preferences::MAX_SPACES_SIDEBAR_WIDTH,
         Message::ResizeSpacesSidebar,
     );
-    let sidebar_separator = if sidebar_width > 0. { 1. } else { 0. };
-    let left_zone_span = if has_left_zone {
-        EXTERNAL_ZONE_WIDTH + 1.
-    } else {
-        0.
-    };
+    let left_zone_span = (EXTERNAL_ZONE_WIDTH + 1.) * app.panel_progress(Slot::Left);
     let header = container(row![
-        header_controls(app, sidebar_width + sidebar_separator + left_zone_span),
+        header_controls(app, sidebar_width + sidebar_progress + left_zone_span),
         header(app),
     ])
     .style(theme::surface);
@@ -604,7 +556,7 @@ fn sidebar(app: &App) -> Element<'_, Message> {
         );
         visible_projects.push(pinned);
     }
-    let animate_actions = !crate::app::windows::reduce_motion();
+    let animate_actions = app.animations_enabled();
     for (space_index, group) in app.workspace.spaces.iter().enumerate() {
         let mut group_body = Column::new().spacing(2).width(Length::Fill);
         let count = group
@@ -793,92 +745,8 @@ fn sidebar(app: &App) -> Element<'_, Message> {
         .into()
 }
 
-fn deployment_content(app: &App, width: f32) -> Element<'_, Message> {
-    use crate::{app::modules::deployment_message, modules::deployment::Event};
-    if !app.module_enabled(crate::modules::ModuleId::Deployment) {
-        return project_content(app, width);
-    }
-    let toolbar_width = theme::FILE_PANEL_TOOL_SIZE + 2. * theme::FILE_PANEL_TOOL_INSET;
-    let maximum = (width - toolbar_width - 400.).clamp(220., 640.);
-    let panel_width = app
-        .workspace
-        .preferences
-        .deployment_panel_width
-        .clamp(220., maximum);
-    let visible = app.modules.deployment.open;
-    let reserved = toolbar_width + 1. + if visible { panel_width } else { 0. };
-    let tools = container(tooltip::view(
-        container(IconButton::Inline(theme::FILE_PANEL_TOOL_SIZE).button(
-            Icon::Server,
-            Some(deployment_message(Event::Toggle)),
-            visible,
-        ))
-        .id("deployment-toggle"),
-        text(app.i18n.text(Key::Deployment)).size(12),
-        tooltip::Position::Left,
-    ))
-    .padding(theme::FILE_PANEL_TOOL_INSET)
-    .height(Length::Fill)
-    .style(theme::sidebar);
-    let mut children: Vec<Element<'_, Message>> = vec![
-        container(project_content(app, (width - reserved).max(0.)))
-            .width(Length::Fill)
-            .height(Length::Fill)
-            .into(),
-        vertical_divider().into(),
-        container(
-            crate::modules::deployment::panel(
-                &app.modules.deployment,
-                &app.workspace.deployment,
-                app.deployment_profiles(),
-                app.workspace.directory().map(std::path::PathBuf::as_path),
-                &app.i18n,
-            )
-            .map(deployment_message),
-        )
-        .id("deployment-panel")
-        .width(if visible { panel_width } else { 0. })
-        .height(Length::Fill)
-        .clip(true)
-        .into(),
-    ];
-    if !app.external_zone_modules(Placement::Right).is_empty() {
-        children.push(vertical_divider().into());
-        children.push(
-            container(external_module_panel::zone_panel(app, Placement::Right))
-                .width(EXTERNAL_ZONE_WIDTH)
-                .height(Length::Fill)
-                .clip(true)
-                .into(),
-        );
-    }
-    children.push(tools.into());
-    let content = Row::with_children(children)
-        .width(Length::Fill)
-        .height(Length::Fill);
-    resize::right(
-        content.into(),
-        visible.then_some(panel_width),
-        width - reserved,
-        220. ..=maximum,
-        |width, finished| deployment_message(Event::Resize(width, finished)),
-    )
-}
-
-fn project_content(app: &App, width: f32) -> Element<'_, Message> {
+fn workspace_toolbar(app: &App) -> Element<'_, Message> {
     use crate::domain::workspace::FilePanel;
-    if app.workspace.directory().is_none() {
-        return preview(app);
-    }
-    let toolbar_width = theme::FILE_PANEL_TOOL_SIZE + 2. * theme::FILE_PANEL_TOOL_INSET;
-    let maximum = (width - toolbar_width - 1. - theme::SOURCE_MIN_WIDTH)
-        .clamp(1., Preferences::MAX_FILE_PANEL_WIDTH);
-    let minimum = Preferences::MIN_FILE_PANEL_WIDTH.min(maximum);
-    let panel_width = app
-        .workspace
-        .preferences
-        .file_panel_width
-        .clamp(minimum, maximum);
     let mut tools = Column::new()
         .spacing(theme::FILE_PANEL_TOOL_INSET)
         .width(theme::FILE_PANEL_TOOL_SIZE);
@@ -912,13 +780,159 @@ fn project_content(app: &App, width: f32) -> Element<'_, Message> {
         ));
     }
     let tools = reorder::fixed_column(tools, Message::MoveFilePanel);
-    let tools = if app.panes.len() == 1 {
-        column![tools, panel_buttons(app)].into()
+    vertical_toolbar(
+        column![tools, panel_buttons(app)].into(),
+        "file-toolbar-divider",
+    )
+}
+
+fn workspace_panes(app: &App) -> Element<'_, Message> {
+    let animated = app.animated_bottom_panes();
+    let state = animated.map_or(&app.panes, |(panes, _)| panes);
+    let panes = pane_grid(state, |_, panel, _| {
+        let content: Element<'_, Message> = match panel {
+            Panel::Workspace => responsive(move |size| deployment_content(app, size.width)).into(),
+            Panel::Module(id) => {
+                let content = container(crate::ui::modules::panel(app, *id))
+                    .width(Length::Fill)
+                    .height(Length::Fill);
+                let progress = animated.map_or(1., |(_, progress)| progress);
+                container(panel_slide::bottom_pane(
+                    container(content).id("module-slide-content"),
+                    progress,
+                ))
+                .id("module-slide-viewport")
+                .width(Length::Fill)
+                .height(Length::Fill)
+                .into()
+            }
+        };
+        pane_grid::Content::new(
+            container(content)
+                .width(Length::Fill)
+                .height(Length::Fill)
+                .style(theme::surface),
+        )
+    })
+    .spacing(1)
+    .style(theme::panes);
+    let panes = if let Some((_, progress)) = animated {
+        panes.min_size(50. * progress)
     } else {
-        tools
+        let panes = panes.on_resize(6, Message::Resize);
+        if app.module_open(ModuleId::Git) || app.module_open(ModuleId::Pipelines) {
+            panes.on_click(Message::PaneClicked)
+        } else {
+            panes
+        }
     };
-    let tools = vertical_toolbar(tools, "file-toolbar-divider");
-    let content: Element<'_, Message> = match app.file_panel {
+    container(panes)
+        .style(theme::separator)
+        .height(Length::Fill)
+        .width(Length::Fill)
+        .into()
+}
+
+fn external_zone(
+    app: &App,
+    placement: Placement,
+    slot: Slot,
+    edge: Edge,
+    size: f32,
+) -> Element<'_, Message> {
+    let progress = app.panel_progress(slot);
+    let panel = panel_slide::viewport(
+        external_module_panel::zone_panel(app, placement),
+        edge,
+        size,
+        size * progress,
+    );
+    match edge {
+        Edge::Left => row![panel, container(vertical_divider()).width(progress)].into(),
+        Edge::Right => row![container(vertical_divider()).width(progress), panel].into(),
+        Edge::Top => column![panel, container(divider()).height(progress)].into(),
+        Edge::Bottom => column![container(divider()).height(progress), panel].into(),
+    }
+}
+
+fn deployment_content(app: &App, width: f32) -> Element<'_, Message> {
+    use crate::{app::modules::deployment_message, modules::deployment::Event};
+    let enabled = app.module_enabled(ModuleId::Deployment);
+    let toolbar_width = if enabled {
+        theme::FILE_PANEL_TOOL_SIZE + 2. * theme::FILE_PANEL_TOOL_INSET + 1.
+    } else {
+        0.
+    };
+    let right_span = (EXTERNAL_ZONE_WIDTH + 1.) * app.panel_progress(Slot::Right);
+    let maximum = (width - toolbar_width - right_span - 400.).clamp(220., 640.);
+    let panel_width = app
+        .workspace
+        .preferences
+        .deployment_panel_width
+        .clamp(220., maximum);
+    let visible = app.module_open(ModuleId::Deployment);
+    let slide_width = panel_width * app.panel_progress(Slot::Deployment);
+    let reserved = toolbar_width + slide_width + right_span;
+    let tools = container(tooltip::view(
+        container(IconButton::Inline(theme::FILE_PANEL_TOOL_SIZE).button(
+            Icon::Server,
+            Some(deployment_message(Event::Toggle)),
+            visible,
+        ))
+        .id("deployment-toggle"),
+        text(app.i18n.text(Key::Deployment)).size(12),
+        tooltip::Position::Left,
+    ))
+    .padding(theme::FILE_PANEL_TOOL_INSET)
+    .height(Length::Fill)
+    .style(theme::sidebar);
+    let mut body = row![
+        container(project_content(app, (width - reserved).max(0.)))
+            .width(Length::Fill)
+            .height(Length::Fill),
+        container(vertical_divider()).width(f32::from(enabled)),
+        panel_slide::viewport(
+            container(crate::ui::modules::panel(app, ModuleId::Deployment)).id("deployment-panel"),
+            Edge::Right,
+            panel_width,
+            slide_width,
+        )
+        .id("deployment-slide-viewport"),
+        external_zone(
+            app,
+            Placement::Right,
+            Slot::Right,
+            Edge::Right,
+            EXTERNAL_ZONE_WIDTH
+        ),
+    ];
+    if enabled {
+        body = body.push(tools);
+    }
+    resize::right(
+        body.width(Length::Fill).height(Length::Fill).into(),
+        (visible && !app.panel_moving(Slot::Deployment)).then_some(panel_width),
+        width - reserved,
+        220. ..=maximum,
+        |width, finished| deployment_message(Event::Resize(width, finished)),
+    )
+}
+
+fn project_content(app: &App, width: f32) -> Element<'_, Message> {
+    use crate::domain::workspace::FilePanel;
+    if app.workspace.directory().is_none() {
+        return preview(app);
+    }
+    let maximum =
+        (width - 1. - theme::SOURCE_MIN_WIDTH).clamp(1., Preferences::MAX_FILE_PANEL_WIDTH);
+    let minimum = Preferences::MIN_FILE_PANEL_WIDTH.min(maximum);
+    let panel_width = app
+        .workspace
+        .preferences
+        .file_panel_width
+        .clamp(minimum, maximum);
+    let (file_panel, progress, moving) = app.file_panel_slide();
+    let content: Element<'_, Message> = match file_panel {
         FilePanel::Project => {
             let root = app.workspace.directory().unwrap();
             let width = app
@@ -934,7 +948,7 @@ fn project_content(app: &App, width: f32) -> Element<'_, Message> {
             super::working_changes::view(app, panel_width - 2. * theme::FILE_PANEL_CONTENT_INSET)
         }
     };
-    let title = app.i18n.text(match app.file_panel {
+    let title = app.i18n.text(match file_panel {
         FilePanel::Project => Key::ProjectFiles,
         FilePanel::Changes => Key::WorkingChanges,
     });
@@ -950,7 +964,7 @@ fn project_content(app: &App, width: f32) -> Element<'_, Message> {
         .width(Length::Fill)
     ]
     .align_y(Alignment::Center);
-    if app.file_panel == FilePanel::Project {
+    if file_panel == FilePanel::Project {
         let select = IconButton::Inline(26.).button(
             Icon::Locate,
             app.tree_target()
@@ -983,7 +997,7 @@ fn project_content(app: &App, width: f32) -> Element<'_, Message> {
             .align_y(Alignment::Center),
         divider(),
     ];
-    if app.file_panel == FilePanel::Changes {
+    if file_panel == FilePanel::Changes {
         files = files
             .push(
                 container(row![icon_button(
@@ -1011,7 +1025,7 @@ fn project_content(app: &App, width: f32) -> Element<'_, Message> {
         })
         .style(theme::scroll)
         .height(Length::Fill);
-    let browser = if app.file_panel == FilePanel::Project
+    let browser = if file_panel == FilePanel::Project
         && let Some(root) = app.workspace.directory()
     {
         context_menu::fallback(browser, |point| {
@@ -1026,23 +1040,13 @@ fn project_content(app: &App, width: f32) -> Element<'_, Message> {
         .height(Length::Fill)
         .style(theme::surface);
     // Keep the preview in the same child slot when the file panel is hidden.
-    let file_divider: Element<'_, Message> = if app.file_panel_visible {
-        vertical_divider().into()
-    } else {
-        space().width(1).into()
-    };
+    let file_divider = container(container(vertical_divider()).width(progress)).width(1.);
     resize::horizontal(
         Row::from_vec(vec![
-            tools,
-            container(files)
-                .width(if app.file_panel_visible {
-                    panel_width
-                } else {
-                    0.
-                })
-                .clip(true)
+            panel_slide::viewport(files, Edge::Left, panel_width, panel_width * progress)
+                .id("file-panel-slide-viewport")
                 .into(),
-            container(file_divider).id("file-panel-divider").into(),
+            file_divider.id("file-panel-divider").into(),
             container(preview(app))
                 .id("source-preview")
                 .width(Length::Fill)
@@ -1052,8 +1056,8 @@ fn project_content(app: &App, width: f32) -> Element<'_, Message> {
         .width(Length::Fill)
         .height(Length::Fill)
         .into(),
-        app.file_panel_visible.then_some(panel_width),
-        toolbar_width + panel_width,
+        (app.file_panel_visible && !moving).then_some(panel_width),
+        panel_width * progress,
         minimum..=maximum,
         Message::ResizeFilePanel,
     )

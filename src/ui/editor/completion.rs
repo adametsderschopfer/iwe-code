@@ -66,11 +66,15 @@ pub(super) fn overlay<'a>(app: &'a App, base: Element<'a, Message>) -> Element<'
             origin.y = super::TEXT_PADDING + run.line_top + run.line_height;
         }
     });
+    let animate = app.animations_enabled();
     let popup = responsive(move |available| {
         let width = theme::COMPLETION_WIDTH.min(available.width);
-        let progress = (suggestions.opened.elapsed().as_secs_f32()
-            / theme::COMPLETION_APPEAR.as_secs_f32())
-        .min(1.);
+        let progress = if animate {
+            (suggestions.opened.elapsed().as_secs_f32() / theme::COMPLETION_APPEAR.as_secs_f32())
+                .min(1.)
+        } else {
+            1.
+        };
         let ease = 1. - (1. - progress).powi(3);
         let height = (suggestions.items.len().min(9) as f32 * theme::COMPLETION_ROW_HEIGHT)
             .min(available.height - 12.)

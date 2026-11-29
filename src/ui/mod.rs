@@ -18,6 +18,7 @@ pub(crate) mod icons;
 pub(crate) mod markdown;
 pub(crate) mod modules;
 pub(crate) mod notifications;
+pub(crate) mod panel_slide;
 pub(crate) mod reorder;
 pub(crate) mod resize;
 pub(crate) mod reveal_file;
@@ -33,6 +34,7 @@ pub(crate) mod updates;
 pub(crate) mod window_chrome;
 
 pub(crate) mod modal;
+pub(crate) mod motion;
 pub(crate) mod presentation;
 
 pub(crate) mod service_controls;

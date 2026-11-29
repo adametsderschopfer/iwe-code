@@ -3175,6 +3175,36 @@
     "source": null,
     "items": [
       {
+        "id": "workspace-panel-slide",
+        "category": "changed",
+        "text": {
+          "en": "Workspace panels slide in and out from their docked edge.",
+          "ru": "Панели рабочей области плавно появляются и скрываются со своей стороны.",
+          "es": "Los paneles del espacio de trabajo se deslizan desde su borde al abrirse y cerrarse."
+        },
+        "sources": ["src/ui/panel_slide.rs", "src/app/panel_motion.rs"]
+      },
+      {
+        "id": "interface-animation-preference",
+        "category": "added",
+        "text": {
+          "en": "Turn off interface animations in General settings. Dialogs also animate when they open or close.",
+          "ru": "Анимации интерфейса можно отключить в общих настройках. Диалоги плавно открываются и закрываются.",
+          "es": "Desactiva las animaciones de la interfaz en los ajustes generales. Los cuadros de diálogo se animan al abrirse y cerrarse."
+        },
+        "sources": ["src/ui/screens/settings.rs", "src/ui/modal/transition.rs"]
+      },
+      {
+        "id": "fixed-workspace-toolbar",
+        "category": "changed",
+        "text": {
+          "en": "The left toolbar stays in place when workspace panels open or close.",
+          "ru": "Левая панель кнопок остаётся на месте при открытии и закрытии панелей рабочей области.",
+          "es": "La barra izquierda permanece en su sitio al abrir o cerrar los paneles del espacio de trabajo."
+        },
+        "sources": ["src/ui/screens/workspace.rs"]
+      },
+      {
         "id": "indented-space-projects",
         "category": "changed",
         "text": {

@@ -96,3 +96,17 @@ For animations:
 Use Iced's native rendering capabilities, custom widgets, and Canvas where appropriate.
 
 Introduce custom GPU rendering only when necessary.
+
+### Workspace panel transitions
+
+- Use `ui/panel_slide` for every workspace panel that users can show or hide.
+- Match the Spaces sidebar duration and easing. Slide toward the panel's docked edge when closing.
+- Keep the panel content at full size and animate the viewport. Keep saved sizes and module state.
+- Reverse from the current position when users change direction. Respect **Interface animations**
+  and Reduce Motion where available.
+
+### Dialog transitions
+
+- Use the shared `ui/modal` component for dialog surfaces and transitions.
+- Keep explicit dismissal actions pending until the exit transition finishes.
+- Keep the interface animation preference available in General settings.

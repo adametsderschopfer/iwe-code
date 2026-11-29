@@ -515,6 +515,12 @@ empty area to move the window. Double-click its empty area to maximize or restor
 macOS, the app updates the window frame over 240 milliseconds and redraws between updates. The app
 changes the frame immediately when Reduce Motion is enabled. Linux keeps its native title bar.
 
+`ui/panel_slide` provides directional viewports for workspace panels. `app/panel_motion` coordinates
+the shared timing and retains outgoing panels during transitions. The workspace keeps saved panel
+dimensions and module runtimes independent of viewport size. The workspace toolbar sits outside the
+animated panel layout. The shared modal layer animates dialog entry and dismissal. Interface
+preferences control these transitions.
+
 The workspace header toggles the spaces sidebar. Its content keeps the saved width and slides behind
 a shrinking viewport. The sidebar uses the shared resize handle and saves its width on release. On
 macOS, the native window controls align with the center of each window header. The sidebar toggle

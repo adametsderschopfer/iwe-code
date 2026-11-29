@@ -195,32 +195,24 @@ fn bottom_toolbar_buttons_stay_in_place_when_opening_switching_and_closing_panel
             assert_eq!(pair[0].x, pair[1].x);
             assert!(pair[0].y + pair[0].height <= pair[1].y);
         }
-        if app.panes.len() > 1 {
-            let [files, bottom] = ["file-toolbar-divider", "bottom-toolbar-divider"].map(|id| {
-                ui.find(iced::widget::Id::new(id))
-                    .unwrap()
-                    .visible_bounds()
-                    .unwrap()
-            });
-            assert_eq!((files.x, files.width), (bottom.x, bottom.width));
-            let last = bounds.last().unwrap();
-            assert!(
-                (bottom.y + bottom.height
-                    - last.y
-                    - last.height
-                    - crate::ui::theme::FILE_PANEL_TOOL_INSET)
-                    .abs()
-                    <= 1.
-            );
-        } else {
-            let files = ui
-                .find(iced::widget::Id::new("file-panel-project"))
-                .unwrap()
-                .visible_bounds()
-                .unwrap();
-            assert_eq!(files.x, terminal.x);
-            assert!(files.y + files.height <= terminal.y);
-        }
+        let rail = ui
+            .find(iced::widget::Id::new("file-toolbar-divider"))
+            .unwrap()
+            .visible_bounds()
+            .unwrap();
+        let files = ui
+            .find(iced::widget::Id::new("file-panel-project"))
+            .unwrap()
+            .visible_bounds()
+            .unwrap();
+        assert_eq!(files.x, terminal.x);
+        assert!(files.y + files.height <= terminal.y);
+        let last = bounds.last().unwrap();
+        assert!(
+            (rail.y + rail.height - last.y - last.height - crate::ui::theme::FILE_PANEL_TOOL_INSET)
+                .abs()
+                <= 1.
+        );
         ui.click(iced::widget::Id::new(button)).unwrap();
         let messages = ui.into_messages().collect::<Vec<_>>();
         assert!(messages.iter().any(|message| matches!(
@@ -250,11 +242,8 @@ fn bottom_toolbar_buttons_stay_in_place_when_opening_switching_and_closing_panel
 }
 
 #[test]
-fn a_short_bottom_panel_keeps_the_last_button_visible_and_scrolls_to_the_first() {
-    use iced::{
-        mouse,
-        widget::{Id, pane_grid},
-    };
+fn a_short_bottom_panel_does_not_clip_the_workspace_toolbar() {
+    use iced::widget::{Id, pane_grid};
 
     let mut app = app();
     let _ = app.update_module(Event::Toggle(ModuleId::Docker));
@@ -265,28 +254,11 @@ fn a_short_bottom_panel_keeps_the_last_button_visible_and_scrolls_to_the_first()
     }));
     let mut ui =
         iced_test::Simulator::with_size(iced::Settings::default(), (1080., 540.), app.view());
-    let last = ui
-        .find(Id::new("nav-git"))
-        .unwrap()
-        .visible_bounds()
-        .unwrap();
-    assert_eq!(last.height, crate::ui::theme::FILE_PANEL_TOOL_SIZE);
-    assert!(
-        ui.find(Id::new("nav-terminal"))
-            .unwrap()
-            .visible_bounds()
-            .is_none()
-    );
-    ui.point_at(last.center());
-    ui.simulate([iced::Event::Mouse(mouse::Event::WheelScrolled {
-        delta: mouse::ScrollDelta::Lines { x: 0., y: 12. },
-    })]);
-    let first = ui
-        .click(Id::new("nav-terminal"))
-        .unwrap()
-        .visible_bounds()
-        .unwrap();
-    assert_eq!(first.height, crate::ui::theme::FILE_PANEL_TOOL_SIZE);
+    for id in ["nav-terminal", "nav-git"] {
+        let bounds = ui.find(Id::new(id)).unwrap().visible_bounds().unwrap();
+        assert_eq!(bounds.height, crate::ui::theme::FILE_PANEL_TOOL_SIZE);
+    }
+    ui.click(Id::new("nav-terminal")).unwrap();
     assert!(
         ui.into_messages()
             .any(|message| matches!(message, Message::Module(Event::Toggle(ModuleId::Terminal))))

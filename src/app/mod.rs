@@ -9,6 +9,7 @@ use crate::ui::theme::iced;
 pub(crate) mod auth;
 pub(crate) use modules::git::branch_selection;
 pub(crate) mod changes;
+mod dialog_motion;
 pub(crate) mod files;
 pub(crate) use modules::git::git_actions;
 pub(crate) use modules::pipelines::jobs;
@@ -20,6 +21,7 @@ pub(crate) mod modules;
 #[cfg(target_os = "macos")]
 mod native_menu;
 pub(crate) mod notifications;
+pub(crate) mod panel_motion;
 pub(crate) mod project_add;
 pub(crate) mod project_changes;
 mod repositories;
@@ -117,12 +119,9 @@ fn application(
     .title(App::window_title)
     .subscription(|app| {
         Subscription::batch([
-            if app
-                .editor
-                .suggestions
-                .as_ref()
-                .is_some_and(|suggestions| suggestions.opened.elapsed() < theme::COMPLETION_APPEAR)
-            {
+            if app.editor.suggestions.as_ref().is_some_and(|suggestions| {
+                app.animations_enabled() && suggestions.opened.elapsed() < theme::COMPLETION_APPEAR
+            }) {
                 iced::time::every(std::time::Duration::from_millis(16))
                     .map(|_| Message::Editor(editor::Event::CompletionFrame))
             } else {
@@ -149,7 +148,7 @@ fn application(
             app.native_menu_subscription(),
             #[cfg(target_os = "macos")]
             app.zoom_subscription(),
-            app.spaces_sidebar_subscription(),
+            app.panel_motion_subscription(),
             window_state_subscription(),
             external::subscription(),
             iced::event::listen_with(|event, status, id| {
@@ -240,7 +239,8 @@ pub(crate) struct App {
     pub files: files::State,
     pub file_panel: FilePanel,
     pub file_panel_visible: bool,
-    spaces_sidebar_transition: Option<(std::time::Instant, f32)>,
+    panel_motion: panel_motion::Motion,
+    dialog_motion: dialog_motion::State,
     pub explain: explain::State,
     pub project_menu_page: spaces::ProjectMenuPage,
     pub project_selection: Option<crate::domain::workspace::ProjectSelection>,
@@ -362,6 +362,7 @@ pub(crate) enum Message {
     TransferProject(usize),
     AddProjectFromMenu(usize, bool),
     DismissDialog,
+    FinishDialogDismissal(u64),
     SelectProject(usize, usize),
     ToggleSpace(usize),
     Refresh,
@@ -377,7 +378,7 @@ pub(crate) enum Message {
     SelectFilePanel(FilePanel),
     ToggleFilePanel(FilePanel),
     ToggleSpacesSidebar,
-    SpacesSidebarFrame(std::time::Instant),
+    PanelMotionFrame(std::time::Instant),
     ResizeSpacesSidebar(f32, bool),
     ResizeFilePanel(f32, bool),
     MoveFilePanel(usize, usize),
@@ -429,6 +430,7 @@ pub(crate) enum Message {
     CopyMarkdownText(String),
     Opened(Result<(), Failure>),
     SetLanguage(Language),
+    SetInterfaceAnimations(bool),
     SetAppearance(Appearance),
     Themes(themes::Event),
     Shortcut(shortcuts::Event),
@@ -503,7 +505,8 @@ impl App {
             files: files::State::default(),
             file_panel: FilePanel::Project,
             file_panel_visible: true,
-            spaces_sidebar_transition: None,
+            panel_motion: panel_motion::Motion::default(),
+            dialog_motion: dialog_motion::State::default(),
             explain: explain::State::default(),
             project_menu_page: spaces::ProjectMenuPage::Actions,
             project_selection: None,
@@ -572,7 +575,18 @@ impl App {
     }
 
     fn update(&mut self, message: Message) -> Task<Message> {
+        let message = match self.defer_dialog_dismissal(message) {
+            Ok(message) => message,
+            Err(task) => return task,
+        };
+        let before = self.window_id.is_some().then(|| self.panel_targets());
+        if before.is_some() {
+            self.retain_outgoing_zone(&message);
+        }
         let task = self.handle_message(message);
+        if let Some(before) = before {
+            self.sync_panel_motion(before);
+        }
         self.tabs.update_markdown(
             self.workspace.preferences.markdown_view_mode,
             &mut self.markdown,
@@ -1315,24 +1329,14 @@ impl App {
                 self.project_selection = None;
                 self.space_menu = None;
                 self.project_menu = None;
-                let now = std::time::Instant::now();
-                let from = self.spaces_sidebar_progress_at(now);
                 self.workspace.preferences.show_spaces_sidebar =
                     !self.workspace.preferences.show_spaces_sidebar;
-                let animate = self.window_id.is_some() && !windows::reduce_motion();
-                self.spaces_sidebar_transition = animate.then_some((now, from));
                 return self.save();
             }
-            Message::SpacesSidebarFrame(now) => {
-                if self.spaces_sidebar_transition.is_some_and(|(start, _)| {
-                    now.saturating_duration_since(start) >= theme::SPACES_SIDEBAR_TRANSITION
-                }) {
-                    self.spaces_sidebar_transition = None;
-                }
-            }
+            Message::PanelMotionFrame(now) => self.advance_panel_motion(now),
             Message::ResizeSpacesSidebar(width, finished)
                 if self.workspace.preferences.show_spaces_sidebar
-                    && self.spaces_sidebar_transition.is_none()
+                    && !self.panel_moving(panel_motion::Slot::Spaces)
                     && width.is_finite() =>
             {
                 self.workspace.preferences.spaces_sidebar_width =
@@ -1342,7 +1346,7 @@ impl App {
                 }
             }
             Message::ResizeFilePanel(width, finished)
-                if self.file_panel_visible && width.is_finite() =>
+                if self.file_panel_visible && !self.file_panel_slide().2 && width.is_finite() =>
             {
                 use crate::domain::workspace::Preferences;
                 self.workspace.preferences.file_panel_width = width.clamp(
@@ -1790,6 +1794,11 @@ impl App {
                 return Task::perform(pipelines::open_url(url), Message::Opened);
             }
             Message::Opened(Err(_)) => self.notifications.error(Key::OpenFailed, None),
+            Message::SetInterfaceAnimations(enabled) => {
+                self.workspace.preferences.interface_animations = enabled;
+                self.clear_disabled_motion();
+                return self.save();
+            }
             Message::SetLanguage(language) => {
                 self.workspace.preferences.language = Some(language.code().to_owned());
                 self.apply_language();
@@ -2054,7 +2063,9 @@ impl App {
     fn finish_exit(&mut self) -> Task<Message> {
         #[cfg(target_os = "macos")]
         {
-            if let Some(id) = self.window_id {
+            if let Some(id) = self.window_id
+                && self.animations_enabled()
+            {
                 self.exit_fade_started = true;
                 windows::fade_for_exit(id)
             } else {
