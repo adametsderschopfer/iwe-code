@@ -3380,6 +3380,28 @@
     "publishedAt": null,
     "tags": [],
     "source": null,
-    "items": []
+    "items": [
+      {
+        "id": "compact-workspace-header",
+        "category": "changed",
+        "text": {
+          "en": "The workspace header now matches the width of the side toolbar.",
+          "ru": "Высота шапки пространства теперь совпадает с шириной боковой панели инструментов.",
+          "es": "La altura de la cabecera del espacio coincide con el ancho de la barra lateral de herramientas."
+        },
+        "sources": ["src/ui/theme/mod.rs", "src/ui/screens/workspace.rs"]
+      },
+      {
+        "id": "windows-caption-alignment",
+        "category": "fixed",
+        "text": {
+          "en": "Window controls align with the center of the header and sit closer to the right edge.",
+          "ru": "Системные кнопки выровнены по центру шапки и расположены ближе к правому краю.",
+          "es": "Los controles de ventana se alinean con el centro de la cabecera y quedan más cerca del borde derecho."
+        },
+        "sources": ["src/ui/window_chrome.rs"],
+        "platforms": ["windows"]
+      }
+    ]
   }
 ]

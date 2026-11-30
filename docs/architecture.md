@@ -512,11 +512,12 @@ in `assets/`. The `png` crate decodes the embedded window icon without filesyste
 The window opens at 1440 × 920 pixels. Its minimum size is 1080 × 720 pixels. It preserves native
 window controls on macOS and Linux. Windows uses application-drawn caption controls.
 
-On macOS, content extends into the native title bar. A single 56-pixel header spans the workspace. A
-horizontal divider separates the header from the sidebar and workspace panes. Drag the header's
-empty area to move the window. Double-click its empty area to maximize or restore the window. On
-macOS, the app updates the window frame over 240 milliseconds and redraws between updates. The app
-changes the frame immediately when Reduce Motion is enabled. Linux keeps its native title bar.
+On macOS, content extends into the native title bar. The workspace header matches the width of the
+side toolbar. A horizontal divider separates the header from the sidebar and workspace panes. Drag
+the header's empty area to move the window. Double-click its empty area to maximize or restore the
+window. On macOS, the app updates the window frame over 240 milliseconds and redraws between
+updates. The app changes the frame immediately when Reduce Motion is enabled. Linux keeps its native
+title bar.
 
 `ui/panel_slide` provides directional viewports for workspace panels. `app/panel_motion` coordinates
 the shared timing and retains outgoing panels during transitions. The workspace keeps saved panel
@@ -534,12 +535,13 @@ A short divider marks the boundary between the header controls and the workspace
 workspace title starts with a folder icon. Settings sits to the right of Refresh.
 
 Windows disables the native title bar and places minimize, maximize, restore, and close controls in
-the application header. `ui/window_chrome.rs` keeps these controls above dialogs and provides edge
-and corner resize handles. Window tasks use safe Iced APIs. Resize events update the maximize icon.
-Maximized windows disable resize handles without replacing the content widget tree. Restored Windows
-windows reserve the right resize strip outside content. This keeps scrollbar clicks and wheel events
-outside that strip. Maximized windows return the strip's width to content. Layout tests exclude this
-strip from the expected content width on Windows. Other platforms retain the full window width.
+the application header. The controls sit at the right edge and align with the center of the header.
+`ui/window_chrome.rs` keeps these controls above dialogs and provides edge and corner resize
+handles. Window tasks use safe Iced APIs. Resize events update the maximize icon. Maximized windows
+disable resize handles without replacing the content widget tree. Restored Windows windows reserve
+the right resize strip outside content. This keeps scrollbar clicks and wheel events outside that
+strip. Maximized windows return the strip's width to content. Layout tests exclude this strip from
+the expected content width on Windows. Other platforms retain the full window width.
 
 On macOS, renderer layers anchor their contents at the top left instead of stretching the previous
 frame during resizing. AppKit requests redraws during live resizing. This policy preserves display

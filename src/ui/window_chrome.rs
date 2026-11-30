@@ -49,17 +49,19 @@ fn compose<'a>(
         .height(Length::Fill)
         .style(theme::surface)
         .into();
-    let caption =
-        container(container(controls(app, target, maximized)).id("windows-caption-controls"))
-            .padding(iced::Padding {
-                top: 8.,
-                right: theme::WINDOW_CAPTION_INSET + edge,
-                ..iced::Padding::ZERO
-            })
-            .width(Length::Fill)
-            .height(Length::Fill)
-            .align_x(Horizontal::Right)
-            .align_y(Vertical::Top);
+    let header_height = if target.is_some() {
+        theme::SETTINGS_HEADER_HEIGHT
+    } else {
+        theme::WORKSPACE_HEADER_HEIGHT
+    };
+    let control_height = header_height - 2. * theme::WINDOW_RESIZE_GRIP;
+    let caption = container(
+        container(controls(app, target, maximized, control_height)).id("windows-caption-controls"),
+    )
+    .padding(iced::Padding::ZERO.right(edge))
+    .width(Length::Fill)
+    .center_y(header_height)
+    .align_x(Horizontal::Right);
     resize_edges(
         Stack::with_children(vec![content, caption.into()])
             .width(Length::Fill)
@@ -70,7 +72,12 @@ fn compose<'a>(
     )
 }
 
-fn controls(app: &App, target: Option<window::Id>, maximized: bool) -> Element<'_, Message> {
+fn controls(
+    app: &App,
+    target: Option<window::Id>,
+    maximized: bool,
+    height: f32,
+) -> Element<'_, Message> {
     let (symbol, label) = if maximized {
         (Icon::Restore, Key::RestoreWindow)
     } else {
@@ -81,6 +88,7 @@ fn controls(app: &App, target: Option<window::Id>, maximized: bool) -> Element<'
             app,
             Icon::Minimize,
             Key::MinimizeWindow,
+            height,
             target.map_or(Message::MinimizeWindow, |id| Message::Window(
                 Event::Minimize(id)
             ))
@@ -89,6 +97,7 @@ fn controls(app: &App, target: Option<window::Id>, maximized: bool) -> Element<'
             app,
             symbol,
             label,
+            height,
             target.map_or(Message::ToggleWindowMaximized, |id| Message::Window(
                 Event::ToggleMaximized(id)
             ))
@@ -97,19 +106,26 @@ fn controls(app: &App, target: Option<window::Id>, maximized: bool) -> Element<'
             app,
             Icon::Close,
             Key::CloseWindow,
+            height,
             target.map_or(Message::CloseWindow, |id| Message::Window(Event::Close(id)))
         ),
     ]
     .into()
 }
 
-fn control(app: &App, symbol: Icon, label: Key, message: Message) -> Element<'_, Message> {
+fn control(
+    app: &App,
+    symbol: Icon,
+    label: Key,
+    height: f32,
+    message: Message,
+) -> Element<'_, Message> {
     tooltip::view(
         button(container(icon(symbol, theme::TEXT)).center(Length::Fill))
             .on_press(message)
             .padding(0)
             .width(theme::WINDOW_CONTROL_WIDTH)
-            .height(theme::WINDOW_CONTROL_HEIGHT)
+            .height(height)
             .style(theme::window_control),
         text(app.i18n.text(label)).size(12),
         tooltip::Position::Bottom,

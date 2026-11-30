@@ -316,7 +316,7 @@ fn header(app: &App) -> Element<'_, Message> {
         }
     }
     #[cfg(target_os = "windows")]
-    let right_inset = theme::WINDOW_CAPTION_INSET + theme::WINDOW_CAPTION_WIDTH + 12.;
+    let right_inset = theme::WINDOW_CAPTION_WIDTH + 12.;
     #[cfg(not(target_os = "windows"))]
     let right_inset = if !is_settings && app.module_enabled(ModuleId::Deployment) {
         theme::FILE_PANEL_TOOL_INSET
@@ -880,7 +880,7 @@ fn deployment_content(app: &App, width: f32) -> Element<'_, Message> {
     use crate::{app::modules::deployment_message, modules::deployment::Event};
     let enabled = app.module_enabled(ModuleId::Deployment);
     let toolbar_width = if enabled {
-        theme::FILE_PANEL_TOOL_SIZE + 2. * theme::FILE_PANEL_TOOL_INSET + 1.
+        theme::FILE_PANEL_TOOLBAR_WIDTH + 1.
     } else {
         0.
     };
@@ -2425,7 +2425,7 @@ fn vertical_toolbar<'a>(
 ) -> Element<'a, Message> {
     row![
         container(content)
-            .width(theme::FILE_PANEL_TOOL_SIZE + 2. * theme::FILE_PANEL_TOOL_INSET - 1.)
+            .width(theme::FILE_PANEL_TOOLBAR_WIDTH - 1.)
             .height(Length::Fill)
             .padding(iced::Padding {
                 right: theme::FILE_PANEL_TOOL_INSET - 1.,

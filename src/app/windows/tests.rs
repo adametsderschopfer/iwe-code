@@ -244,6 +244,11 @@ fn workspace_header_separates_window_controls_from_the_project_title() {
     let folder = bounds("workspace-heading-folder");
     let title = bounds("workspace-heading");
     let files = bounds("file-panel-project");
+    let toolbar_divider = bounds("file-toolbar-divider");
+    let header = bounds("window-header-drag-area");
+    let toolbar_width =
+        toolbar_divider.x + toolbar_divider.width - (files.x - theme::FILE_PANEL_TOOL_INSET);
+    assert!((header.height - toolbar_width).abs() < 0.5);
     assert!(toggle.x + toggle.width <= separator.x);
     assert!((separator.x + separator.width + theme::FILE_PANEL_TOOL_INSET - files.x).abs() < 0.5);
     assert!(separator.x + separator.width < folder.x);
@@ -492,6 +497,50 @@ fn settings_content_covers_the_native_titlebar_without_hiding_system_controls() 
     assert!(settings.platform_specific.fullsize_content_view);
     assert!(settings.platform_specific.titlebar_transparent);
     assert!(settings.platform_specific.title_hidden);
+}
+
+#[cfg(target_os = "windows")]
+#[test]
+fn windows_caption_controls_center_in_both_headers_and_reach_the_resize_strip() {
+    let mut app = App::new(Rc::new(I18n::new(Language::English)));
+    app.loaded = true;
+    let _ = app.open_settings();
+    let id = app.windows.settings.unwrap();
+
+    for maximized in [false, true] {
+        app.window_maximized = maximized;
+        app.windows.maximized = maximized;
+        for (view, size, header_id) in [
+            (app.view(), main_settings().size, "window-header-drag-area"),
+            (
+                app.view_window(id),
+                settings_settings().size,
+                "settings-window-header",
+            ),
+        ] {
+            let mut ui = iced_test::Simulator::with_size(iced::Settings::default(), size, view);
+            let mut bounds = |id| {
+                ui.find(iced::widget::Id::new(id))
+                    .unwrap()
+                    .visible_bounds()
+                    .unwrap()
+            };
+            let header = bounds(header_id);
+            let caption = bounds("windows-caption-controls");
+            let right_edge = if maximized {
+                0.
+            } else {
+                theme::WINDOW_RESIZE_GRIP
+            };
+            assert!((caption.center_y() - header.center_y()).abs() < 0.5);
+            assert!(caption.y >= right_edge);
+            assert!((size.width - caption.x - caption.width - right_edge).abs() < 0.5);
+            if header_id == "window-header-drag-area" {
+                let settings = bounds("nav-settings");
+                assert!(settings.x + settings.width < caption.x);
+            }
+        }
+    }
 }
 
 #[cfg(target_os = "windows")]
