@@ -3375,7 +3375,7 @@
     ]
   },
   {
-    "version": "unreleased",
+    "version": "1.6.7",
     "status": "prepared",
     "publishedAt": null,
     "tags": [],
@@ -3403,5 +3403,13 @@
         "platforms": ["windows"]
       }
     ]
+  },
+  {
+    "version": "unreleased",
+    "status": "prepared",
+    "publishedAt": null,
+    "tags": [],
+    "source": null,
+    "items": []
   }
 ]
