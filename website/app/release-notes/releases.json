@@ -3410,6 +3410,27 @@
     "publishedAt": null,
     "tags": [],
     "source": null,
-    "items": []
+    "items": [
+      {
+        "id": "organization-transfer",
+        "category": "maintenance",
+        "text": {
+          "en": "Download links and update checks now use the IWE Code organization on GitHub.",
+          "ru": "Ссылки для загрузки и проверки обновлений теперь ведут в организацию IWE Code на GitHub.",
+          "es": "Los enlaces de descarga y las comprobaciones de actualizaciones usan la organización IWE Code en GitHub."
+        },
+        "sources": ["src/infrastructure/updates/mod.rs", "website/nuxt.config.ts"]
+      },
+      {
+        "id": "website-build-dependency-security",
+        "category": "maintenance",
+        "text": {
+          "en": "Updated website build dependencies to address security advisories.",
+          "ru": "Обновили зависимости сборки сайта, чтобы устранить уязвимости.",
+          "es": "Se actualizaron las dependencias de compilación del sitio para corregir vulnerabilidades."
+        },
+        "sources": ["website/package-lock.json"]
+      }
+    ]
   }
 ]

@@ -14,8 +14,8 @@ use std::{sync::Arc, time::Duration};
 use tokio::io::AsyncWriteExt;
 
 pub(crate) use install::{Prepared, install_and_exit, startup};
-const REPOSITORY: &str = "https://github.com/adametsderschopfer/iwe-code";
-const RELEASES: &str = "https://api.github.com/repos/adametsderschopfer/iwe-code/releases";
+const REPOSITORY: &str = "https://github.com/iwe-code/iwe-code";
+const RELEASES: &str = "https://api.github.com/repos/iwe-code/iwe-code/releases";
 const MAX_PACKAGE: u64 = 512 * 1024 * 1024;
 const PUBLIC_KEY: &[u8; 32] = include_bytes!("../../../assets/update-public-key.bin");
 

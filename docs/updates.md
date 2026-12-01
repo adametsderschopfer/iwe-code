@@ -38,10 +38,10 @@ package includes these notes, so the window also works offline.
 ## Package verification
 
 The fixed update source is
-[the IWE Code release repository](https://github.com/adametsderschopfer/iwe-code/releases). The
-updater accepts HTTPS redirects only to GitHub API, release, and asset hosts. It never forwards
-provider credentials. Metadata reads have size limits and a 45-second combined deadline. Downloads
-have a five-minute deadline and a 512 MiB maximum.
+[the IWE Code release repository](https://github.com/iwe-code/iwe-code/releases). The updater
+accepts HTTPS redirects only to GitHub API, release, and asset hosts. It never forwards provider
+credentials. Metadata reads have size limits and a 45-second combined deadline. Downloads have a
+five-minute deadline and a 512 MiB maximum.
 
 Each new release includes update archives for its enabled targets, `updates.json`, and its Ed25519
 signature `updates.sig`. Historical platform releases contain two update archives. The embedded
