@@ -13,10 +13,10 @@ SPEC.loader.exec_module(BUMP)
 
 
 class BumpVersionTests(unittest.TestCase):
-    def fixture(self, root, items):
-        (root / "Cargo.toml").write_text('[package]\nname = "iwe"\nversion = "1.2.3"\n')
+    def fixture(self, root, items, version="1.2.3"):
+        (root / "Cargo.toml").write_text(f'[package]\nname = "iwe"\nversion = "{version}"\n')
         (root / "Cargo.lock").write_text(
-            '[[package]]\nname = "iwe"\nversion = "1.2.3"\n'
+            f'[[package]]\nname = "iwe"\nversion = "{version}"\n'
             '[[package]]\nname = "other"\nversion = "1.2.3"\n'
         )
         ledger = root / "website/app/release-notes/releases.json"
@@ -47,6 +47,14 @@ class BumpVersionTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "reviewed unreleased"):
                 BUMP.prepare(root, "patch")
             self.assertEqual((root / "Cargo.toml").read_text(), original)
+
+    def test_development_build_can_be_promoted_or_start_a_larger_release(self):
+        for kind, expected in [("patch", "1.6.8"), ("minor", "1.7.0"), ("major", "2.0.0")]:
+            with self.subTest(kind=kind), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                self.fixture(root, [{"id": "package-store"}], version="1.6.8-dev.1")
+                self.assertEqual(BUMP.prepare(root, kind), expected)
+                self.assertIn(f'name = "iwe"\nversion = "{expected}"', (root / "Cargo.lock").read_text())
 
     def test_missing_lock_package_leaves_manifest_unchanged(self):
         with tempfile.TemporaryDirectory() as directory:

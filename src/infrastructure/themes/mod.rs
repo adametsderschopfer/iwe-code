@@ -2,6 +2,7 @@
 
 use crate::domain::theme::{self, Definition};
 use std::{
+    collections::BTreeSet,
     fs::{self, File},
     io::{ErrorKind, Read, Write},
     path::{Path, PathBuf},
@@ -15,6 +16,7 @@ pub(crate) enum Error {
     Read,
     Invalid,
     TooMany,
+    Conflict,
     Save,
 }
 
@@ -27,9 +29,13 @@ fn directory() -> Result<PathBuf, Error> {
 }
 
 pub(crate) async fn load() -> Vec<Definition> {
-    tokio::task::spawn_blocking(|| directory().map_or_else(|_| Vec::new(), |path| load_from(&path)))
-        .await
-        .unwrap_or_default()
+    tokio::task::spawn_blocking(|| {
+        let mut themes = directory().map_or_else(|_| Vec::new(), |path| load_from(&path));
+        themes.extend(crate::infrastructure::store::enabled_themes().unwrap_or_default());
+        themes
+    })
+    .await
+    .unwrap_or_default()
 }
 
 fn load_from(directory: &Path) -> Vec<Definition> {
@@ -71,12 +77,12 @@ pub(crate) async fn pick_and_install(
         return Ok(None);
     };
     let source = file.path().to_owned();
-    tokio::task::spawn_blocking(move || install(&source, &directory()?).map(Some))
+    tokio::task::spawn_blocking(move || super::store::import_theme(&source).map(Some))
         .await
         .map_err(|_| Error::Save)?
 }
 
-fn read(path: &Path) -> Result<(Definition, Vec<u8>), Error> {
+pub(crate) fn read(path: &Path) -> Result<(Definition, Vec<u8>), Error> {
     if !path.symlink_metadata().is_ok_and(|data| data.is_file()) {
         return Err(Error::Read);
     }
@@ -95,8 +101,28 @@ fn read(path: &Path) -> Result<(Definition, Vec<u8>), Error> {
     Ok((definition, bytes))
 }
 
-fn install(source: &Path, directory: &Path) -> Result<Definition, Error> {
-    let (definition, bytes) = read(source)?;
+pub(super) fn imported_ids(directory: &Path) -> BTreeSet<String> {
+    load_from(directory).into_iter().map(|d| d.id).collect()
+}
+
+pub(super) fn check_slot(
+    id: &str,
+    own: &BTreeSet<String>,
+    other: &BTreeSet<String>,
+) -> Result<(), Error> {
+    if other.contains(id) {
+        return Err(Error::Conflict);
+    }
+    if !own.contains(id) && own.len() + other.len() >= MAX_THEMES {
+        return Err(Error::TooMany);
+    }
+    Ok(())
+}
+
+pub(super) fn write(
+    (definition, bytes): (Definition, Vec<u8>),
+    directory: &Path,
+) -> Result<Definition, Error> {
     fs::create_dir_all(directory).map_err(|_| Error::Save)?;
     if !directory.symlink_metadata().is_ok_and(|data| data.is_dir()) {
         return Err(Error::Save);
@@ -105,7 +131,6 @@ fn install(source: &Path, directory: &Path) -> Result<Definition, Error> {
     match destination.symlink_metadata() {
         Ok(data) if !data.is_file() => return Err(Error::Save),
         Err(error) if error.kind() != ErrorKind::NotFound => return Err(Error::Save),
-        Err(_) if load_from(directory).len() >= MAX_THEMES => return Err(Error::TooMany),
         _ => {}
     }
     let mut temporary = tempfile::NamedTempFile::new_in(directory).map_err(|_| Error::Save)?;

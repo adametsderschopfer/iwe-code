@@ -21,12 +21,63 @@ pub(crate) struct Server {
     pub arguments: Vec<String>,
 }
 
+impl Server {
+    pub(super) fn npm_version(&self, package: &str) -> Option<semver::Version> {
+        use std::io::Read;
+        let script = if self
+            .program
+            .file_name()
+            .is_some_and(|name| name.eq_ignore_ascii_case("node.exe"))
+        {
+            Path::new(self.arguments.first()?)
+        } else {
+            &self.program
+        };
+        let script = script.canonicalize().ok()?;
+        for directory in script.ancestors().skip(1) {
+            if !directory.ends_with(package) {
+                continue;
+            }
+            let mut bytes = Vec::new();
+            let len = std::fs::File::open(directory.join("package.json"))
+                .ok()?
+                .take(256 * 1024 + 1)
+                .read_to_end(&mut bytes)
+                .ok()?;
+            if len > 256 * 1024 {
+                return None;
+            }
+            let metadata: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
+            if metadata["name"].as_str() == Some(package) {
+                return metadata["version"].as_str()?.parse().ok();
+            }
+        }
+        None
+    }
+}
+
 pub(crate) fn discover_configured(
     language: Language,
     managed: &Path,
     configured: Option<&str>,
 ) -> Option<Server> {
     let (name, arguments) = language.server_command()?;
+    discover(
+        name,
+        arguments,
+        language.provider().npm_package,
+        managed,
+        configured,
+    )
+}
+
+pub(super) fn discover(
+    name: &str,
+    arguments: &[&str],
+    npm_package: Option<&str>,
+    managed: &Path,
+    configured: Option<&str>,
+) -> Option<Server> {
     let mut directories: Vec<PathBuf> = std::env::var_os("PATH")
         .map(|path| std::env::split_paths(&path).collect())
         .unwrap_or_default();
@@ -48,7 +99,13 @@ pub(crate) fn discover_configured(
                 .extension()
                 .is_some_and(|extension| extension.eq_ignore_ascii_case("cmd"))
         {
-            return npm_server(program.parent()?, name, arguments, &directories);
+            return npm_entry(
+                program.parent()?,
+                name,
+                npm_package?,
+                arguments,
+                &directories,
+            );
         }
         return Some(Server {
             program,
@@ -68,7 +125,8 @@ pub(crate) fn discover_configured(
             });
         }
         if cfg!(windows)
-            && let Some(server) = npm_server(directory, name, arguments, &directories)
+            && let Some(package) = npm_package
+            && let Some(server) = npm_entry(directory, name, package, arguments, &directories)
         {
             return Some(server);
         }
@@ -76,24 +134,33 @@ pub(crate) fn discover_configured(
     None
 }
 
+#[cfg(test)]
 fn npm_server(
     directory: &Path,
     name: &str,
     arguments: &[&str],
     search: &[PathBuf],
 ) -> Option<Server> {
+    npm_entry(
+        directory,
+        name,
+        crate::domain::language::compatibility()
+            .iter()
+            .find(|p| p.program == Some(name))?
+            .npm_package?,
+        arguments,
+        search,
+    )
+}
+
+fn npm_entry(
+    directory: &Path,
+    name: &str,
+    package: &str,
+    arguments: &[&str],
+    search: &[PathBuf],
+) -> Option<Server> {
     use std::io::Read;
-    let package = match name {
-        "pyright-langserver" => "pyright",
-        "typescript-language-server"
-        | "intelephense"
-        | "yaml-language-server"
-        | "bash-language-server" => name,
-        "vscode-json-language-server"
-        | "vscode-html-language-server"
-        | "vscode-css-language-server" => "vscode-langservers-extracted",
-        _ => return None,
-    };
     let modules = if directory.file_name().is_some_and(|name| name == ".bin") {
         directory.parent()?.to_owned()
     } else {

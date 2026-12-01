@@ -93,26 +93,21 @@ pub(crate) struct Manifest {
 
 /// Platform identifier of the current build.
 pub(crate) fn current_target() -> &'static str {
-    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
-    {
-        "macos-aarch64"
-    }
-    #[cfg(all(target_os = "macos", not(target_arch = "aarch64")))]
-    {
-        "macos-x86_64"
-    }
-    #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
-    {
-        "linux-x86_64"
-    }
-    #[cfg(all(target_os = "linux", not(target_arch = "x86_64")))]
-    {
-        "linux-aarch64"
-    }
-    #[cfg(target_os = "windows")]
-    {
-        "windows-x86_64"
-    }
+    platform_name(std::env::consts::OS, std::env::consts::ARCH).unwrap_or("unsupported")
+}
+
+fn platform_name(os: &str, arch: &str) -> Option<&'static str> {
+    Some(match (os, arch) {
+        ("macos", "aarch64") => "macos-aarch64",
+        ("macos", "x86_64") => "macos-x86_64",
+        ("linux", "x86") => "linux-x86",
+        ("linux", "x86_64") => "linux-x86_64",
+        ("linux", "aarch64") => "linux-aarch64",
+        ("windows", "x86") => "windows-x86",
+        ("windows", "x86_64") => "windows-x86_64",
+        ("windows", "aarch64") => "windows-aarch64",
+        _ => return None,
+    })
 }
 
 impl Manifest {
@@ -146,9 +141,16 @@ impl Manifest {
 }
 
 /// Stable module identifiers bundled with the application.
-pub(crate) const SYSTEM_MODULE_IDS: [&str; 4] = ["git", "pipelines", "terminal", "deployment"];
+pub(crate) const SYSTEM_MODULE_IDS: [&str; 6] = [
+    "git",
+    "pipelines",
+    "terminal",
+    "deployment",
+    "docker",
+    "kubernetes",
+];
 
-fn valid_id(id: &str) -> bool {
+pub(crate) fn valid_id(id: &str) -> bool {
     !id.is_empty()
         && id.len() <= 64
         && id.chars().next().is_some_and(char::is_alphanumeric)
@@ -157,14 +159,14 @@ fn valid_id(id: &str) -> bool {
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
 }
 
-fn valid_component(value: &str) -> bool {
+pub(crate) fn valid_component(value: &str) -> bool {
     !value.is_empty()
         && !value.starts_with(['.', '/'])
         && !value.contains(['/', '\\', ':'])
         && !value.contains("..")
 }
 
-fn valid_digest(value: &str) -> bool {
+pub(crate) fn valid_digest(value: &str) -> bool {
     value.len() == 64
         && value
             .bytes()
@@ -172,7 +174,7 @@ fn valid_digest(value: &str) -> bool {
 }
 
 /// Check a slash-separated archive entry path component by component.
-fn valid_entry_path(path: &str) -> bool {
+pub(crate) fn valid_entry_path(path: &str) -> bool {
     path.split('/').all(valid_component) && path.split('/').count() <= 16
 }
 

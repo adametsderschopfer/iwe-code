@@ -58,6 +58,7 @@ impl App {
     pub(super) fn update_themes(&mut self, event: Event) -> Task<Message> {
         match event {
             Event::Loaded(definitions) => {
+                self.themes.installed.clear();
                 for definition in definitions {
                     self.themes.add(definition);
                 }
@@ -90,6 +91,7 @@ impl App {
                             Error::Read => Key::ThemeReadFailed,
                             Error::Invalid => Key::ThemeInvalid,
                             Error::TooMany => Key::ThemeLimit,
+                            Error::Conflict => Key::ThemeConflict,
                             Error::Save => Key::ThemeSaveFailed,
                         });
                     }

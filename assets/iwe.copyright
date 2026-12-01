@@ -1,6 +1,6 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: IWE Code
-Source: https://github.com/adametsderschopfer/iwe-code
+Source: https://github.com/iwe-code/iwe-code
 
 Files: *
 Copyright: 2026 IWE Code maintainers

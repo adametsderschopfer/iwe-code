@@ -1,6 +1,9 @@
 //! Reuse language sessions for requests in one project.
 
-use super::{client::Client, discovery};
+use super::{
+    client::Client,
+    routing::{self, Installed, Roots},
+};
 use crate::domain::language::{Language, Position, embedded};
 use serde_json::{Value, json};
 use std::{
@@ -12,6 +15,7 @@ use std::{
 
 pub(crate) enum Query<'a> {
     Method(&'a str),
+    Completion(tokio_util::sync::CancellationToken),
     Rename(&'a str),
 }
 
@@ -25,12 +29,28 @@ impl<'a> From<&'a str> for Query<'a> {
 pub(crate) struct Service {
     configured: std::collections::BTreeMap<String, String>,
     root: PathBuf,
-    clients: HashMap<&'static str, Client>,
+    clients: HashMap<routing::Key, Client>,
+    cancellation: tokio_util::sync::CancellationToken,
+    packs: Arc<Vec<Installed>>,
+    interpreter: Option<PathBuf>,
+    pub(crate) setup_issue: Option<routing::SetupIssue>,
     origins: HashMap<String, PathBuf>,
     buffers: Vec<(PathBuf, Arc<String>)>,
 }
 
 impl Service {
+    pub(crate) fn with_packs(packs: Arc<Vec<Installed>>, interpreter: Option<PathBuf>) -> Self {
+        Self {
+            packs,
+            interpreter,
+            ..Self::default()
+        }
+    }
+
+    pub(crate) fn cancellation(&self) -> tokio_util::sync::CancellationToken {
+        self.cancellation.clone()
+    }
+
     pub(crate) fn needs_maintenance(
         &self,
         root: Option<&Path>,
@@ -42,6 +62,12 @@ impl Service {
     }
 
     pub(crate) async fn maintain(&mut self, root: &Path, buffers: Vec<(PathBuf, Arc<String>)>) {
+        if self.cancellation.is_cancelled() {
+            self.clients.clear();
+            self.origins.clear();
+            self.buffers.clear();
+            return;
+        }
         if self.root != root || buffers.is_empty() {
             self.clients.clear();
             self.origins.clear();
@@ -56,13 +82,15 @@ impl Service {
                     .get(&uri)
                     .is_some_and(|origin| self.buffers.iter().any(|(path, _)| path == origin));
                 if !retained && client.close(&uri).await.is_err() {
-                    failed.push(*key);
+                    failed.push(key.clone());
                 }
             }
         }
         for key in failed {
-            self.clients.remove(key);
+            self.clients.remove(&key);
         }
+        self.clients
+            .retain(|_, client| !client.document_uris().is_empty());
         self.origins
             .retain(|_, origin| self.buffers.iter().any(|(path, _)| path == origin));
     }
@@ -80,19 +108,37 @@ impl Service {
         position: Position,
         query: impl Into<Query<'a>>,
     ) -> io::Result<Value> {
-        let (method, rename) = match query.into() {
-            Query::Method(method) => (method, None),
-            Query::Rename(name) => ("textDocument/rename", Some(name)),
+        self.setup_issue = None;
+        let cancellation = self.cancellation.clone();
+        tokio::select! {
+            biased;
+            _=cancellation.cancelled()=>Err(io::ErrorKind::Interrupted.into()),
+            result=self.run_request(root,path,text,position,query.into())=>result,
+        }
+    }
+
+    async fn run_request(
+        &mut self,
+        root: &Path,
+        path: &Path,
+        text: &str,
+        position: Position,
+        query: Query<'_>,
+    ) -> io::Result<Value> {
+        let (method, rename, cancellation) = match query {
+            Query::Method(method) => (method, None, None),
+            Query::Completion(token) => ("textDocument/completion", None, Some(token)),
+            Query::Rename(name) => ("textDocument/rename", Some(name), None),
         };
         if self.root != root {
             self.clients.clear();
             self.root = root.to_owned();
         }
-        let language = Language::for_path(path).ok_or(io::ErrorKind::Unsupported)?;
-        if language == Language::Env {
+        let language = Language::for_path(path);
+        if language == Some(Language::Env) {
             return Ok(super::environment::request(root, path, text, position, method).await);
         }
-        let block = (language == Language::Markdown)
+        let block = (language == Some(Language::Markdown))
             .then(|| embedded::at(text, position))
             .flatten();
         let projected_path = block.as_ref().map(|block| {
@@ -104,92 +150,142 @@ impl Service {
             ))
         });
         let server_path = projected_path.as_deref().unwrap_or(path);
-        let language = block.as_ref().map_or(language, |block| block.language);
         let server_text = block.as_ref().map_or(text, |block| block.text.as_str());
-        let key = match language {
-            Language::JavaScript | Language::JavaScriptReact | Language::TypeScriptReact => {
-                "typescript"
-            }
-            Language::JsonComments => "json",
-            _ => language.id(),
-        };
-        if !self.clients.contains_key(key) {
-            let base = directories::BaseDirs::new().ok_or(io::ErrorKind::NotFound)?;
-            let managed = base.data_dir().join("iwe/language-servers");
-            let server = discovery::discover_configured(
-                language,
-                &managed,
-                self.configured.get(key).map(String::as_str),
-            )
-            .ok_or(io::ErrorKind::NotFound)?;
-            let client = Client::connect(&server.program, &server.arguments, root).await?;
-            self.clients.insert(key, client);
+        if block.is_some() && method == "textDocument/formatting" {
+            return Err(io::ErrorKind::Unsupported.into());
         }
         let uri = url::Url::from_file_path(server_path)
             .map_err(|_| io::ErrorKind::InvalidInput)?
             .to_string();
-        let client = self
-            .clients
-            .get_mut(key)
-            .ok_or(io::ErrorKind::NotConnected)?;
-        if method == "textDocument/formatting"
-            && (block.is_some()
-                || !client.capabilities["documentFormattingProvider"]
-                    .as_bool()
-                    .unwrap_or_else(|| {
-                        client.capabilities["documentFormattingProvider"].is_object()
-                    }))
-        {
-            return Err(io::ErrorKind::Unsupported.into());
-        }
-        self.origins.insert(uri.clone(), path.to_owned());
-        let result = async {
-            for (buffer_path, buffer_text) in &self.buffers {
-                let Some(buffer_language) = Language::for_path(buffer_path) else {
-                    continue;
+        let mut roots = Roots::default();
+        let providers = routing::providers(
+            &self.packs,
+            &mut roots,
+            root,
+            server_path,
+            method,
+            block.as_ref().map(|b| b.language).or(language),
+        );
+        let mut last_error = io::ErrorKind::Unsupported.into();
+        let mut answer: Option<Value> = None;
+        for provider in providers {
+            if cancellation
+                .as_ref()
+                .is_some_and(|token| token.is_cancelled())
+            {
+                return Err(io::ErrorKind::Interrupted.into());
+            }
+            let key = &provider.key;
+            if !self.clients.contains_key(key) {
+                let launch = match provider.launch(
+                    &self.packs,
+                    &self.configured,
+                    root,
+                    self.interpreter.as_deref(),
+                ) {
+                    Ok(launch) => launch,
+                    Err(error) => {
+                        if let Some(issue) = error
+                            .get_ref()
+                            .and_then(|cause| cause.downcast_ref::<routing::SetupIssue>())
+                        {
+                            self.setup_issue.get_or_insert_with(|| issue.clone());
+                        }
+                        last_error = error;
+                        continue;
+                    }
                 };
-                let buffer_key = match buffer_language {
-                    Language::JavaScript
-                    | Language::JavaScriptReact
-                    | Language::TypeScriptReact => "typescript",
-                    Language::JsonComments => "json",
-                    _ => buffer_language.id(),
+                let client = match Client::start(
+                    &launch.server.program,
+                    &launch.server.arguments,
+                    &key.root,
+                    launch.initialization,
+                    launch.settings,
+                )
+                .await
+                {
+                    Ok(client) => client,
+                    Err(error) => {
+                        last_error = error;
+                        continue;
+                    }
                 };
-                if buffer_key == key && buffer_path != server_path {
-                    let buffer_uri = url::Url::from_file_path(buffer_path)
-                        .map_err(|_| io::ErrorKind::InvalidInput)?
-                        .to_string();
-                    client
-                        .synchronize(&buffer_uri, buffer_language.id(), buffer_text)
-                        .await?;
-                    self.origins.insert(buffer_uri, buffer_path.clone());
+                self.clients.insert(key.clone(), client);
+            }
+            let Some(client) = self.clients.get_mut(key) else {
+                continue;
+            };
+            if !supports(&client.capabilities, method) && !provider.supports_unadvertised(method) {
+                continue;
+            }
+            let result = async {
+                for (buffer_path, buffer_text) in &self.buffers {
+                    if buffer_path == server_path {
+                        continue;
+                    }
+                    if let Some(other) = routing::providers(
+                        &self.packs,
+                        &mut roots,
+                        root,
+                        buffer_path,
+                        method,
+                        Language::for_path(buffer_path),
+                    )
+                    .into_iter()
+                    .find(|other| &other.key == key)
+                    {
+                        let buffer_uri = url::Url::from_file_path(buffer_path)
+                            .map_err(|_| io::ErrorKind::InvalidInput)?
+                            .to_string();
+                        client
+                            .synchronize(&buffer_uri, &other.language, buffer_text)
+                            .await?;
+                        self.origins.insert(buffer_uri, buffer_path.clone());
+                    }
+                }
+                client
+                    .synchronize(&uri, &provider.language, server_text)
+                    .await?;
+                self.origins.insert(uri.clone(), path.to_owned());
+                perform(
+                    client,
+                    &uri,
+                    position,
+                    method,
+                    rename,
+                    cancellation.as_ref(),
+                )
+                .await
+            }
+            .await;
+            match result {
+                Ok(value) if method == "textDocument/diagnostic" => {
+                    let merged = answer.get_or_insert_with(|| Value::Array(Vec::new()));
+                    if let (Some(target), Some(items)) = (merged.as_array_mut(), value.as_array()) {
+                        for item in items {
+                            if !target.contains(item) {
+                                target.push(item.clone());
+                            }
+                        }
+                    }
+                }
+                Ok(value) => {
+                    let empty = value.is_null()
+                        || value.as_array().is_some_and(Vec::is_empty)
+                        || value["items"].as_array().is_some_and(Vec::is_empty);
+                    answer = Some(value);
+                    if !empty {
+                        break;
+                    }
+                }
+                Err(error) if error.kind() == io::ErrorKind::Interrupted => return Err(error),
+                Err(error) => {
+                    self.clients.remove(key);
+                    last_error = error;
                 }
             }
-            client.synchronize(&uri, language.id(), server_text).await?;
-            if method == "textDocument/diagnostic" {
-                return client.document_diagnostics(&uri).await;
-            }
-            if method == "textDocument/formatting" {
-                return client
-                    .call(
-                        method,
-                        json!({"textDocument": {"uri": uri}, "options": {"tabSize": 4, "insertSpaces": true}}),
-                    )
-                    .await;
-            }
-            let mut params = json!({"textDocument": {"uri": uri}, "position": position});
-            if method == "textDocument/references" {
-                params["context"] = json!({"includeDeclaration": false});
-            }
-            if let Some(name) = rename {
-                params["newName"] = json!(name);
-            }
-            client.call(method, params).await
         }
-        .await;
-        if result.is_err() {
-            self.clients.remove(key);
-        }
+        let result = answer.ok_or(last_error);
         result.map(|mut value| {
             if let Some(block) = &block {
                 if method == "textDocument/completion" {
@@ -206,6 +302,46 @@ impl Service {
             value
         })
     }
+}
+
+fn supports(capabilities: &Value, method: &str) -> bool {
+    let name = match method {
+        "textDocument/definition" => "definitionProvider",
+        "textDocument/rename" => "renameProvider",
+        "textDocument/references" => "referencesProvider",
+        "textDocument/completion" => "completionProvider",
+        "textDocument/formatting" => "documentFormattingProvider",
+        _ => return true,
+    };
+    capabilities[name]
+        .as_bool()
+        .unwrap_or_else(|| capabilities[name].is_object())
+}
+
+async fn perform(
+    client: &mut Client,
+    uri: &str,
+    position: Position,
+    method: &str,
+    rename: Option<&str>,
+    cancel: Option<&tokio_util::sync::CancellationToken>,
+) -> io::Result<Value> {
+    if method == "textDocument/diagnostic" {
+        return client.document_diagnostics(uri).await;
+    }
+    let mut params = json!({"textDocument":{"uri":uri}});
+    if method == "textDocument/formatting" {
+        params["options"] = json!({"tabSize":4,"insertSpaces":true});
+    } else {
+        params["position"] = json!(position);
+        if method == "textDocument/references" {
+            params["context"] = json!({"includeDeclaration":false});
+        }
+        if let Some(name) = rename {
+            params["newName"] = json!(name);
+        }
+    }
+    client.call_cancellable(method, params, cancel).await
 }
 
 fn edits_stay_in_block(item: &Value, block: &embedded::Block) -> bool {
@@ -235,7 +371,10 @@ fn restore_uri(value: &mut Value, projected: &str, original: &str) {
         }
         Value::Object(values) => {
             for (key, value) in values {
-                if matches!(key.as_str(), "uri" | "targetUri") && value.as_str() == Some(projected)
+                if matches!(key.as_str(), "uri" | "targetUri")
+                    && value
+                        .as_str()
+                        .is_some_and(|uri| super::same_document(uri, projected))
                 {
                     *value = Value::String(original.to_owned());
                 } else {

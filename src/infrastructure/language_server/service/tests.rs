@@ -59,6 +59,26 @@ async fn installed_servers_support_configuration_and_markdown() {
     }
 }
 
+#[test]
+fn projection_restoration_accepts_equivalent_file_uris_and_preserves_other_targets() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = |name| {
+        url::Url::from_file_path(dir.path().join(name))
+            .unwrap()
+            .to_string()
+    };
+    let original = path("Notes %20.md");
+    let projected = path("Notes %20.iwe-block-4.ts");
+    let returned = projected.replace("/Notes", "/%4Eotes");
+    let different = projected.replace("%2520", "%20");
+    let mut reply = json!([{"targetUri":returned},{"uri":different},{"label":projected}]);
+    restore_uri(&mut reply, &projected, &original);
+    assert_eq!(
+        reply,
+        json!([{"targetUri":original},{"uri":different},{"label":projected}])
+    );
+}
+
 /// Explicitly run against locally installed servers after changing protocol integration.
 #[tokio::test]
 #[ignore = "requires Python, TypeScript, PHP, Go, and Rust language servers"]
@@ -272,7 +292,7 @@ async fn installed_servers_resolve_definitions_in_other_project_files() {
                 location["uri"]
                     .as_str()
                     .or_else(|| location["targetUri"].as_str())
-                    == Some(expected_uri.as_str())
+                    .is_some_and(|uri| super::super::same_document(uri, expected_uri.as_str()))
             });
             if found {
                 break;
@@ -313,4 +333,289 @@ async fn installed_json_server_formats_unsaved_text_without_changing_values() {
         serde_json::from_str::<Value>(original).unwrap()
     );
     assert!(!path.exists(), "formatting must not save the document");
+}
+
+/// Run the official package repository scenarios through the same service as the editor.
+#[tokio::test]
+#[ignore = "requires the official language packages, fixtures, adapter and external toolchains"]
+async fn official_language_pack_scenarios() {
+    #[derive(serde::Deserialize)]
+    struct Scenario {
+        project: String,
+        file: String,
+        method: String,
+        marker: Option<String>,
+        #[serde(default)]
+        offset: usize,
+        replace: Option<String>,
+        with: Option<String>,
+        message: Option<String>,
+        target: Option<String>,
+        label: Option<String>,
+    }
+    let var = |name| PathBuf::from(std::env::var_os(name).expect(name));
+    let packages = var("IWE_LANGUAGE_PACK_SOURCES");
+    let workspace = var("IWE_LANGUAGE_PACK_FIXTURES").canonicalize().unwrap();
+    let adapter = var("IWE_LANGUAGE_ADAPTER");
+    let mut descriptors = Vec::new();
+    for item in std::fs::read_dir(packages.join("packages")).unwrap() {
+        let path = item.unwrap().path().join("language.json");
+        if path.is_file() {
+            descriptors.push((path, adapter.clone(), true));
+        }
+    }
+    descriptors.sort();
+    let profiles = Arc::new(routing::load(descriptors).unwrap());
+    let mut cases = Vec::<Scenario>::new();
+    for file in ["tests/scenarios.json", "tests/analysis.json"] {
+        cases.extend(
+            serde_json::from_slice::<Vec<Scenario>>(&std::fs::read(packages.join(file)).unwrap())
+                .unwrap(),
+        );
+    }
+    assert!(!cases.is_empty());
+    let mut service = Service::with_packs(profiles, None);
+    let mut failures = Vec::new();
+    for case in cases {
+        let root = workspace.join(&case.project);
+        let server_root = url::Url::from_directory_path(&root)
+            .unwrap()
+            .to_file_path()
+            .unwrap();
+        let file = root.join(&case.file);
+        let mut text = std::fs::read_to_string(&file).unwrap();
+        if let Some(replace) = &case.replace {
+            assert!(text.contains(replace));
+            text = text.replacen(replace, case.with.as_ref().unwrap(), 1);
+        }
+        let marker = case.marker.as_deref().unwrap_or_default();
+        let offset = text.find(marker).unwrap()
+            + marker
+                .chars()
+                .take(case.offset)
+                .map(char::len_utf8)
+                .sum::<usize>();
+        let prefix = &text[..offset];
+        let pos = Position {
+            line: prefix.bytes().filter(|byte| *byte == b'\n').count() as u32,
+            character: prefix.rsplit('\n').next().unwrap().encode_utf16().count() as u32,
+        };
+        service
+            .maintain(&workspace, vec![(file.clone(), Arc::new(text.clone()))])
+            .await;
+        let mut detail = String::new();
+        let method = format!("textDocument/{}", case.method);
+        let mut passed = false;
+        for _ in 0..15 {
+            match service
+                .request(&workspace, &file, &text, pos, method.as_str())
+                .await
+            {
+                Ok(value) => {
+                    let array = value.as_array().or_else(|| value["items"].as_array());
+                    let singleton = vec![value.clone()];
+                    let entries = array.unwrap_or(&singleton);
+                    passed = entries.iter().any(|entry| {
+                        if let Some(message) = &case.message {
+                            return entry["message"]
+                                .as_str()
+                                .is_some_and(|value| value.contains(message));
+                        }
+                        if let Some(label) = &case.label {
+                            return entry["label"].as_str() == Some(label);
+                        }
+                        let Some(target) = &case.target else {
+                            return false;
+                        };
+                        let Some(path) = entry["uri"]
+                            .as_str()
+                            .or_else(|| entry["targetUri"].as_str())
+                            .and_then(|uri| url::Url::parse(uri).ok())
+                            .and_then(|uri| uri.to_file_path().ok())
+                        else {
+                            return false;
+                        };
+                        if let Some((start, end)) = target.split_once('*') {
+                            path.starts_with(server_root.join(start))
+                                && path.ends_with(end.trim_start_matches('/'))
+                        } else {
+                            path == server_root.join(target)
+                        }
+                    });
+                    detail = format!(
+                        "{} results: {:?}",
+                        entries.len(),
+                        entries
+                            .iter()
+                            .take(8)
+                            .map(|entry| entry["label"]
+                                .as_str()
+                                .or_else(|| entry["message"].as_str())
+                                .or_else(|| entry["uri"].as_str())
+                                .or_else(|| entry["targetUri"].as_str()))
+                            .collect::<Vec<_>>()
+                    );
+                    if passed {
+                        break;
+                    }
+                }
+                Err(e) => detail = e.to_string(),
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+        }
+        eprintln!(
+            "{} {} {} {:?} passed={passed}",
+            case.project,
+            case.method,
+            case.file,
+            case.label
+                .as_ref()
+                .or(case.target.as_ref())
+                .or(case.message.as_ref())
+        );
+        if !passed {
+            failures.push(format!(
+                "{} {} {}: {detail}",
+                case.project, case.method, marker
+            ));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[tokio::test]
+async fn cancelled_service_declines_queued_requests() {
+    let mut service = Service::default();
+    service.cancellation().cancel();
+    let error = service
+        .request(
+            Path::new("/project"),
+            Path::new("/project/file.vue"),
+            "",
+            Position {
+                line: 0,
+                character: 0,
+            },
+            "textDocument/definition",
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(error.kind(), io::ErrorKind::Interrupted);
+}
+
+#[tokio::test]
+#[ignore = "requires an installed TypeScript server and the official TypeScript language profile"]
+async fn typescript_pack_uses_unsaved_siblings_for_diagnostics_and_references() {
+    let source =
+        PathBuf::from(std::env::var_os("IWE_LANGUAGE_PACK_SOURCES").expect("package repository"));
+    let pack = routing::load(vec![(
+        source.join("packages/typescript/language.json"),
+        PathBuf::new(),
+        true,
+    )])
+    .unwrap();
+    let tmp = tempfile::tempdir().unwrap();
+    let workspace = tmp.path().canonicalize().unwrap();
+    let root = workspace.join("frontend");
+    std::fs::create_dir(&root).unwrap();
+    std::fs::write(
+        root.join("tsconfig.json"),
+        r#"{"compilerOptions":{"strict":true}}"#,
+    )
+    .unwrap();
+    let app = root.join("app.ts");
+    let model = root.join("models.ts");
+    let saved = Arc::new("export const current = 0;\n".to_owned());
+    std::fs::write(&model, saved.as_str()).unwrap();
+    let text =
+        Arc::new("import { current } from './models';\nconst bad: number = current;\n".to_owned());
+    let live = Arc::new("\n\nexport const current = 'hello';\n".to_owned());
+    std::fs::write(&app, text.as_str()).unwrap();
+    let mut service = Service::with_packs(Arc::new(pack), None);
+    let pos = Position {
+        line: 1,
+        character: 23,
+    };
+    let model_uri = url::Url::from_file_path(&model).unwrap().to_string();
+    let points_to_model = |targets: &Value, line: u32| {
+        targets.as_array().unwrap().iter().any(|location| {
+            let uri = location.get("targetUri").or_else(|| location.get("uri"));
+            let range = location
+                .get("targetSelectionRange")
+                .or_else(|| location.get("range"));
+            uri.and_then(Value::as_str)
+                .is_some_and(|uri| super::super::same_document(uri, &model_uri))
+                && range.is_some_and(|range| range["start"]["line"] == line)
+        })
+    };
+    service
+        .maintain(
+            &workspace,
+            vec![(app.clone(), text.clone()), (model.clone(), saved.clone())],
+        )
+        .await;
+    tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        loop {
+            let answer = service
+                .request(&workspace, &app, &text, pos, "textDocument/definition")
+                .await
+                .unwrap();
+            if points_to_model(&answer, 0) {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        }
+    })
+    .await
+    .expect("index the saved TypeScript project");
+    service
+        .maintain(
+            &workspace,
+            vec![(app.clone(), text.clone()), (model.clone(), live.clone())],
+        )
+        .await;
+    let targets = service
+        .request(&workspace, &app, &text, pos, "textDocument/definition")
+        .await
+        .unwrap();
+    assert!(points_to_model(&targets, 2), "{targets}");
+    let refs = service
+        .request(
+            &workspace,
+            &model,
+            &live,
+            Position {
+                line: 2,
+                character: 15,
+            },
+            "textDocument/references",
+        )
+        .await
+        .unwrap();
+    let app_uri = url::Url::from_file_path(&app).unwrap().to_string();
+    assert!(refs.as_array().unwrap().iter().any(|location| {
+        location["uri"]
+            .as_str()
+            .is_some_and(|uri| super::super::same_document(uri, &app_uri))
+            && location["range"]["start"]["line"] == 1
+    }));
+    let mut errors = Value::Null;
+    for _ in 0..20 {
+        errors = service
+            .request(&workspace, &app, &text, pos, "textDocument/diagnostic")
+            .await
+            .unwrap();
+        if errors
+            .as_array()
+            .is_some_and(|items| items.iter().any(|e| e["code"] == 2322))
+        {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(150)).await;
+    }
+    assert!(
+        errors.as_array().unwrap().iter().any(|e| e["code"] == 2322),
+        "{errors}"
+    );
+    assert_eq!(std::fs::read_to_string(model).unwrap(), saved.as_str());
 }

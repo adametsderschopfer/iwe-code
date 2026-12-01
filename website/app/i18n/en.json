@@ -340,7 +340,7 @@
             "links": [
               {
                 "text": "Full reference",
-                "href": "https://github.com/adametsderschopfer/iwe-code/blob/main/docs/workspace.md"
+                "href": "https://github.com/iwe-code/iwe-code/blob/main/docs/workspace.md"
               }
             ]
           }
@@ -428,7 +428,7 @@
             "links": [
               {
                 "text": "Full reference",
-                "href": "https://github.com/adametsderschopfer/iwe-code/blob/main/docs/workspace.md#text-editing"
+                "href": "https://github.com/iwe-code/iwe-code/blob/main/docs/workspace.md#text-editing"
               }
             ]
           }
@@ -488,7 +488,7 @@
             "links": [
               {
                 "text": "Full reference",
-                "href": "https://github.com/adametsderschopfer/iwe-code/blob/main/docs/git-actions.md"
+                "href": "https://github.com/iwe-code/iwe-code/blob/main/docs/git-actions.md"
               }
             ]
           }
@@ -537,7 +537,7 @@
             "links": [
               {
                 "text": "Full reference",
-                "href": "https://github.com/adametsderschopfer/iwe-code/blob/main/docs/workspace.md#pipelines"
+                "href": "https://github.com/iwe-code/iwe-code/blob/main/docs/workspace.md#pipelines"
               }
             ]
           }
@@ -579,7 +579,7 @@
             "links": [
               {
                 "text": "Full reference",
-                "href": "https://github.com/adametsderschopfer/iwe-code/blob/main/docs/modules.md#terminal"
+                "href": "https://github.com/iwe-code/iwe-code/blob/main/docs/modules.md#terminal"
               }
             ]
           }
@@ -660,7 +660,7 @@
             "links": [
               {
                 "text": "Full reference",
-                "href": "https://github.com/adametsderschopfer/iwe-code/blob/main/docs/deployment.md"
+                "href": "https://github.com/iwe-code/iwe-code/blob/main/docs/deployment.md"
               }
             ]
           }
@@ -714,11 +714,25 @@
             ]
           },
           {
+            "heading": "Find packages",
+            "paragraphs": [
+              "Development builds include Settings → Package store. Search for a module, theme, or language package.",
+              "Select a package to check compatibility and install it. For executable packages, review the confirmation before installing.",
+              "Use the same settings to update, disable, or remove installed packages."
+            ],
+            "links": [
+              {
+                "text": "Read the package store guide",
+                "href": "https://github.com/iwe-code/iwe-code/blob/main/docs/package-store.md"
+              }
+            ]
+          },
+          {
             "heading": "Full reference",
             "links": [
               {
                 "text": "Full reference",
-                "href": "https://github.com/adametsderschopfer/iwe-code/blob/main/docs/modules.md"
+                "href": "https://github.com/iwe-code/iwe-code/blob/main/docs/modules.md"
               }
             ]
           }
@@ -947,7 +961,20 @@
             "links": [
               {
                 "text": "Open the example on GitHub",
-                "href": "https://github.com/adametsderschopfer/iwe-code/tree/main/examples/hello-module"
+                "href": "https://github.com/iwe-code/iwe-code/tree/main/examples/hello-module"
+              }
+            ]
+          },
+          {
+            "heading": "Publish to the store",
+            "paragraphs": [
+              "Attach the signed package to a versioned GitHub release in your repository.",
+              "Open a pull request in the catalog repository with the version, compatibility, download link, and SHA-256 digest."
+            ],
+            "links": [
+              {
+                "text": "Read the catalog requirements",
+                "href": "https://github.com/iwe-code/iwe-code-store#publish-a-package"
               }
             ]
           },
@@ -956,7 +983,7 @@
             "links": [
               {
                 "text": "Full reference",
-                "href": "https://github.com/adametsderschopfer/iwe-code/blob/main/docs/modules.md#external-modules"
+                "href": "https://github.com/iwe-code/iwe-code/blob/main/docs/modules.md#external-modules"
               }
             ]
           }
@@ -1115,7 +1142,7 @@
             "links": [
               {
                 "text": "See options, JSON fields, and behavior in the CLI reference.",
-                "href": "https://github.com/adametsderschopfer/iwe-code/blob/main/docs/cli.md"
+                "href": "https://github.com/iwe-code/iwe-code/blob/main/docs/cli.md"
               },
               {
                 "text": "MCP tools for project files, Git, and remote comparison",
@@ -1247,7 +1274,7 @@
             "links": [
               {
                 "text": "Read the MCP documentation",
-                "href": "https://github.com/adametsderschopfer/iwe-code/blob/main/docs/mcp.md"
+                "href": "https://github.com/iwe-code/iwe-code/blob/main/docs/mcp.md"
               },
               {
                 "text": "CLI commands for deployments and transfers",
@@ -1349,7 +1376,7 @@
             "links": [
               {
                 "text": "Read the external opening documentation",
-                "href": "https://github.com/adametsderschopfer/iwe-code/blob/main/docs/external-opening.md"
+                "href": "https://github.com/iwe-code/iwe-code/blob/main/docs/external-opening.md"
               }
             ]
           }
@@ -1440,7 +1467,7 @@
             "links": [
               {
                 "text": "Full reference",
-                "href": "https://github.com/adametsderschopfer/iwe-code/blob/main/docs/authentication.md"
+                "href": "https://github.com/iwe-code/iwe-code/blob/main/docs/authentication.md"
               }
             ]
           }
@@ -1480,7 +1507,7 @@
             "links": [
               {
                 "text": "Full reference",
-                "href": "https://github.com/adametsderschopfer/iwe-code/blob/main/docs/updates.md"
+                "href": "https://github.com/iwe-code/iwe-code/blob/main/docs/updates.md"
               }
             ]
           }

@@ -432,3 +432,21 @@ fn terminal_preferences_load_older_and_unknown_profiles() {
         .is_none()
     );
 }
+#[test]
+fn existing_server_paths_survive_project_interpreter_selection() {
+    let mut preferences: Preferences = serde_json::from_value(serde_json::json!({
+        "language_servers": {"python":"custom/server"}
+    }))
+    .unwrap();
+    assert!(preferences.python_interpreters.is_empty());
+    preferences
+        .python_interpreters
+        .insert("project".into(), "project/.venv/python".into());
+    let restored: Preferences =
+        serde_json::from_value(serde_json::to_value(&preferences).unwrap()).unwrap();
+    assert_eq!(restored.language_servers["python"], "custom/server");
+    assert_eq!(
+        restored.python_interpreters,
+        preferences.python_interpreters
+    );
+}

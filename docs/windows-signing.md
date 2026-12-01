@@ -27,7 +27,7 @@ resources or certificates are created by these scripts.
 3. Grant the identity the Artifact Signing Certificate Profile Signer role on that profile.
 4. Add a federated identity with issuer `https://token.actions.githubusercontent.com`.
 5. Set its audience to `api://AzureADTokenExchange`.
-6. Set its subject to `repo:adametsderschopfer/iwe-code:environment:windows-signing`.
+6. Set its subject to `repo:iwe-code/iwe-code:environment:windows-signing`.
 7. Create the GitHub environment `windows-signing` and restrict deployments to trusted release tags.
 8. Configure the repository variables below. Enable signing only after configuring every required
    value.

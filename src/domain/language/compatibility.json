@@ -1,0 +1,249 @@
+[
+  {
+    "language": "Python",
+    "id": "python",
+    "extensions": [
+      "py",
+      "pyi"
+    ],
+    "filenames": [],
+    "name": "Python",
+    "program": "pyright-langserver",
+    "args": [
+      "--stdio"
+    ],
+    "npmPackage": "pyright",
+    "guide": "https://microsoft.github.io/pyright/#/installation"
+  },
+  {
+    "language": "Go",
+    "id": "go",
+    "extensions": [
+      "go"
+    ],
+    "filenames": [],
+    "name": "Go",
+    "program": "gopls",
+    "args": [
+      "serve"
+    ],
+    "npmPackage": null,
+    "guide": "https://go.dev/gopls/"
+  },
+  {
+    "language": "TypeScript",
+    "id": "typescript",
+    "extensions": [
+      "ts",
+      "mts",
+      "cts"
+    ],
+    "filenames": [],
+    "name": "JavaScript / TypeScript",
+    "program": "typescript-language-server",
+    "args": [
+      "--stdio"
+    ],
+    "npmPackage": "typescript-language-server",
+    "guide": "https://github.com/typescript-language-server/typescript-language-server#installing"
+  },
+  {
+    "language": "Php",
+    "id": "php",
+    "extensions": [
+      "php",
+      "phtml"
+    ],
+    "filenames": [],
+    "name": "PHP",
+    "program": "intelephense",
+    "args": [
+      "--stdio"
+    ],
+    "npmPackage": "intelephense",
+    "guide": "https://intelephense.com/docs"
+  },
+  {
+    "language": "Rust",
+    "id": "rust",
+    "extensions": [
+      "rs"
+    ],
+    "filenames": [],
+    "name": "Rust",
+    "program": "rust-analyzer",
+    "args": [],
+    "npmPackage": null,
+    "guide": "https://rust-analyzer.github.io/book/installation.html"
+  },
+  {
+    "language": "Markdown",
+    "id": "markdown",
+    "extensions": [
+      "md",
+      "markdown"
+    ],
+    "filenames": [],
+    "name": "Markdown",
+    "program": "marksman",
+    "args": [
+      "server"
+    ],
+    "npmPackage": null,
+    "guide": "https://github.com/artempyanykh/marksman#how-to-install"
+  },
+  {
+    "language": "Json",
+    "id": "json",
+    "extensions": [
+      "json"
+    ],
+    "filenames": [],
+    "name": "JSON",
+    "program": "vscode-json-language-server",
+    "unadvertisedMethods": [
+      "textDocument/completion"
+    ],
+    "args": [
+      "--stdio"
+    ],
+    "npmPackage": "vscode-langservers-extracted",
+    "guide": "https://github.com/hrsh7th/vscode-langservers-extracted"
+  },
+  {
+    "language": "Yaml",
+    "id": "yaml",
+    "extensions": [
+      "yaml",
+      "yml"
+    ],
+    "filenames": [],
+    "name": "YAML",
+    "program": "yaml-language-server",
+    "args": [
+      "--stdio"
+    ],
+    "npmPackage": "yaml-language-server",
+    "guide": "https://github.com/redhat-developer/yaml-language-server"
+  },
+  {
+    "language": "Toml",
+    "id": "toml",
+    "extensions": [
+      "toml"
+    ],
+    "filenames": [],
+    "name": "TOML",
+    "program": "taplo",
+    "args": [
+      "lsp",
+      "stdio"
+    ],
+    "npmPackage": null,
+    "guide": "https://github.com/tamasfe/taplo/releases"
+  },
+  {
+    "language": "Shell",
+    "id": "shellscript",
+    "extensions": [
+      "sh",
+      "bash",
+      "zsh"
+    ],
+    "filenames": [
+      ".bashrc",
+      ".zshrc",
+      ".profile"
+    ],
+    "name": "Shell",
+    "program": "bash-language-server",
+    "args": [
+      "start"
+    ],
+    "npmPackage": "bash-language-server",
+    "guide": "https://github.com/bash-lsp/bash-language-server#installation"
+  },
+  {
+    "language": "Html",
+    "id": "html",
+    "extensions": [
+      "html",
+      "htm"
+    ],
+    "filenames": [],
+    "name": "HTML",
+    "program": "vscode-html-language-server",
+    "args": [
+      "--stdio"
+    ],
+    "npmPackage": "vscode-langservers-extracted",
+    "guide": "https://github.com/hrsh7th/vscode-langservers-extracted"
+  },
+  {
+    "language": "Css",
+    "id": "css",
+    "extensions": [
+      "css"
+    ],
+    "filenames": [],
+    "name": "CSS",
+    "program": "vscode-css-language-server",
+    "args": [
+      "--stdio"
+    ],
+    "npmPackage": "vscode-langservers-extracted",
+    "guide": "https://github.com/hrsh7th/vscode-langservers-extracted"
+  },
+  {
+    "language": "JavaScript",
+    "id": "javascript",
+    "extensions": [
+      "js",
+      "mjs",
+      "cjs"
+    ],
+    "provider": "typescript"
+  },
+  {
+    "language": "JavaScriptReact",
+    "id": "javascriptreact",
+    "extensions": [
+      "jsx"
+    ],
+    "provider": "typescript"
+  },
+  {
+    "language": "TypeScriptReact",
+    "id": "typescriptreact",
+    "extensions": [
+      "tsx"
+    ],
+    "provider": "typescript"
+  },
+  {
+    "language": "JsonComments",
+    "id": "jsonc",
+    "extensions": [
+      "jsonc"
+    ],
+    "filenames": [
+      ".babelrc",
+      ".eslintrc",
+      ".prettierrc"
+    ],
+    "provider": "json"
+  },
+  {
+    "language": "Env",
+    "id": "dotenv",
+    "extensions": [
+      "env"
+    ],
+    "filenames": [
+      ".env"
+    ],
+    "prefixes": [
+      ".env."
+    ]
+  }
+]

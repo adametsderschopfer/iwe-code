@@ -36,6 +36,8 @@ if macos_only:
     targets = [target for target in targets if target["platform"].startswith("macos-")]
 with Path("Cargo.toml").open("rb") as manifest:
     version = tomllib.load(manifest)["package"]["version"]
+if is_tag and version != match.group(2):
+    raise ValueError("The release tag must match the Cargo package version")
 with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
     output.write("targets=" + json.dumps({"include": targets}, separators=(",", ":")) + "\n")
     output.write(f"version={version}\n")

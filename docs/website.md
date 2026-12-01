@@ -171,13 +171,10 @@ The lockfile uses patched `minimatch` and `glob` versions through scoped npm ove
 upstream consumers still request affected versions. Keep the overrides until upstream dependencies
 adopt patched versions. Run all website checks and generation after changing these overrides.
 
-The November 2026 audit reports seven low-severity dependency entries from one `deepmerge` advisory.
-[GHSA-gcqx-w48m-w2h4](https://github.com/advisories/GHSA-gcqx-w48m-w2h4) has no patched release.
-`@rollup/plugin-node-resolve` uses `deepmerge` once to copy constant internal defaults. This call
-receives no visitor input or project configuration objects. The website publishes static files and
-ships no server dependency runtime. CI still audits the complete dependency tree and rejects
-moderate, high, and critical advisories. Recheck this assessment when dependencies or deployment
-behavior change.
+The December 2026 lockfile updates resolve advisories affecting wildcard matching, process creation,
+networking, and build tools. The repository transfer check found no remaining npm advisories in the
+updated lockfile. CI audits the complete dependency tree and rejects moderate, high, and critical
+advisories.
 
 ## Automatic deployment
 
@@ -194,7 +191,7 @@ repository uses `iwe-code.ru` as its GitHub Pages custom domain. No deployment s
 For API setup, an administrator can create the Pages configuration:
 
 ```sh
-gh api --method POST repos/adametsderschopfer/iwe-code/pages -f build_type=workflow
+gh api --method POST repos/iwe-code/iwe-code/pages -f build_type=workflow
 ```
 
 Use `PUT` instead of `POST` when updating an existing Pages configuration. Fine-grained credentials

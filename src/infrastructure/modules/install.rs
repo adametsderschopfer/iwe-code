@@ -2,6 +2,7 @@
 
 use super::{Error, package, registry};
 use crate::domain::modules::{InstalledModule, Manifest, ModuleRegistry, current_target};
+use crate::infrastructure::registry_lock::RegistryLock;
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -11,23 +12,42 @@ use std::{
 /// Install a package file and persist the updated registry.
 ///
 /// Returns the updated registry and the installed module identifier.
-pub(crate) fn install(
+pub(crate) fn install(archive: &Path) -> Result<(ModuleRegistry, String), Error> {
+    install_locked(archive, package::verification_key())
+}
+
+pub(crate) fn install_from_store(
     archive: &Path,
-    current: &ModuleRegistry,
+    digest: &str,
+) -> Result<(ModuleRegistry, String), Error> {
+    if package::digest_file(archive)? != digest {
+        return Err(Error::Signature);
+    }
+    install_locked(archive, Some(package::PACKAGE_KEY))
+}
+
+fn install_locked(
+    archive: &Path,
+    key: Option<&[u8; 32]>,
 ) -> Result<(ModuleRegistry, String), Error> {
     let root = super::modules_root()?;
-    install_into(
-        archive,
-        current,
-        &root,
-        &registry::path()?,
-        package::verification_key(),
-    )
+    let registry_file = registry::path()?;
+    let _lock = lock(&root)?;
+    let current = registry::load_at(&registry_file)?;
+    install_into(archive, &current, &root, &registry_file, key)
 }
 
 /// Remove an installed module and persist the updated registry.
-pub(crate) fn uninstall(id: &str, current: &ModuleRegistry) -> Result<ModuleRegistry, Error> {
-    uninstall_from(id, current, &super::modules_root()?, &registry::path()?)
+pub(crate) fn uninstall(id: &str) -> Result<ModuleRegistry, Error> {
+    let root = super::modules_root()?;
+    let registry_file = registry::path()?;
+    let _lock = lock(&root)?;
+    let current = registry::load_at(&registry_file)?;
+    uninstall_from(id, &current, &root, &registry_file)
+}
+
+fn lock(root: &Path) -> Result<RegistryLock, Error> {
+    RegistryLock::acquire(root, ".registry.lock").map_err(|_| Error::Storage)
 }
 
 pub(super) fn install_into(
@@ -59,11 +79,8 @@ pub(super) fn install_into(
     if destination.exists() {
         fs::remove_dir_all(&destination).map_err(|_| Error::Storage)?;
     }
-    // Keep the staging content alive across the rename.
-    let staged_path = staged.keep();
-    mark_executable(&staged_path.join(&package.entry))?;
-    fs::rename(&staged_path, &destination).map_err(|_| Error::Storage)?;
-    remove_other_versions(&home, &version)?;
+    mark_executable(&staged.path().join(&package.entry))?;
+    fs::rename(staged.path(), &destination).map_err(|_| Error::Storage)?;
     let mut updated = current.clone();
     updated.modules.retain(|module| module.manifest.id != id);
     updated.modules.push(InstalledModule {
@@ -73,7 +90,11 @@ pub(super) fn install_into(
     updated
         .modules
         .sort_by(|a, b| a.manifest.id.cmp(&b.manifest.id));
-    registry::save_at(registry_file, &updated).map_err(|_| Error::Storage)?;
+    if let Err(error) = registry::save_at(registry_file, &updated) {
+        let _ = fs::remove_dir_all(destination);
+        return Err(error);
+    }
+    let _ = remove_other_versions(&home, &version);
     Ok((updated, id))
 }
 
@@ -86,14 +107,10 @@ pub(super) fn uninstall_from(
     if current.get(id).is_none() {
         return Err(Error::Invalid);
     }
-    match fs::remove_dir_all(root.join(id)) {
-        Ok(()) => {}
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-        Err(_) => return Err(Error::Storage),
-    }
     let mut updated = current.clone();
     updated.modules.retain(|module| module.manifest.id != id);
     registry::save_at(registry_file, &updated).map_err(|_| Error::Storage)?;
+    let _ = fs::remove_dir_all(root.join(id));
     Ok(updated)
 }
 
@@ -107,7 +124,7 @@ pub(crate) fn executable(manifest: &Manifest) -> Result<PathBuf, Error> {
     path.is_file().then_some(path).ok_or(Error::Invalid)
 }
 
-fn mark_executable(entry: &Path) -> Result<(), Error> {
+pub(crate) fn mark_executable(entry: &Path) -> Result<(), Error> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;

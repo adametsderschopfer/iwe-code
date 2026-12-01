@@ -165,3 +165,37 @@ fn zone_modules_filter_by_placement_and_state() {
     assert_eq!(left.len(), 1);
     assert_eq!(left[0].manifest.id, "side");
 }
+
+#[cfg(unix)]
+#[test]
+fn disabled_modules_release_the_process_and_ignore_late_exit_after_replacement() {
+    let mut app = app();
+    let start = || {
+        runtime::Session::start(
+            std::path::Path::new("/bin/cat"),
+            &protocol::HostMessage::initialize("en", "/tmp"),
+        )
+        .unwrap()
+    };
+    let id = "sample".to_owned();
+    for request in 1..=2 {
+        app.modules.external.sessions.insert(
+            id.clone(),
+            SessionState {
+                request,
+                session: start(),
+                panel: None,
+            },
+        );
+        if request == 1 {
+            let _ = app.update_external(Event::SetEnabled(id.clone(), false));
+            assert!(!app.modules.external.sessions.contains_key(&id));
+        }
+    }
+    let _ = app.update_external(Event::Output(
+        id.clone(),
+        1,
+        protocol::ModuleMessage::Exited,
+    ));
+    assert_eq!(app.modules.external.sessions[&id].request, 2);
+}

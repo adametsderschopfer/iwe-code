@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 pub(crate) mod embedded;
+pub(crate) mod pack;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub(crate) enum Language {
@@ -27,79 +28,79 @@ pub(crate) enum Language {
 
 impl Language {
     pub(crate) fn for_path(path: &Path) -> Option<Self> {
-        let name = path.file_name()?.to_str()?;
-        if name == ".env" || name.starts_with(".env.") || name.ends_with(".env") {
-            return Some(Self::Env);
-        }
-        match name {
-            ".bashrc" | ".zshrc" | ".profile" => return Some(Self::Shell),
-            ".babelrc" | ".eslintrc" | ".prettierrc" => return Some(Self::JsonComments),
-            _ => {}
-        }
-        Some(
-            match path.extension()?.to_str()?.to_ascii_lowercase().as_str() {
-                "py" | "pyi" => Self::Python,
-                "go" => Self::Go,
-                "js" | "mjs" | "cjs" => Self::JavaScript,
-                "jsx" => Self::JavaScriptReact,
-                "ts" | "mts" | "cts" => Self::TypeScript,
-                "tsx" => Self::TypeScriptReact,
-                "php" | "phtml" => Self::Php,
-                "rs" => Self::Rust,
-                "md" | "markdown" => Self::Markdown,
-                "json" => Self::Json,
-                "jsonc" => Self::JsonComments,
-                "yaml" | "yml" => Self::Yaml,
-                "toml" => Self::Toml,
-                "sh" | "bash" | "zsh" => Self::Shell,
-                "html" | "htm" => Self::Html,
-                "css" => Self::Css,
-                _ => return None,
-            },
-        )
+        let filename = path.file_name()?.to_str()?;
+        let extension = path.extension().and_then(|ext| ext.to_str());
+        compatibility()
+            .iter()
+            .find(|entry| {
+                entry.filenames.contains(&filename)
+                    || entry
+                        .prefixes
+                        .iter()
+                        .any(|prefix| filename.starts_with(prefix))
+            })
+            .or_else(|| {
+                compatibility().iter().find(|entry| {
+                    entry
+                        .extensions
+                        .iter()
+                        .any(|ext| extension.is_some_and(|value| value.eq_ignore_ascii_case(ext)))
+                })
+            })
+            .map(|entry| entry.language)
     }
 
     pub(crate) fn server_command(self) -> Option<(&'static str, &'static [&'static str])> {
-        Some(match self {
-            Self::Python => ("pyright-langserver", &["--stdio"]),
-            Self::Go => ("gopls", &["serve"]),
-            Self::JavaScript | Self::JavaScriptReact | Self::TypeScript | Self::TypeScriptReact => {
-                ("typescript-language-server", &["--stdio"])
-            }
-            Self::Php => ("intelephense", &["--stdio"]),
-            Self::Rust => ("rust-analyzer", &[]),
-            Self::Markdown => ("marksman", &["server"]),
-            Self::Json | Self::JsonComments => ("vscode-json-language-server", &["--stdio"]),
-            Self::Yaml => ("yaml-language-server", &["--stdio"]),
-            Self::Toml => ("taplo", &["lsp", "stdio"]),
-            Self::Shell => ("bash-language-server", &["start"]),
-            Self::Html => ("vscode-html-language-server", &["--stdio"]),
-            Self::Css => ("vscode-css-language-server", &["--stdio"]),
-            Self::Env => return None,
-        })
+        let server = self.provider();
+        Some((server.program?, &server.args))
     }
 
     pub(crate) fn id(self) -> &'static str {
-        match self {
-            Self::Python => "python",
-            Self::Go => "go",
-            Self::JavaScript => "javascript",
-            Self::JavaScriptReact => "javascriptreact",
-            Self::TypeScript => "typescript",
-            Self::TypeScriptReact => "typescriptreact",
-            Self::Php => "php",
-            Self::Rust => "rust",
-            Self::Markdown => "markdown",
-            Self::Json => "json",
-            Self::JsonComments => "jsonc",
-            Self::Yaml => "yaml",
-            Self::Toml => "toml",
-            Self::Env => "dotenv",
-            Self::Shell => "shellscript",
-            Self::Html => "html",
-            Self::Css => "css",
-        }
+        self.entry().id
     }
+    pub(crate) fn provider(self) -> &'static Compatibility {
+        let entry = self.entry();
+        entry
+            .provider
+            .and_then(|id| compatibility().iter().find(|row| row.id == id))
+            .unwrap_or(entry)
+    }
+    fn entry(self) -> &'static Compatibility {
+        compatibility()
+            .iter()
+            .find(|entry| entry.language == self)
+            .expect("compatibility catalog includes each built-in document kind")
+    }
+}
+
+/// Built-in profiles preserve local tools configured before package support.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct Compatibility {
+    pub language: Language,
+    pub id: &'static str,
+    extensions: Vec<&'static str>,
+    #[serde(default)]
+    filenames: Vec<&'static str>,
+    #[serde(default)]
+    prefixes: Vec<&'static str>,
+    provider: Option<&'static str>,
+    pub program: Option<&'static str>,
+    pub name: Option<&'static str>,
+    pub guide: Option<&'static str>,
+    pub npm_package: Option<&'static str>,
+    #[serde(default)]
+    pub unadvertised_methods: Vec<&'static str>,
+    #[serde(default)]
+    args: Vec<&'static str>,
+}
+
+pub(crate) fn compatibility() -> &'static [Compatibility] {
+    static TABLE: std::sync::OnceLock<Vec<Compatibility>> = std::sync::OnceLock::new();
+    TABLE.get_or_init(|| {
+        serde_json::from_str(include_str!("compatibility.json"))
+            .expect("valid bundled language profiles")
+    })
 }
 
 /// LSP positions use UTF-16 code units until a different encoding is negotiated.

@@ -24,6 +24,7 @@ pub(crate) mod resize;
 pub(crate) mod reveal_file;
 pub(crate) mod screens;
 pub(crate) mod shortcuts;
+pub(crate) mod store;
 pub(crate) mod tab_label;
 pub(crate) mod theme;
 pub(crate) mod tool_rail;

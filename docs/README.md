@@ -11,6 +11,8 @@ Start with the [application guides in English](https://iwe-code.ru/docs/).
 | Pipeline runs, jobs, and actions                                                    | [Pipelines](workspace.md#pipelines)                                       |
 | Provider accounts and credential storage                                            | [Authentication](authentication.md)                                       |
 | Modules, extension packages, and the terminal                                       | [Modules](modules.md)                                                     |
+| Install, update, disable, or remove a package                                       | [Package store](package-store.md)                                         |
+| Code completion, diagnostics, and navigation in a project                           | [Language servers](language-servers.md)                                   |
 | Server profiles, connections, transfers, and remote editing                         | [Deployment](deployment.md)                                               |
 | Package verification and update recovery                                            | [Application updates](updates.md)                                         |
 
@@ -27,5 +29,8 @@ Start with the [application guides in English](https://iwe-code.ru/docs/).
 - [Performance measurements and limits](performance.md)
 - [Development rules](../AGENTS.md)
 - [CI, release packages, and publication](ci.md)
+- [Publish a package in the catalog](https://github.com/iwe-code/iwe-code-store#publish-a-package)
+- [Official package source and supported tools](https://github.com/iwe-code/iwe-code-packages)
+- [Repository transfer and recovery](repository-transfer.md)
 - [macOS signing and notarization](macos-signing.md) and [Windows signing](windows-signing.md)
 - [Website development and deployment](website.md)

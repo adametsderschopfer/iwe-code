@@ -135,3 +135,29 @@ fn uninstall_removes_files_and_record() {
     assert!(!root.join("sample").exists());
     assert!(Path::new(&registry_file).is_file());
 }
+
+#[test]
+fn failed_registry_write_keeps_the_previous_release_and_allows_retry() {
+    let (_guard, root, registry_file) = context("retry");
+    let packages = tempfile::tempdir().unwrap();
+    let first = packages.path().join("first.iwe-module");
+    let second = packages.path().join("second.iwe-module");
+    let key = testing::build_signed_package(&first, "sample", "1.0.0", b"working");
+    testing::build_signed_package(&second, "sample", "1.1.0", b"updated");
+    let public = key.verifying_key().to_bytes();
+    let (current, _) = install_into(
+        &first,
+        &ModuleRegistry::default(),
+        &root,
+        &registry_file,
+        Some(&public),
+    )
+    .unwrap();
+    assert_eq!(
+        install_into(&second, &current, &root, &root, Some(&public)),
+        Err(Error::Storage)
+    );
+    assert!(root.join("sample/1.0.0").is_dir());
+    assert!(!root.join("sample/1.1.0").exists());
+    assert!(install_into(&second, &current, &root, &registry_file, Some(&public)).is_ok());
+}

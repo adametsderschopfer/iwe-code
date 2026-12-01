@@ -20,8 +20,10 @@ pub(crate) use crate::modules::pipelines::transport as pipelines;
 pub(crate) mod process;
 pub(crate) mod project_clone;
 pub(crate) mod project_index;
+mod registry_lock;
 pub(crate) mod repository;
 pub(crate) mod secret_files;
+pub(crate) mod store;
 pub(crate) mod themes;
 pub(crate) mod updates;
 #[cfg(target_os = "macos")]

@@ -101,6 +101,8 @@ pub(crate) struct Space {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub(crate) struct Preferences {
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub python_interpreters: BTreeMap<PathBuf, PathBuf>,
     pub language_servers: std::collections::BTreeMap<String, String>,
     pub language: Option<String>,
     pub shortcuts: super::shortcuts::Shortcuts,
@@ -228,6 +230,7 @@ impl Default for Preferences {
     fn default() -> Self {
         Self {
             language_servers: Default::default(),
+            python_interpreters: Default::default(),
             language: None,
             shortcuts: super::shortcuts::Shortcuts::default(),
             appearance: Appearance::default(),

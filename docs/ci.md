@@ -57,6 +57,9 @@ commit or stash local changes first. Preflight runs `make check`, release-script
 actionlint before `make build`. Run `make fmt` to apply the root formatters. Cargo audit checks the
 complete lockfile and requires network access to refresh RustSec advisories.
 
+The hook clears Git's repository environment before running checks. Tests can then create isolated
+repositories from both regular checkouts and linked worktrees.
+
 Local checks use the current operating system. Use GitHub-hosted runners or equivalent local
 environments for the other platforms. The GitHub checks also cover pushes made without the local
 hook.
@@ -113,6 +116,11 @@ Windows packages remain unsigned by default. Optional Microsoft Artifact Signing
 application, installer, and uninstaller. See [Windows signing setup](windows-signing.md). Operating
 systems can require confirmation when opening downloaded packages.
 
+## Check code navigation
+
+The unit test job exercises Vue component navigation on macOS ARM64, Windows x64, and Linux x64. It
+installs the fixture's external Vue server and invokes the editor's default definition shortcut.
+
 ## Publish a version
 
 1. Collect reviewed English, Russian, and Spanish items in the unreleased release-note record.
@@ -123,11 +131,13 @@ systems can require confirmation when opening downloaded packages.
 6. GitHub creates the tag when it publishes the release with all packages.
 7. Verify the GitHub release and the published website.
 
-For version 1.0.7, patch produces 1.0.8, minor produces 1.1.0, and major produces 2.0.0. Empty
-unreleased notes stop preparation. Existing version records also stop preparation. Version workflows
-serialize their work. A concurrent main push causes a normal push conflict. Branch protections must
-permit the workflow bot to push version commits. The workflow never force-pushes. Configure
-repository permissions before using this workflow.
+For version 1.0.7, patch produces 1.0.8, minor produces 1.1.0, and major produces 2.0.0. For a
+development version such as 1.6.8-dev.1, patch promotes the same base version to 1.6.8. Minor and
+major choices can prepare a larger version. Empty unreleased notes stop preparation. Existing
+version records also stop preparation. Version workflows serialize their work. A concurrent main
+push causes a normal push conflict. Branch protections must permit the workflow bot to push version
+commits. The workflow never force-pushes. Configure repository permissions before using this
+workflow.
 
 Code Checks runs only for main pushes. The version workflow uses needs dependencies for builds,
 publication, and website deployment. No dispatch requests or additional personal access tokens are

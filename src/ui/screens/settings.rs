@@ -55,6 +55,7 @@ fn view_for(app: &App, deployment: Option<bool>) -> Element<'_, Message> {
             "languages",
         ),
         (SettingsTab::Modules, Key::Modules, "modules"),
+        (SettingsTab::Store, Key::StoreTitle, "store"),
         (
             SettingsTab::Connections,
             Key::DeploymentConnections,
@@ -244,6 +245,7 @@ fn view_for(app: &App, deployment: Option<bool>) -> Element<'_, Message> {
         ]
         .into(),
         SettingsTab::LanguageServers => language_servers(app),
+        SettingsTab::Store => crate::ui::store::view(app),
         SettingsTab::Modules => iced::widget::column![
             crate::ui::modules::settings(app),
             crate::ui::modules::external_settings(app),
@@ -457,7 +459,6 @@ fn view_for(app: &App, deployment: Option<bool>) -> Element<'_, Message> {
 }
 
 fn language_servers(app: &App) -> Element<'_, Message> {
-    use crate::domain::language::Language as DocumentLanguage;
     let t = |key| app.i18n.text(key);
     let mut rows = column![
         text(t(Key::LanguageServersDescription))
@@ -465,56 +466,64 @@ fn language_servers(app: &App) -> Element<'_, Message> {
             .style(theme::MUTED.text()),
         divider(),
     ];
-    let web = "https://github.com/hrsh7th/vscode-langservers-extracted";
-    for (language, name, install) in [
-        (
-            DocumentLanguage::Python,
-            "Python",
-            "https://microsoft.github.io/pyright/#/installation",
-        ),
-        (DocumentLanguage::Go, "Go", "https://go.dev/gopls/"),
-        (
-            DocumentLanguage::TypeScript,
-            "JavaScript / TypeScript",
-            "https://github.com/typescript-language-server/typescript-language-server#installing",
-        ),
-        (
-            DocumentLanguage::Php,
-            "PHP",
-            "https://intelephense.com/docs",
-        ),
-        (
-            DocumentLanguage::Rust,
-            "Rust",
-            "https://rust-analyzer.github.io/book/installation.html",
-        ),
-        (
-            DocumentLanguage::Markdown,
-            "Markdown",
-            "https://github.com/artempyanykh/marksman#how-to-install",
-        ),
-        (DocumentLanguage::Json, "JSON", web),
-        (
-            DocumentLanguage::Yaml,
-            "YAML",
-            "https://github.com/redhat-developer/yaml-language-server",
-        ),
-        (
-            DocumentLanguage::Toml,
-            "TOML",
-            "https://github.com/tamasfe/taplo/releases",
-        ),
-        (
-            DocumentLanguage::Shell,
-            "Shell",
-            "https://github.com/bash-lsp/bash-language-server#installation",
-        ),
-        (DocumentLanguage::Html, "HTML", web),
-        (DocumentLanguage::Css, "CSS", web),
-    ] {
-        let Some((program, _)) = language.server_command() else {
+    if let Some(root) = app.workspace.directory() {
+        let mut controls = row![
+            text(t(Key::PythonInterpreter)).size(13).width(Length::Fill),
+            theme::compact_button(t(Key::LanguageServerChoosePath))
+                .on_press(Message::ChoosePythonInterpreter)
+        ]
+        .spacing(6);
+        if let Some(path) = app.workspace.preferences.python_interpreters.get(root) {
+            controls = controls
+                .push(text(path.display().to_string()).size(12))
+                .push(
+                    theme::compact_button(t(Key::LanguageServerAutomatic))
+                        .on_press(Message::ResetPythonInterpreter),
+                );
+        }
+        rows = rows.push(controls).push(divider());
+    }
+    if let Some((key, detail)) = app.language_status() {
+        let mut line = row![text(t(key)).size(12)].spacing(5);
+        if let Some(detail) = detail {
+            line = line.push(text(detail).size(12));
+        }
+        rows = rows.push(line).push(divider());
+    }
+    for (id, program) in app.installed_language_servers() {
+        let name = app
+            .store
+            .registry
+            .packages
+            .get(id)
+            .map(|record| record.package.name.resolve(app.i18n.language().code()))
+            .unwrap_or(id);
+        let path = app.workspace.preferences.language_servers.get(id);
+        let mut line = row![
+            column![
+                text(name).size(13),
+                text(path.map_or(program, String::as_str)).size(12)
+            ]
+            .width(Length::Fill),
+            theme::compact_button(t(Key::LanguageServerChoosePath))
+                .on_press(Message::ChoosePackServer(id.to_owned()))
+        ]
+        .spacing(6);
+        if path.is_some() {
+            line = line.push(
+                theme::compact_button(t(Key::LanguageServerAutomatic))
+                    .on_press(Message::ResetPackServer(id.to_owned())),
+            );
+        }
+        rows = rows.push(line).push(divider());
+    }
+    for profile in crate::domain::language::compatibility() {
+        let (Some(name), Some(program), Some(install)) =
+            (profile.name, profile.program, profile.guide)
+        else {
             continue;
         };
+        let language = profile.language;
         let id = language.id();
         let configured = app.workspace.preferences.language_servers.get(id);
         let status = match app.editor.server_checks.get(id) {

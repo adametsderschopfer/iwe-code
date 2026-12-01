@@ -2,7 +2,7 @@ import process from 'node:process'
 import { docsSlugs } from './app/docs'
 import { publicReleaseNotes } from './app/release-notes'
 
-const releasesURL = 'https://api.github.com/repos/adametsderschopfer/iwe-code/releases'
+const releasesURL = 'https://api.github.com/repos/iwe-code/iwe-code/releases'
 async function fetchReleases(path: string) {
   const response = await fetch(`${releasesURL}${path}`, {
     headers: {

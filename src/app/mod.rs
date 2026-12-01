@@ -2,6 +2,7 @@
 pub(crate) mod editor;
 pub(crate) mod explain;
 pub(crate) mod external;
+pub(crate) mod store;
 use crate::modules::ModuleId;
 pub(crate) use crate::modules::{git::GitPanel, pipelines::PipelineState};
 
@@ -89,6 +90,7 @@ fn application(
                 app,
                 Task::batch([
                     open.map(Message::WindowOpened),
+                    Task::done(Message::Store(store::Event::Open)),
                     Task::perform(workspace::load(), Message::Loaded),
                     Task::perform(crate::infrastructure::themes::load(), |definitions| {
                         Message::Themes(themes::Event::Loaded(definitions))
@@ -211,6 +213,7 @@ pub(crate) enum SettingsTab {
     Terminal,
     LanguageServers,
     Modules,
+    Store,
     Connections,
     Deployment,
     Shortcuts,
@@ -227,6 +230,7 @@ pub(crate) struct App {
     pub navigation: Navigation,
     pub settings_tab: SettingsTab,
     pub(crate) themes: themes::State,
+    pub(crate) store: store::State,
     window_zoom_preview: Option<u16>,
     window_zoom_feedback: Option<windows::ZoomFeedback>,
     pub shortcuts: shortcuts::State,
@@ -435,6 +439,7 @@ pub(crate) enum Message {
     SetInterfaceAnimations(bool),
     SetAppearance(Appearance),
     Themes(themes::Event),
+    Store(store::Event),
     Shortcut(shortcuts::Event),
     SetCodeSize(u16),
     SetTerminalSize(u16),
@@ -451,6 +456,12 @@ pub(crate) enum Message {
     Zoom(i16),
     WindowZoomFeedbackElapsed(windows::ZoomFeedback),
     WindowZoomFeedbackFrame,
+    ChoosePythonInterpreter,
+    ChoosePackServer(String),
+    PackServerChosen(String, Option<PathBuf>),
+    ResetPackServer(String),
+    PythonInterpreterChosen(PathBuf, Option<PathBuf>),
+    ResetPythonInterpreter,
     ChooseLanguageServer(crate::domain::language::Language),
     LanguageServerChosen(crate::domain::language::Language, Option<PathBuf>),
     ResetLanguageServer(crate::domain::language::Language),
@@ -501,6 +512,7 @@ impl App {
             navigation: Navigation::Projects,
             settings_tab: SettingsTab::default(),
             themes: themes::State::default(),
+            store: store::State::default(),
             window_zoom_preview: None,
             window_zoom_feedback: None,
             shortcuts: shortcuts::State::default(),
@@ -1211,6 +1223,10 @@ impl App {
             Message::SelectSettingsTab(tab) => {
                 self.window_zoom_preview = None;
                 self.shortcuts = shortcuts::State::default();
+                if tab == SettingsTab::Store {
+                    self.settings_tab = tab;
+                    return self.update_store(store::Event::Open);
+                }
                 let (connections, event) = match tab {
                     SettingsTab::Connections => {
                         (true, crate::modules::deployment::Event::OpenConnections)
@@ -1814,6 +1830,7 @@ impl App {
                 self.apply_language();
                 return self.save();
             }
+            Message::Store(event) => return self.update_store(event),
             Message::Themes(event) => return self.update_themes(event),
             Message::SetAppearance(appearance) => {
                 self.workspace.preferences.appearance = appearance;
@@ -1912,6 +1929,65 @@ impl App {
             Message::SetCodeSize(size) => {
                 self.workspace.preferences.code_size = size.clamp(10, 32);
                 return self.save();
+            }
+            Message::ChoosePackServer(id) => {
+                let title = self.i18n.text(Key::LanguageServerChoosePath);
+                return Task::perform(
+                    async move {
+                        rfd::AsyncFileDialog::new()
+                            .set_title(title)
+                            .pick_file()
+                            .await
+                            .map(|file| file.path().to_owned())
+                    },
+                    move |path| Message::PackServerChosen(id.clone(), path),
+                );
+            }
+            Message::PackServerChosen(id, Some(path)) => {
+                if let Some(path) = path.to_str() {
+                    self.workspace
+                        .preferences
+                        .language_servers
+                        .insert(id, path.to_owned());
+                    return Task::batch([self.save(), self.refresh_language_packs()]);
+                }
+            }
+            Message::PackServerChosen(_, None) => {}
+            Message::ResetPackServer(id) => {
+                self.workspace.preferences.language_servers.remove(&id);
+                return Task::batch([self.save(), self.refresh_language_packs()]);
+            }
+            Message::ChoosePythonInterpreter => {
+                let Some(root) = self.workspace.directory().cloned() else {
+                    return Task::none();
+                };
+                let title = self.i18n.text(Key::PythonInterpreter);
+                return Task::perform(
+                    async move {
+                        rfd::AsyncFileDialog::new()
+                            .set_title(title)
+                            .pick_file()
+                            .await
+                            .map(|file| file.path().to_owned())
+                    },
+                    move |path| Message::PythonInterpreterChosen(root.clone(), path),
+                );
+            }
+            Message::PythonInterpreterChosen(root, Some(path))
+                if self.workspace.directory() == Some(&root) =>
+            {
+                self.workspace
+                    .preferences
+                    .python_interpreters
+                    .insert(root, path);
+                return Task::batch([self.save(), self.refresh_language_packs()]);
+            }
+            Message::PythonInterpreterChosen(..) => {}
+            Message::ResetPythonInterpreter => {
+                if let Some(root) = self.workspace.directory().cloned() {
+                    self.workspace.preferences.python_interpreters.remove(&root);
+                    return Task::batch([self.save(), self.refresh_language_packs()]);
+                }
             }
             Message::ChooseLanguageServer(language) => {
                 let title = self.i18n.text(Key::LanguageServerChoosePath);
@@ -2248,12 +2324,18 @@ impl App {
         self.sync_panels();
         let files = self.load_file_tree();
         let previews = self.sync_preview_project();
+        let languages = if same_project {
+            Task::none()
+        } else {
+            self.reset_project_languages()
+        };
         if self.workspace.directory().is_some() {
             Task::batch([
                 self.load_repository(),
                 self.refresh_changes(),
                 files,
                 previews,
+                languages,
             ])
         } else {
             self.loading = false;

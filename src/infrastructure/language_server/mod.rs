@@ -3,6 +3,7 @@
 pub(crate) mod client;
 pub(crate) mod discovery;
 mod environment;
+pub(crate) mod routing;
 pub(crate) mod service;
 mod transport;
 
@@ -13,6 +14,19 @@ use tokio::{
     process::{Child, ChildStdin, ChildStdout, Command},
     sync::mpsc,
 };
+
+/// Compare local document identities without changing the URI sent to a server.
+fn file_uri_key(uri: &str) -> Option<url::Url> {
+    let url = url::Url::parse(uri).ok()?;
+    if url.scheme() != "file" || url.query().is_some() || url.fragment().is_some() {
+        return None;
+    }
+    url::Url::from_file_path(url.to_file_path().ok()?).ok()
+}
+
+fn same_document(left: &str, right: &str) -> bool {
+    left == right || file_uri_key(left).is_some_and(|key| Some(key) == file_uri_key(right))
+}
 
 pub(crate) struct Session {
     child: Child,
@@ -76,6 +90,16 @@ impl Session {
             .recv()
             .await
             .ok_or(io::ErrorKind::UnexpectedEof)?
+    }
+
+    pub(super) fn try_receive(&mut self) -> io::Result<Option<Value>> {
+        match self.messages.try_recv() {
+            Ok(result) => result.map(Some),
+            Err(mpsc::error::TryRecvError::Empty) => Ok(None),
+            Err(mpsc::error::TryRecvError::Disconnected) => {
+                Err(io::ErrorKind::UnexpectedEof.into())
+            }
+        }
     }
 
     async fn send(&mut self, message: Value) -> io::Result<()> {

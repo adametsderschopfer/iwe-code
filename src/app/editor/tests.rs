@@ -54,6 +54,103 @@ fn edit(app: &mut App, value: &str) {
 }
 
 #[test]
+fn editing_cancels_the_previous_completion_before_another_request_starts() {
+    let mut app = app();
+    let cancellation = tokio_util::sync::CancellationToken::new();
+    app.editor.completion_cancel = Some(cancellation.clone());
+    edit(&mut app, "changed");
+    assert!(cancellation.is_cancelled());
+    assert!(app.editor.completion_cancel.is_none());
+}
+
+#[tokio::test]
+#[ignore = "requires the Vue package, Vue fixture dependencies and compatible language server"]
+async fn definition_shortcut_opens_component_from_vue_template() {
+    use crate::infrastructure::language_server::routing;
+    use iced::keyboard::{Key as KeyboardKey, Modifiers, key};
+    let var = |name| PathBuf::from(std::env::var_os(name).expect(name));
+    let root = var("IWE_LANGUAGE_PACK_FIXTURES")
+        .join("vue")
+        .canonicalize()
+        .unwrap();
+    let profile = var("IWE_LANGUAGE_PACK_SOURCES").join("packages/vue/language.json");
+    let source = root.join("src/App.vue");
+    let target = root.join("src/UserCard.vue");
+    let mut app = App::new(Rc::new(I18n::new(Language::English)));
+    app.workspace
+        .create_space("Work".into(), vec![root.clone()]);
+    app.loaded = true;
+    let _ = app.apply_language_packs(
+        0,
+        root,
+        routing::load(vec![(profile, PathBuf::new(), true)])
+            .map_err(|_| Key::EditorLanguageUnavailable),
+    );
+    for file in [&target, &source] {
+        let _ = app.open_file(file.to_owned());
+        let id = app.preview().id;
+        let text = std::fs::read_to_string(file).unwrap();
+        let _ = app.finish_preview(id, Ok(Document::new(text, "vue")));
+        if file == &target {
+            let buffer = app
+                .preview_for_request(id)
+                .unwrap()
+                .editor
+                .as_mut()
+                .unwrap();
+            buffer.content.move_to(text_editor::Cursor {
+                position: text_editor::Position { line: 2, column: 3 },
+                selection: None,
+            });
+        }
+    }
+    let tab = app.preview().id;
+    let buffer = app
+        .preview_for_request(tab)
+        .unwrap()
+        .editor
+        .as_mut()
+        .unwrap();
+    let (line, value) = buffer
+        .document
+        .text
+        .lines()
+        .enumerate()
+        .find(|(_, value)| value.contains("<UserCard"))
+        .unwrap();
+    buffer.content.move_to(text_editor::Cursor {
+        position: text_editor::Position {
+            line,
+            column: value.find("<UserCard").unwrap() + 4,
+        },
+        selection: None,
+    });
+    let binding = crate::app::shortcuts::key_message(
+        &KeyboardKey::Character("b".into()),
+        key::Physical::Code(key::Code::KeyB),
+        if cfg!(target_os = "macos") {
+            Modifiers::LOGO
+        } else {
+            Modifiers::CTRL
+        },
+        &app.workspace.preferences.shortcuts,
+    )
+    .expect("default definition shortcut");
+    let mut actions = iced_test::runtime::task::into_stream(app.update(binding)).unwrap();
+    while let Some(action) = iced::futures::StreamExt::next(&mut actions).await {
+        if let iced_test::runtime::Action::Output(message) = action {
+            let _ = app.update(message);
+        }
+    }
+    assert!(matches!(&app.editor_buffer().unwrap().target, Target::Local(path) if path == &target));
+    assert_eq!(
+        app.editor_buffer().unwrap().content.cursor().position,
+        text_editor::Position { line: 0, column: 0 }
+    );
+    assert!(app.editor.definition_target.is_none());
+}
+
+#[test]
 fn markdown_renders_a_typed_link_before_saving_and_returns_to_the_editor() {
     use iced::widget::Id;
     const DRAFT: &str = "[Unsaved link](https://example.org/draft)";
@@ -146,6 +243,40 @@ fn markdown_renders_a_typed_link_before_saving_and_returns_to_the_editor() {
     assert!(buffer.document.saved.is_empty());
 }
 
+#[test]
+fn installed_language_setup_errors_link_to_settings_in_each_locale() {
+    use crate::infrastructure::language_server::routing::{Installed, SetupIssue};
+    let profile = crate::domain::language::pack::parse(br#"{"schema":1,"id":"vue","version":"1.0.0","routes":[{"languages":{"vue":"vue"},"server":{"program":"vue-language-server"}}]}"#).unwrap();
+    for language in [Language::English, Language::Russian, Language::Spanish] {
+        let mut app = app();
+        app.i18n = Rc::new(I18n::new(language));
+        app.editor.packs = Arc::new(vec![Installed {
+            profile: profile.clone(),
+            enabled: true,
+            executable: PathBuf::new(),
+        }]);
+        let _ = app.open_file("project/App.vue".into());
+        let tab = app.preview().id;
+        let _ = app.finish_preview(tab, Ok(Document::new("<template/>".into(), "vue")));
+        app.editor.diagnostics = Some(diagnostics::Report {
+            generation: app.generation,
+            tab,
+            text: app.editor_buffer().unwrap().document.text.clone(),
+            diagnostics: Vec::new(),
+            failed: true,
+            issue: Some(SetupIssue::Dependency("vue".into())),
+        });
+        let mut ui =
+            iced_test::Simulator::with_size(iced::Settings::default(), (1080., 720.), app.view());
+        assert!(ui.find(app.i18n.text(Key::PackDependencyMissing)).is_ok());
+        ui.click(app.i18n.text(Key::LanguageServers)).unwrap();
+        for message in ui.into_messages() {
+            let _ = app.update(message);
+        }
+        assert_eq!(app.settings_tab, crate::app::SettingsTab::LanguageServers);
+    }
+}
+
 #[tokio::test]
 async fn diagnostics_stop_when_the_last_local_language_document_closes() {
     let mut app = app();
@@ -194,6 +325,7 @@ fn diagnostic_responses_release_busy_state_while_editor_actions_are_blocked() {
             text: app.editor_buffer().unwrap().document.text.clone(),
             diagnostics: Vec::new(),
             failed: false,
+            issue: None,
         };
         let _ = app.update_editor(Event::Diagnostics(report.clone()));
         assert!(!app.editor.diagnostics_busy);
@@ -266,6 +398,7 @@ fn language_overlays_preserve_editor_widget_state() {
                 message: "Test diagnostic".into(),
             }],
             failed: false,
+            issue: None,
         });
         let view = crate::ui::editor::view(&app, app.editor_buffer().unwrap());
         tree.diff(&view);
@@ -1284,6 +1417,7 @@ fn failed_diagnostics_back_off_and_detecting_a_program_retries_promptly() {
         text: app.editor_buffer().unwrap().document.text.clone(),
         diagnostics: Vec::new(),
         failed: true,
+        issue: None,
     };
     let _ = app.update_editor(Event::Diagnostics(report));
     assert_eq!(app.diagnostics_interval(), Some(Duration::from_secs(30)));

@@ -47,3 +47,32 @@ fn npm_discovery_rejects_missing_runtime_and_escaping_entry_paths() {
     .unwrap();
     assert!(npm_server(temp.path(), "intelephense", &["--stdio"], &[]).is_none());
 }
+#[test]
+fn version_checks_read_the_package_that_owns_the_executable() {
+    let temp = tempfile::tempdir().unwrap();
+    let package = temp.path().join("node_modules/@vue/language-server");
+    std::fs::create_dir_all(package.join("bin")).unwrap();
+    std::fs::write(
+        package.join("package.json"),
+        r#"{"name":"@vue/language-server","version":"3.0.1"}"#,
+    )
+    .unwrap();
+    let program = package.join("bin/server.js");
+    std::fs::write(&program, "").unwrap();
+    for server in [
+        Server {
+            program: program.clone(),
+            arguments: vec![],
+        },
+        Server {
+            program: PathBuf::from("node.exe"),
+            arguments: vec![program.to_str().unwrap().to_owned()],
+        },
+    ] {
+        assert_eq!(
+            server.npm_version("@vue/language-server"),
+            Some(semver::Version::new(3, 0, 1))
+        );
+        assert_eq!(server.npm_version("typescript"), None);
+    }
+}

@@ -76,7 +76,7 @@ impl App {
         let Some(cursor) = inserted_cursor(&suggestions.snapshot, &text, &edits) else {
             return Task::none();
         };
-        self.editor.completion_revision += 1;
+        self.editor.invalidate_completion();
         if let Some(buffer) = self
             .tabs
             .files
@@ -102,8 +102,10 @@ impl App {
     }
 
     pub(super) fn request_completion(&mut self, tab: u64) -> Task<Message> {
-        self.editor.completion_revision += 1;
+        self.editor.invalidate_completion();
         let revision = self.editor.completion_revision;
+        let cancel = tokio_util::sync::CancellationToken::new();
+        self.editor.completion_cancel = Some(cancel.clone());
         self.editor.suggestions = None;
         let Some(buffer) = self.editor_buffer() else {
             return Task::none();
@@ -134,16 +136,29 @@ impl App {
         let root = root.to_owned();
         let path = path.clone();
         let service = Arc::clone(&self.editor.languages);
+        let session_revision = self.editor.session_revision;
         let configured = self.workspace.preferences.language_servers.clone();
         let buffers = self.language_buffers();
         Task::perform(
             async move {
                 let mut service = service.lock().await;
-                service.configure(&configured);
-                service.maintain(&root, buffers).await;
-                let result = service
-                    .request(&root, &path, &snapshot, position, "textDocument/completion")
-                    .await;
+                let result = if cancel.is_cancelled() {
+                    Err(std::io::ErrorKind::Interrupted.into())
+                } else {
+                    service.configure(&configured);
+                    service.maintain(&root, buffers).await;
+                    service
+                        .request(
+                            &root,
+                            &path,
+                            &snapshot,
+                            position,
+                            crate::infrastructure::language_server::service::Query::Completion(
+                                cancel,
+                            ),
+                        )
+                        .await
+                };
                 let mut items = result
                     .ok()
                     .and_then(|value| {
@@ -164,7 +179,12 @@ impl App {
                     selected: 0,
                 }
             },
-            |suggestions| Message::Editor(Event::Completed(suggestions)),
+            move |suggestions| {
+                Message::Editor(Event::SessionResult(
+                    session_revision,
+                    Box::new(Event::Completed(suggestions)),
+                ))
+            },
         )
     }
 }

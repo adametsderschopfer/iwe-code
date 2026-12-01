@@ -14,9 +14,11 @@ def prepare(root, kind):
     ledger = root / "website/app/release-notes/releases.json"
     manifest_text = manifest.read_text()
     package = tomllib.loads(manifest_text)["package"]
-    parts = [int(part) for part in package["version"].split(".")]
+    base, _, prerelease = package["version"].partition("-")
+    parts = [int(part) for part in base.split(".")]
     index = {"major": 0, "minor": 1, "patch": 2}[kind]
-    parts[index] += 1
+    if not prerelease or any(parts[index + 1:]):
+        parts[index] += 1
     parts[index + 1:] = [0] * (2 - index)
     version = ".".join(map(str, parts))
     records = json.loads(ledger.read_text())

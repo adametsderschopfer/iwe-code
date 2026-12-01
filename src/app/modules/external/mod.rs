@@ -26,6 +26,7 @@ pub(crate) struct State {
     /// Active module identifier per workspace zone.
     pub active: BTreeMap<Placement, String>,
     restarts: BTreeMap<String, u32>,
+    next_request: u64,
 }
 
 pub(crate) struct Pending {
@@ -35,7 +36,7 @@ pub(crate) struct Pending {
 
 pub(crate) struct SessionState {
     pub request: u64,
-    pub session: Option<Arc<runtime::Session>>,
+    session: Arc<runtime::Session>,
     pub panel: Option<crate::domain::modules::WidgetNode>,
 }
 
@@ -51,7 +52,7 @@ pub(crate) enum Event {
     Remove(String),
     Removed(String, Result<ModuleRegistry, Error>),
     SetEnabled(String, bool),
-    Output(String, protocol::ModuleMessage),
+    Output(String, u64, protocol::ModuleMessage),
     Widget(String, String, WidgetAction),
     SelectZone(Placement, String),
 }
@@ -81,17 +82,14 @@ async fn read_manifest(path: PathBuf) -> Result<(PathBuf, Manifest), Error> {
         .map_err(|_| Error::Storage)?
 }
 
-async fn install_package(
-    path: PathBuf,
-    current: ModuleRegistry,
-) -> Result<(ModuleRegistry, String), Error> {
-    tokio::task::spawn_blocking(move || install::install(&path, &current))
+async fn install_package(path: PathBuf) -> Result<(ModuleRegistry, String), Error> {
+    tokio::task::spawn_blocking(move || install::install(&path))
         .await
         .map_err(|_| Error::Storage)?
 }
 
-async fn remove_module(id: String, current: ModuleRegistry) -> Result<ModuleRegistry, Error> {
-    tokio::task::spawn_blocking(move || install::uninstall(&id, &current))
+async fn remove_module(id: String) -> Result<ModuleRegistry, Error> {
+    tokio::task::spawn_blocking(move || install::uninstall(&id))
         .await
         .map_err(|_| Error::Storage)?
 }
@@ -154,8 +152,7 @@ impl crate::app::App {
                     return Task::none();
                 };
                 self.modules.external.installing = true;
-                let current = self.modules.external.registry.clone();
-                return Task::perform(install_package(pending.path, current), |result| {
+                return Task::perform(install_package(pending.path), |result| {
                     message(Event::Installed(result))
                 });
             }
@@ -165,11 +162,18 @@ impl crate::app::App {
             }
             Event::Installed(Ok((modules, id))) => {
                 self.modules.external.installing = false;
+                let updating = self.modules.external.registry.get(&id).is_some();
+                self.external_stop(&id);
+                self.modules.external.restarts.remove(&id);
                 self.modules.external.registry = modules;
-                self.workspace.preferences.disabled_modules.remove(&id);
+                if !updating {
+                    self.workspace.preferences.disabled_modules.remove(&id);
+                }
                 self.external_sync_zones();
                 let module = self.modules.external.registry.get(&id).cloned();
-                if let Some(module) = &module {
+                if let Some(module) = &module
+                    && self.external_enabled(&id)
+                {
                     self.external_start(&module.manifest);
                 }
                 let name = module
@@ -190,8 +194,7 @@ impl crate::app::App {
             }
             Event::Remove(id) => {
                 self.external_stop(&id);
-                let current = self.modules.external.registry.clone();
-                return Task::perform(remove_module(id.clone(), current), move |result| {
+                return Task::perform(remove_module(id.clone()), move |result| {
                     message(Event::Removed(id.clone(), result))
                 });
             }
@@ -203,7 +206,12 @@ impl crate::app::App {
                 self.external_sync_zones();
                 return self.save();
             }
-            Event::Removed(_, Err(_)) => {
+            Event::Removed(id, Err(_)) => {
+                if self.external_enabled(&id)
+                    && let Some(module) = self.modules.external.registry.get(&id).cloned()
+                {
+                    self.external_start(&module.manifest);
+                }
                 self.notifications.error(Key::ModuleRemoveFailed, None);
             }
             Event::SetEnabled(id, enabled) => {
@@ -211,6 +219,7 @@ impl crate::app::App {
                     return Task::none();
                 }
                 if enabled {
+                    self.modules.external.restarts.remove(&id);
                     self.workspace.preferences.disabled_modules.remove(&id);
                     if let Some(module) = self.modules.external.registry.get(&id) {
                         let manifest = module.manifest.clone();
@@ -226,12 +235,22 @@ impl crate::app::App {
                 self.external_sync_zones();
                 return self.save();
             }
-            Event::Output(id, output) => return self.external_output(id, output),
-            Event::Widget(module, widget, action) => {
-                if let Some(state) = self.modules.external.sessions.get(&module)
-                    && let Some(session) = &state.session
+            Event::Output(id, request, output) => {
+                if self
+                    .modules
+                    .external
+                    .sessions
+                    .get(&id)
+                    .is_some_and(|s| s.request == request)
                 {
-                    session.send(&protocol::HostMessage::Event { id: widget, action });
+                    return self.external_output(id, output);
+                }
+            }
+            Event::Widget(module, widget, action) => {
+                if let Some(state) = self.modules.external.sessions.get(&module) {
+                    state
+                        .session
+                        .send(&protocol::HostMessage::Event { id: widget, action });
                 }
             }
             Event::SelectZone(zone, id) => {
@@ -242,35 +261,27 @@ impl crate::app::App {
     }
 
     pub(crate) fn external_subscription(&self) -> Subscription<crate::app::Message> {
-        Subscription::batch(
-            self.modules
-                .external
-                .sessions
-                .iter()
-                .filter_map(|(id, state)| {
-                    let session = state.session.as_ref()?;
-                    Some(Subscription::run_with(
-                        Stream {
-                            id: id.clone(),
-                            request: state.request,
-                            session: Arc::clone(session),
+        Subscription::batch(self.modules.external.sessions.iter().map(|(id, state)| {
+            Subscription::run_with(
+                Stream {
+                    id: id.clone(),
+                    request: state.request,
+                    session: Arc::clone(&state.session),
+                },
+                |data| {
+                    iced::futures::stream::unfold(
+                        (data.id.clone(), data.request, Arc::clone(&data.session)),
+                        |(id, request, session)| async move {
+                            let output = session.next().await?;
+                            Some((
+                                message(Event::Output(id.clone(), request, output)),
+                                (id, request, session),
+                            ))
                         },
-                        |data| {
-                            iced::futures::stream::unfold(
-                                (data.id.clone(), Some(Arc::clone(&data.session))),
-                                |(id, session)| async move {
-                                    let session = session?;
-                                    let output = session.next().await?;
-                                    Some((
-                                        message(Event::Output(id.clone(), output)),
-                                        (id, Some(session)),
-                                    ))
-                                },
-                            )
-                        },
-                    ))
-                }),
-        )
+                    )
+                },
+            )
+        }))
     }
 
     pub(crate) fn external_enabled(&self, id: &str) -> bool {
@@ -310,11 +321,12 @@ impl crate::app::App {
             protocol::HostMessage::initialize(self.i18n.language().code(), &install_path);
         match runtime::Session::start(&executable, &initialize) {
             Ok(session) => {
+                self.modules.external.next_request += 1;
                 self.modules.external.sessions.insert(
                     manifest.id.clone(),
                     SessionState {
-                        request: 0,
-                        session: Some(session),
+                        request: self.modules.external.next_request,
+                        session,
                         panel: None,
                     },
                 );
@@ -324,12 +336,8 @@ impl crate::app::App {
     }
 
     fn external_stop(&mut self, id: &str) {
-        if let Some(state) = self.modules.external.sessions.get_mut(id) {
-            if let Some(session) = state.session.take() {
-                session.shutdown();
-            }
-            state.panel = None;
-            state.request += 1;
+        if let Some(state) = self.modules.external.sessions.remove(id) {
+            state.session.shutdown();
         }
     }
 
@@ -353,9 +361,7 @@ impl crate::app::App {
                     .success(Key::ModuleMessage, Some(message)),
             },
             protocol::ModuleMessage::Exited => {
-                if let Some(state) = self.modules.external.sessions.get_mut(&id) {
-                    state.session = None;
-                }
+                self.modules.external.sessions.remove(&id);
                 if !self.external_enabled(&id) {
                     return Task::none();
                 }
@@ -377,9 +383,6 @@ impl crate::app::App {
                         self.external_start(manifest);
                     }
                 } else {
-                    if let Some(state) = self.modules.external.sessions.get_mut(&id) {
-                        state.panel = None;
-                    }
                     self.workspace
                         .preferences
                         .disabled_modules

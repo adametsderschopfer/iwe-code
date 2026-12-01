@@ -1,11 +1,11 @@
 [package]
 name = "iwe"
-version = "1.6.7"
+version = "1.6.8-dev.1"
 edition = "2024"
 rust-version = "1.90"
 description = "A native workspace for projects, source code, Git history, and pipelines"
 license = "Apache-2.0"
-repository = "https://github.com/adametsderschopfer/iwe-code"
+repository = "https://github.com/iwe-code/iwe-code"
 publish = false
 default-run = "iwe"
 

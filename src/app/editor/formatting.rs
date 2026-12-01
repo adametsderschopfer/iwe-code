@@ -34,6 +34,7 @@ impl App {
         let tab = self.preview().id;
         let generation = self.generation;
         let service = Arc::clone(&self.editor.languages);
+        let session_revision = self.editor.session_revision;
         let configured = self.workspace.preferences.language_servers.clone();
         let buffers = self.language_buffers();
         Task::perform(
@@ -99,7 +100,12 @@ impl App {
                     edits,
                 }
             },
-            |report| Message::Editor(Event::Formatted(report)),
+            move |report| {
+                Message::Editor(Event::SessionResult(
+                    session_revision,
+                    Box::new(Event::Formatted(report)),
+                ))
+            },
         )
     }
 
@@ -125,7 +131,7 @@ impl App {
         if text == *report.snapshot {
             return Task::none();
         }
-        self.editor.completion_revision += 1;
+        self.editor.invalidate_completion();
         self.editor.suggestions = None;
         self.editor.diagnostics = None;
         self.update_editor(Event::Replace(report.tab, text))

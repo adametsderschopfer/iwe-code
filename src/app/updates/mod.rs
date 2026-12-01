@@ -291,18 +291,32 @@ impl WhatsNew {
     }
 
     fn from_ledger(version: &str, ledger: &str) -> Self {
-        serde_json::from_str::<Vec<Self>>(ledger)
+        let entry_version = Self::ledger_version(version);
+        let items = serde_json::from_str::<Vec<Self>>(ledger)
             .unwrap_or_default()
             .into_iter()
-            .find(|entry| entry.version == version)
-            .unwrap_or_else(|| Self {
-                version: version.to_owned(),
-                items: Vec::new(),
-            })
+            .find(|entry| entry.version == entry_version)
+            .map(|entry| entry.items)
+            .unwrap_or_default();
+        Self {
+            version: version.to_owned(),
+            items,
+        }
+    }
+
+    fn ledger_version(version: &str) -> &str {
+        if semver::Version::parse(version).is_ok_and(|v| !v.pre.is_empty()) {
+            "unreleased"
+        } else {
+            version
+        }
     }
 
     pub(crate) fn url(&self) -> String {
-        format!("https://iwe-code.ru/docs/release-notes/{}/", self.version)
+        format!(
+            "https://iwe-code.ru/docs/release-notes/{}/",
+            Self::ledger_version(&self.version)
+        )
     }
 
     pub(crate) fn notes<'a>(

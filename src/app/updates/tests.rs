@@ -357,6 +357,22 @@ fn current_package_contains_release_notes() {
 }
 
 #[test]
+fn development_build_shows_unreleased_notes_and_its_actual_version() {
+    let ledger = r#"[{"version":"1.2.3","items":[{"text":{"en":"Published"}}]},
+        {"version":"unreleased","items":[{"text":{"en":"Development changes"}}]}]"#;
+    let notes = WhatsNew::from_ledger("1.2.4-dev.1", ledger);
+    assert_eq!(notes.version, "1.2.4-dev.1");
+    assert_eq!(
+        notes.url(),
+        "https://iwe-code.ru/docs/release-notes/unreleased/"
+    );
+    assert_eq!(
+        notes.notes(Language::English, "macos").collect::<Vec<_>>(),
+        ["Development changes"]
+    );
+}
+
+#[test]
 fn notes_include_shared_changes_and_only_matching_platforms() {
     let ledger = r#"[{"version":"2.0.0","items":[
         {"text":{"en":"Shared"}},

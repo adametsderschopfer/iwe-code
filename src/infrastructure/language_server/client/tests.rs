@@ -56,3 +56,50 @@ async fn python_completion_uses_unsaved_document_text() {
     );
     client.close(&uri).await.unwrap();
 }
+
+#[test]
+fn scoped_configuration_resolves_whole_sections_and_nested_keys() {
+    let settings = json!({"python":{"pythonPath":"/project/.venv/bin/python"},"gopls":{"templateExtensions":["tmpl"]}});
+    assert_eq!(
+        configuration(&settings, Some("python.pythonPath")),
+        settings["python"]["pythonPath"]
+    );
+    assert_eq!(configuration(&settings, Some("gopls")), settings["gopls"]);
+    assert_eq!(configuration(&settings, None), settings);
+    assert_eq!(configuration(&settings, Some("missing")), Value::Null);
+}
+
+fn check_diagnostic_uri(editor: &str, server: &str, different_file: &str) {
+    let items = json!([{"message":"unknown name"}]);
+    let mut diagnostics = Diagnostics::default();
+    diagnostics.publish(json!({"uri":server,"version":3,"diagnostics":items}));
+    assert_eq!(diagnostics.current(editor, Some(3)), Some(&items));
+    assert_eq!(diagnostics.current(editor, Some(4)), None);
+    assert_eq!(diagnostics.current(different_file, Some(3)), None);
+    assert_eq!(diagnostics.0.values().next().unwrap()["uri"], server);
+    diagnostics.remove(editor);
+    assert_eq!(diagnostics.current(server, Some(3)), None);
+}
+
+#[test]
+fn push_diagnostics_decode_equivalent_file_uris_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let editor = url::Url::from_file_path(dir.path().join("Case space%20.ts"))
+        .unwrap()
+        .to_string();
+    let server = editor.replace("/Case", "/%43ase").replace("%20", " ");
+    let different_file = editor.replace("%2520", "%20");
+    assert_ne!(editor, server);
+    assert_ne!(editor, different_file);
+    check_diagnostic_uri(&editor, &server, &different_file);
+}
+
+#[cfg(windows)]
+#[test]
+fn push_diagnostics_match_a_lowercase_percent_encoded_windows_drive() {
+    check_diagnostic_uri(
+        "file:///D:/work/App.ts",
+        "file:///d%3A/work/App.ts",
+        "file:///E:/work/App.ts",
+    );
+}

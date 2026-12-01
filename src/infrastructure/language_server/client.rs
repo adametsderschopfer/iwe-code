@@ -10,7 +10,9 @@ mod tests;
 pub(crate) struct Client {
     session: Session,
     pub capabilities: Value,
-    pub diagnostics: HashMap<String, Value>,
+    diagnostics: Diagnostics,
+    settings: Value,
+    folders: Value,
     documents: HashMap<String, (i32, String)>,
 }
 
@@ -18,25 +20,46 @@ impl Client {
     pub(crate) fn document_uris(&self) -> Vec<String> {
         self.documents.keys().cloned().collect()
     }
+    #[cfg(test)]
     pub(crate) async fn connect(
         program: &Path,
         arguments: &[String],
         root: &Path,
     ) -> io::Result<Self> {
+        Self::start(
+            program,
+            arguments,
+            root,
+            json!({"provideFormatter": true}),
+            Value::Null,
+        )
+        .await
+    }
+
+    pub(super) async fn start(
+        program: &Path,
+        arguments: &[String],
+        root: &Path,
+        initialization: Value,
+        settings: Value,
+    ) -> io::Result<Self> {
         let root_uri = url::Url::from_directory_path(root)
             .map_err(|_| io::Error::from(io::ErrorKind::InvalidInput))?;
+        let folders = json!([{"uri":root_uri.as_str(),"name":root.file_name().and_then(|name| name.to_str()).unwrap_or("project")}]);
         let session = Session::start(program, arguments, root)?;
         let mut client = Self {
             session,
+            settings,
+            folders,
             capabilities: Value::Null,
-            diagnostics: HashMap::new(),
+            diagnostics: Diagnostics::default(),
             documents: HashMap::new(),
         };
         let result = client.call("initialize", json!({
             "processId": std::process::id(),
-            "initializationOptions": {"provideFormatter": true},
+            "initializationOptions": initialization,
             "rootUri": root_uri.as_str(),
-            "workspaceFolders": [{"uri": root_uri.as_str(), "name": root.file_name().and_then(|name| name.to_str()).unwrap_or("project")}],
+            "workspaceFolders": client.folders,
             "capabilities": {
                 "general": {"positionEncodings": ["utf-16"]},
                 "workspace": {"configuration": true, "workspaceFolders": true},
@@ -56,6 +79,15 @@ impl Client {
             return Err(io::Error::from(io::ErrorKind::Unsupported));
         }
         client.session.notify("initialized", json!({})).await?;
+        if !client.settings.is_null() {
+            client
+                .session
+                .notify(
+                    "workspace/didChangeConfiguration",
+                    json!({"settings":client.settings}),
+                )
+                .await?;
+        }
         Ok(client)
     }
 
@@ -119,15 +151,46 @@ impl Client {
     }
 
     pub(crate) async fn call(&mut self, method: &str, params: Value) -> io::Result<Value> {
-        tokio::time::timeout(Duration::from_secs(30), self.call_inner(method, params))
-            .await
-            .map_err(|_| io::Error::from(io::ErrorKind::TimedOut))?
+        self.call_cancellable(method, params, None).await
     }
 
-    async fn call_inner(&mut self, method: &str, params: Value) -> io::Result<Value> {
+    pub(super) async fn call_cancellable(
+        &mut self,
+        method: &str,
+        params: Value,
+        cancel: Option<&tokio_util::sync::CancellationToken>,
+    ) -> io::Result<Value> {
+        tokio::time::timeout(
+            Duration::from_secs(30),
+            self.call_inner(method, params, cancel),
+        )
+        .await
+        .map_err(|_| io::Error::from(io::ErrorKind::TimedOut))?
+    }
+
+    async fn call_inner(
+        &mut self,
+        method: &str,
+        params: Value,
+        cancel: Option<&tokio_util::sync::CancellationToken>,
+    ) -> io::Result<Value> {
+        if cancel.is_some_and(|token| token.is_cancelled()) {
+            return Err(io::ErrorKind::Interrupted.into());
+        }
         let request = self.session.request(method, params).await?;
         loop {
-            let message = self.session.receive().await?;
+            let message = if let Some(token) = cancel {
+                tokio::select! {
+                    biased;
+                    _ = token.cancelled() => {
+                        self.session.notify("$/cancelRequest", json!({"id":request})).await?;
+                        return Err(io::ErrorKind::Interrupted.into())
+                    }
+                    received = self.session.receive() => received?,
+                }
+            } else {
+                self.session.receive().await?
+            };
             if message.get("method").is_some() {
                 self.handle(message).await?;
                 continue;
@@ -150,7 +213,7 @@ impl Client {
     }
 
     pub(crate) async fn document_diagnostics(&mut self, uri: &str) -> io::Result<Value> {
-        if self.capabilities.get("diagnosticProvider").is_some() {
+        if self.capabilities["diagnosticProvider"].is_object() {
             let result = self
                 .call(
                     "textDocument/diagnostic",
@@ -159,19 +222,14 @@ impl Client {
                 .await?;
             return Ok(result["items"].clone());
         }
+        while let Some(message) = self.session.try_receive()? {
+            self.handle(message).await?;
+        }
         let deadline = tokio::time::Instant::now() + Duration::from_millis(150);
         loop {
-            if let Some(value) = self.diagnostics.get(uri) {
-                let version = self
-                    .documents
-                    .get(uri)
-                    .map(|(version, _)| i64::from(*version));
-                if value["version"]
-                    .as_i64()
-                    .is_none_or(|published| Some(published) == version)
-                {
-                    return Ok(value["diagnostics"].clone());
-                }
+            let version = self.documents.get(uri).map(|(version, _)| *version);
+            if let Some(value) = self.diagnostics.current(uri, version) {
+                return Ok(value.clone());
             }
             match tokio::time::timeout_at(deadline, self.poll()).await {
                 Ok(result) => result?,
@@ -181,13 +239,22 @@ impl Client {
     }
 
     async fn handle(&mut self, message: Value) -> io::Result<()> {
-        let method = message["method"].as_str().unwrap_or_default();
+        let Some(method) = message["method"].as_str() else {
+            // A canceled request can still receive its final response.
+            return Ok(());
+        };
         if let Some(id) = message.get("id") {
             let result = match method {
+                "workspace/workspaceFolders" => self.folders.clone(),
                 "workspace/configuration" => Value::Array(
                     message["params"]["items"]
                         .as_array()
-                        .map(|items| vec![Value::Null; items.len()])
+                        .map(|items| {
+                            items
+                                .iter()
+                                .map(|item| configuration(&self.settings, item["section"].as_str()))
+                                .collect()
+                        })
                         .unwrap_or_default(),
                 ),
                 "client/registerCapability"
@@ -197,12 +264,45 @@ impl Client {
             };
             return self.session.respond(id.clone(), result).await;
         }
-        if method == "textDocument/publishDiagnostics"
-            && let Some(uri) = message["params"]["uri"].as_str()
-        {
-            self.diagnostics
-                .insert(uri.to_owned(), message["params"].clone());
+        if method == "textDocument/publishDiagnostics" {
+            self.diagnostics.publish(message["params"].clone());
         }
         Ok(())
     }
+}
+
+#[derive(Default)]
+struct Diagnostics(HashMap<url::Url, Value>);
+
+impl Diagnostics {
+    fn publish(&mut self, params: Value) {
+        if let Some(key) = params["uri"].as_str().and_then(super::file_uri_key) {
+            self.0.insert(key, params);
+        }
+    }
+
+    fn current(&self, uri: &str, version: Option<i32>) -> Option<&Value> {
+        let report = self.0.get(&super::file_uri_key(uri)?)?;
+        report["version"]
+            .as_i64()
+            .is_none_or(|published| Some(published) == version.map(i64::from))
+            .then(|| &report["diagnostics"])
+    }
+
+    fn remove(&mut self, uri: &str) {
+        if let Some(key) = super::file_uri_key(uri) {
+            self.0.remove(&key);
+        }
+    }
+}
+
+fn configuration(settings: &Value, section: Option<&str>) -> Value {
+    let Some(section) = section.filter(|section| !section.is_empty()) else {
+        return settings.clone();
+    };
+    section
+        .split('.')
+        .try_fold(settings, |value, key| value.get(key))
+        .cloned()
+        .unwrap_or_default()
 }

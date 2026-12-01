@@ -44,6 +44,7 @@ impl App {
         let root = root.to_owned();
         let generation = self.generation;
         let service = Arc::clone(&self.editor.languages);
+        let session_revision = self.editor.session_revision;
         let configured = self.workspace.preferences.language_servers.clone();
         let buffers = self.language_buffers();
         Task::perform(
@@ -58,17 +59,20 @@ impl App {
                 };
                 let result = service.request(&root, &path, &text, position, method).await;
                 let definitions = result
-                    .map(parse)
+                    .map(|value| parse(value, &root))
                     .map_err(|_| crate::i18n::Key::EditorLanguageUnavailable);
                 (generation, tab, text, cursor, definitions)
             },
-            |(generation, tab, text, cursor, definitions)| {
-                Message::Editor(Event::Definitions(
-                    generation,
-                    tab,
-                    text,
-                    cursor,
-                    definitions,
+            move |(generation, tab, text, cursor, definitions)| {
+                Message::Editor(Event::SessionResult(
+                    session_revision,
+                    Box::new(Event::Definitions(
+                        generation,
+                        tab,
+                        text,
+                        cursor,
+                        definitions,
+                    )),
                 ))
             },
         )
@@ -124,7 +128,11 @@ impl App {
     }
 }
 
-fn parse(value: Value) -> Vec<Definition> {
+fn parse(value: Value, root: &std::path::Path) -> Vec<Definition> {
+    // File URLs omit the Windows verbatim prefix used by canonical project paths.
+    let server_root = url::Url::from_directory_path(root)
+        .ok()
+        .and_then(|uri| uri.to_file_path().ok());
     let values = match value {
         Value::Array(values) => values,
         Value::Null => return Vec::new(),
@@ -136,7 +144,16 @@ fn parse(value: Value) -> Vec<Definition> {
             let uri = value["uri"]
                 .as_str()
                 .or_else(|| value["targetUri"].as_str())?;
-            let path = url::Url::parse(uri).ok()?.to_file_path().ok()?;
+            let uri = url::Url::parse(uri).ok()?;
+            if uri.scheme() != "file" {
+                return None;
+            }
+            let path = uri.to_file_path().ok()?;
+            let path = server_root
+                .as_ref()
+                .and_then(|base| path.strip_prefix(base).ok())
+                .map(|relative| root.join(relative))
+                .unwrap_or(path);
             let position = serde_json::from_value(
                 value
                     .get("targetSelectionRange")
