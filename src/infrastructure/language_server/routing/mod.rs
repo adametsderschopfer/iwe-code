@@ -293,13 +293,13 @@ impl Provider {
             return Err(SetupIssue::Interpreter.error());
         }
         let expand = |text: &str| -> Option<String> {
-            let mut text = text.replace("${root}", root.to_str()?);
+            let mut text = text.replace("${root}", dunce::simplified(root).to_str()?);
             for (key, path) in [
                 ("${typescriptSdk}", sdk.as_deref()),
                 ("${pythonInterpreter}", interpreter.as_deref()),
             ] {
                 if text.contains(key) {
-                    text = text.replace(key, path?.to_str()?);
+                    text = text.replace(key, dunce::simplified(path?).to_str()?);
                 }
             }
             Some(text)
