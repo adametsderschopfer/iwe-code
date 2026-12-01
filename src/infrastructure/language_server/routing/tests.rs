@@ -123,6 +123,53 @@ fn installed_provider_honors_an_existing_executable_override() {
 }
 
 #[test]
+fn external_tools_receive_project_sdk_and_interpreter_paths_in_native_form() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().canonicalize().unwrap();
+    let sdk = root.join("node_modules/typescript/lib");
+    fs::create_dir_all(&sdk).unwrap();
+    fs::write(sdk.join("typescript.js"), "").unwrap();
+    fs::write(root.join("package.json"), r#"{"dependencies":{"vue":"3"}}"#).unwrap();
+    let program = root.join("interpreter");
+    fs::write(&program, "").unwrap();
+    let mut pack = vue();
+    let spec = &mut pack.profile.routes[0].server;
+    spec.args = vec!["${root}".into()];
+    spec.initialization_options = json!({"typescript":{"tsdk":"${typescriptSdk}"}});
+    spec.settings = json!({"interpreter":"${pythonInterpreter}"});
+    let profiles = [pack];
+    let candidates = providers(
+        &profiles,
+        &mut Roots::default(),
+        &root,
+        &root.join("App.vue"),
+        "textDocument/definition",
+        None,
+    );
+    let paths = BTreeMap::from([("vue".to_owned(), program.to_str().unwrap().to_owned())]);
+    let launch = candidates[0]
+        .launch(&profiles, &paths, &root, Some(&program))
+        .unwrap();
+    let native = url::Url::from_file_path(&root)
+        .unwrap()
+        .to_file_path()
+        .unwrap();
+    assert_eq!(Path::new(&launch.server.arguments[0]), native);
+    assert_eq!(
+        Path::new(
+            launch.initialization["typescript"]["tsdk"]
+                .as_str()
+                .unwrap()
+        ),
+        native.join("node_modules/typescript/lib")
+    );
+    assert_eq!(
+        Path::new(launch.settings["interpreter"].as_str().unwrap()),
+        native.join("interpreter")
+    );
+}
+
+#[test]
 fn recommendations_use_declared_dependencies_and_scanned_project_files() {
     use crate::domain::store::Detection;
     let temp = tempfile::tempdir().unwrap();

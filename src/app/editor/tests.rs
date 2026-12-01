@@ -137,12 +137,22 @@ async fn definition_shortcut_opens_component_from_vue_template() {
     )
     .expect("default definition shortcut");
     let mut actions = iced_test::runtime::task::into_stream(app.update(binding)).unwrap();
+    let mut locations = None;
     while let Some(action) = iced::futures::StreamExt::next(&mut actions).await {
         if let iced_test::runtime::Action::Output(message) = action {
+            if let Message::Editor(Event::SessionResult(_, event)) = &message
+                && let Event::Definitions(_, _, _, _, result) = event.as_ref()
+            {
+                locations = Some(result.clone());
+            }
             let _ = app.update(message);
         }
     }
-    assert!(matches!(&app.editor_buffer().unwrap().target, Target::Local(path) if path == &target));
+    let actual = app.editor_buffer().map(|buffer| &buffer.target);
+    assert!(
+        matches!(actual, Some(Target::Local(path)) if path == &target),
+        "expected {target:?}, opened {actual:?}, language server returned {locations:?}"
+    );
     assert_eq!(
         app.editor_buffer().unwrap().content.cursor().position,
         text_editor::Position { line: 0, column: 0 }

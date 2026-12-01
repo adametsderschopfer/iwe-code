@@ -3,7 +3,11 @@ use super::*;
 #[test]
 fn npm_launch_uses_node_and_preserves_script_paths_as_one_argument() {
     let temp = tempfile::tempdir().unwrap();
-    let directory = temp.path().join("tools with spaces & symbols");
+    let directory = temp
+        .path()
+        .canonicalize()
+        .unwrap()
+        .join("tools with spaces & symbols");
     let package = directory.join("node_modules/pyright");
     std::fs::create_dir_all(package.join("dist")).unwrap();
     std::fs::write(directory.join("node.exe"), "").unwrap();
@@ -25,7 +29,11 @@ fn npm_launch_uses_node_and_preserves_script_paths_as_one_argument() {
         let [script, option] = server.arguments.as_slice() else {
             panic!("Expected the script and its option as separate arguments");
         };
-        assert_eq!(Path::new(script), package.join("dist/server.js"));
+        let resolved = url::Url::from_file_path(package.join("dist/server.js"))
+            .unwrap()
+            .to_file_path()
+            .unwrap();
+        assert_eq!(Path::new(script), resolved);
         assert_eq!(option, "--stdio");
     }
 }

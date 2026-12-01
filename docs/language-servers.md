@@ -31,6 +31,10 @@ existing local server. For Python, choose a project interpreter when the default
 from your project. The Python profile also detects `.venv` and `venv`. The Vue profile uses the
 TypeScript SDK from the project or its workspace.
 
+On Windows, IWE passes ordinary drive paths to external tools when they refer to the same files.
+This lets Vue load the project's TypeScript SDK when the editor uses an extended-length project
+path.
+
 Existing local server paths keep their original preference keys. The bundled compatibility profiles
 describe the previous file associations and externally installed programs. A matching installed
 profile replaces its compatibility route. Disabling that profile also disables that compatibility

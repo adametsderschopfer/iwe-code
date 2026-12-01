@@ -197,7 +197,7 @@ fn npm_entry(
         .chain(search.iter().cloned())
         .map(|directory| directory.join("node.exe"))
         .find(|node| node.is_file())?;
-    let mut parameters = vec![script.to_str()?.to_owned()];
+    let mut parameters = vec![dunce::simplified(&script).to_str()?.to_owned()];
     parameters.extend(arguments.iter().map(|argument| (*argument).to_owned()));
     Some(Server {
         program: node,

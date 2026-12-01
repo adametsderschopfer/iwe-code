@@ -3460,6 +3460,20 @@
           "es": "Los paquetes de idiomas eligen un servidor por subproyecto. Completa código y abre definiciones en archivos y plantillas compatibles."
         },
         "sources": ["src/app/editor/packs.rs", "src/infrastructure/language_server/routing/mod.rs"]
+      },
+      {
+        "id": "windows-language-tool-paths",
+        "category": "fixed",
+        "platforms": ["windows"],
+        "text": {
+          "en": "Vue can load the project's TypeScript SDK when IWE opens a Windows project through an extended-length path.",
+          "ru": "Vue загружает TypeScript из проекта, открытого через расширенный путь Windows.",
+          "es": "Vue carga TypeScript del proyecto cuando IWE lo abre mediante una ruta extendida de Windows."
+        },
+        "sources": [
+          "src/infrastructure/language_server/routing/mod.rs",
+          "src/infrastructure/language_server/discovery.rs"
+        ]
       }
     ]
   }
