@@ -913,4 +913,7 @@ default code font. Font changes preserve the current document and terminal sessi
 
 Command+Plus and Command+Minus change interface zoom on macOS. Control provides the same shortcuts
 on Windows and Linux. Command+0 or Control+0 restores 100 percent. General settings also provide a
-zoom control. Zoom ranges from 75 to 200 percent and persists with workspace preferences.
+zoom control. When the scale changes, the new percentage appears in the center of each open window.
+The percentage appears immediately and starts fading after 1.2 seconds. If interface animations are
+off, it disappears after 1.2 seconds. Zoom ranges from 75 to 200 percent and persists with workspace
+preferences.

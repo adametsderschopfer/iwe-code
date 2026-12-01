@@ -148,7 +148,7 @@ fn view_for(app: &App, deployment: Option<bool>) -> Element<'_, Message> {
                             .style(theme::font_slider)
                         )
                         .id("settings-window-zoom"),
-                        text(format!("{}%", app.window_zoom_preview()))
+                        text(app.window_zoom_text(app.window_zoom_preview()))
                             .size(13)
                             .width(48),
                     ]

@@ -568,6 +568,7 @@ system-font = Theme default
 line-spacing = Line spacing
 line-spacing-description = Adjust the distance between text lines.
 window-zoom = Window zoom
+window-zoom-percentage = { $zoom }%
 window-zoom-description = Release the slider to apply the scale. Use Command/Ctrl + plus, minus, or 0 to reset.
 
 settings-appearance-group = Appearance

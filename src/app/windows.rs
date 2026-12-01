@@ -5,10 +5,49 @@ use super::{App, Message};
 use crate::infrastructure::window_effect;
 use crate::ui::theme::iced;
 use crate::{
-    i18n::Key,
-    ui::{screens, theme},
+    i18n::{FluentArgs, Key},
+    ui::{motion, screens, theme},
 };
-use iced::{Element, Length, Size, Task, widget::container, window};
+use iced::{
+    Element, Length, Size, Subscription, Task,
+    widget::{Stack, container, text},
+    window,
+};
+
+use std::time::{Duration, Instant};
+
+const ZOOM_FEEDBACK_HOLD: Duration = Duration::from_millis(1200);
+const ZOOM_FEEDBACK_FADE: Duration = Duration::from_millis(240);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ZoomFeedback {
+    Hold(Instant),
+    Fade(Instant),
+}
+
+impl ZoomFeedback {
+    fn elapsed(self) -> Task<Message> {
+        let (start, duration) = match self {
+            Self::Hold(start) => (start, ZOOM_FEEDBACK_HOLD),
+            Self::Fade(start) => (start, ZOOM_FEEDBACK_FADE),
+        };
+        Task::perform(
+            async move { tokio::time::sleep_until((start + duration).into()).await },
+            move |()| Message::WindowZoomFeedbackElapsed(self),
+        )
+    }
+
+    fn opacity(self, now: Instant, animate: bool) -> f32 {
+        match self {
+            Self::Hold(_) => 1.,
+            Self::Fade(start) if animate => {
+                let elapsed = now.saturating_duration_since(start);
+                1. - motion::eased(elapsed.as_secs_f32() / ZOOM_FEEDBACK_FADE.as_secs_f32())
+            }
+            Self::Fade(_) => 0.,
+        }
+    }
+}
 
 #[derive(Default)]
 pub(crate) struct State {
@@ -360,10 +399,58 @@ impl App {
         })
     }
 
+    pub(super) fn show_window_zoom_feedback(&mut self) -> Task<Message> {
+        let phase = ZoomFeedback::Hold(Instant::now());
+        self.window_zoom_feedback = Some(phase);
+        phase.elapsed()
+    }
+
+    pub(super) fn advance_window_zoom_feedback(&mut self, phase: ZoomFeedback) -> Task<Message> {
+        if self.window_zoom_feedback != Some(phase) {
+            return Task::none();
+        }
+        if matches!(phase, ZoomFeedback::Hold(_)) && self.animations_enabled() {
+            let fade = ZoomFeedback::Fade(Instant::now());
+            self.window_zoom_feedback = Some(fade);
+            return fade.elapsed();
+        }
+        self.window_zoom_feedback = None;
+        Task::none()
+    }
+
+    pub(super) fn window_zoom_feedback_subscription(&self) -> Subscription<Message> {
+        if matches!(self.window_zoom_feedback, Some(ZoomFeedback::Fade(_)))
+            && self.animations_enabled()
+        {
+            iced::time::every(Duration::from_millis(16)).map(|_| Message::WindowZoomFeedbackFrame)
+        } else {
+            Subscription::none()
+        }
+    }
+
     pub(super) fn view_window(&self, id: window::Id) -> Element<'_, Message> {
-        crate::ui::motion::with_presentation(self.motion_presentation(), || {
-            self.theme().with_typography(|| self.window_content(id))
+        let presentation = self.motion_presentation();
+        motion::with_presentation(presentation, || {
+            self.theme().with_typography(|| {
+                let mut layers = Stack::new().push(self.window_content(id));
+                if let Some(phase) = self.window_zoom_feedback {
+                    let opacity = phase.opacity(Instant::now(), presentation.animate);
+                    let percentage = self.window_zoom_text(self.workspace.preferences.window_zoom);
+                    let badge = container(text(percentage).size(24).font(theme::semibold()))
+                        .id("window-zoom-feedback")
+                        .padding([10, 20])
+                        .style(move |theme| theme::zoom_feedback(theme, opacity));
+                    layers = layers.push(container(badge).center(Length::Fill));
+                }
+                layers.into()
+            })
         })
+    }
+
+    pub(crate) fn window_zoom_text(&self, zoom: u16) -> String {
+        let mut args = FluentArgs::new();
+        args.set("zoom", zoom);
+        self.i18n.format(Key::WindowZoomPercentage, &args)
     }
 
     fn window_content(&self, id: window::Id) -> Element<'_, Message> {
@@ -377,7 +464,7 @@ impl App {
         };
         #[cfg(any(target_os = "macos", target_os = "windows"))]
         let content: Element<'_, Message> = {
-            use iced::widget::{column, mouse_area, text};
+            use iced::widget::{column, mouse_area};
             let inset = if cfg!(target_os = "macos") { 90. } else { 16. };
             let header = mouse_area(
                 container(

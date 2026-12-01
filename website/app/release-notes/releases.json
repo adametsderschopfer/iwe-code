@@ -3410,6 +3410,27 @@
     "publishedAt": null,
     "tags": [],
     "source": null,
-    "items": []
+    "items": [
+      {
+        "id": "window-zoom-feedback",
+        "category": "added",
+        "text": {
+          "en": "When you change the zoom, the new percentage appears in the center of the window and fades out.",
+          "ru": "При изменении масштаба новый процент появляется по центру окна и плавно исчезает.",
+          "es": "Al cambiar la escala, el nuevo porcentaje aparece en el centro de la ventana y se desvanece."
+        },
+        "sources": ["src/app/windows.rs"]
+      },
+      {
+        "id": "website-build-dependency-security",
+        "category": "maintenance",
+        "text": {
+          "en": "Updated website build dependencies to address security advisories.",
+          "ru": "Обновили зависимости сборки сайта, чтобы устранить уязвимости.",
+          "es": "Se actualizaron las dependencias de compilación del sitio para corregir vulnerabilidades."
+        },
+        "sources": ["website/package-lock.json"]
+      }
+    ]
   }
 ]

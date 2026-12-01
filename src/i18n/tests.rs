@@ -56,6 +56,7 @@ fn all_catalogs_have_the_complete_key_set_and_resolve_without_errors() {
         for &key in Key::ALL {
             let mut args = FluentArgs::new();
             match key {
+                Key::WindowZoomPercentage => args.set("zoom", 110),
                 Key::DockerProjectGraph => args.set("project", "demo-stack"),
                 Key::DockerProgress => {
                     args.set("operation", "Docker");

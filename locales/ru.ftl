@@ -572,6 +572,7 @@ system-font = Из темы
 line-spacing = Межстрочный интервал
 line-spacing-description = Настройте расстояние между строками текста.
 window-zoom = Масштаб окна
+window-zoom-percentage = { $zoom } %
 window-zoom-description = Отпустите ползунок, чтобы применить масштаб. Command/Ctrl + плюс, минус или 0 для сброса.
 
 settings-appearance-group = Внешний вид

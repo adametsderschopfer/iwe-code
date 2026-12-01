@@ -569,6 +569,7 @@ system-font = Predeterminada del tema
 line-spacing = Interlineado
 line-spacing-description = Ajusta la distancia entre las líneas.
 window-zoom = Escala de ventana
+window-zoom-percentage = { $zoom } %
 window-zoom-description = Suelta el control para aplicar la escala. Usa Command/Ctrl + más, menos o 0 para restablecer.
 
 settings-appearance-group = Apariencia

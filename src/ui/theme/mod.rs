@@ -495,6 +495,15 @@ pub(crate) fn notification(theme: &Theme) -> container::Style {
     }
 }
 
+pub(crate) fn zoom_feedback(theme: &Theme, opacity: f32) -> container::Style {
+    let mut style = notification(theme);
+    style.background = style.background.map(|color| color.scale_alpha(opacity));
+    style.text_color = style.text_color.map(|color| color.scale_alpha(opacity));
+    style.border.color = style.border.color.scale_alpha(opacity);
+    style.shadow.color = style.shadow.color.scale_alpha(opacity);
+    style
+}
+
 pub(crate) fn badge(theme: &Theme) -> container::Style {
     container::Style {
         background: Some(ELEVATED.resolve(theme).into()),

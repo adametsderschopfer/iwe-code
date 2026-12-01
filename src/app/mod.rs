@@ -149,6 +149,7 @@ fn application(
             #[cfg(target_os = "macos")]
             app.zoom_subscription(),
             app.panel_motion_subscription(),
+            app.window_zoom_feedback_subscription(),
             window_state_subscription(),
             external::subscription(),
             iced::event::listen_with(|event, status, id| {
@@ -227,6 +228,7 @@ pub(crate) struct App {
     pub settings_tab: SettingsTab,
     pub(crate) themes: themes::State,
     window_zoom_preview: Option<u16>,
+    window_zoom_feedback: Option<windows::ZoomFeedback>,
     pub shortcuts: shortcuts::State,
     pub modules: modules::State,
     pub panes: pane_grid::State<Panel>,
@@ -447,6 +449,8 @@ pub(crate) enum Message {
     PreviewWindowZoom(u16),
     ApplyWindowZoom,
     Zoom(i16),
+    WindowZoomFeedbackElapsed(windows::ZoomFeedback),
+    WindowZoomFeedbackFrame,
     ChooseLanguageServer(crate::domain::language::Language),
     LanguageServerChosen(crate::domain::language::Language, Option<PathBuf>),
     ResetLanguageServer(crate::domain::language::Language),
@@ -498,6 +502,7 @@ impl App {
             settings_tab: SettingsTab::default(),
             themes: themes::State::default(),
             window_zoom_preview: None,
+            window_zoom_feedback: None,
             shortcuts: shortcuts::State::default(),
             modules: modules::State::default(),
             focused_panel: Panel::Workspace,
@@ -1884,8 +1889,10 @@ impl App {
                     return Task::none();
                 }
                 self.workspace.preferences.window_zoom = zoom;
+                let feedback = self.show_window_zoom_feedback();
                 return Task::batch([
                     self.save(),
+                    feedback,
                     #[cfg(target_os = "macos")]
                     self.align_open_window_controls(),
                 ]);
@@ -1898,6 +1905,10 @@ impl App {
                 };
                 return self.update(Message::SetWindowZoom(zoom));
             }
+            Message::WindowZoomFeedbackElapsed(phase) => {
+                return self.advance_window_zoom_feedback(phase);
+            }
+            Message::WindowZoomFeedbackFrame => {}
             Message::SetCodeSize(size) => {
                 self.workspace.preferences.code_size = size.clamp(10, 32);
                 return self.save();

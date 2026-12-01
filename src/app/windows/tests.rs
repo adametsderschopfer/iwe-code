@@ -139,6 +139,96 @@ fn window_zoom_slider_previews_during_drag_and_applies_on_release() {
 }
 
 #[test]
+fn zoom_feedback_shows_the_applied_percentage_in_the_center_of_each_window() {
+    for (locale, label) in [
+        (Language::English, "110%"),
+        (Language::Russian, "110\u{a0}%"),
+        (Language::Spanish, "110\u{a0}%"),
+    ] {
+        let mut app = App::new(Rc::new(I18n::new(locale)));
+        let main = window::Id::unique();
+        let settings = window::Id::unique();
+        app.window_id = Some(main);
+        app.windows.settings = Some(settings);
+        let _ = app.update(Message::PreviewWindowZoom(115));
+        assert!(app.window_zoom_feedback.is_none());
+        let _ = app.update(Message::Zoom(10));
+
+        for (id, size) in [
+            (main, Size::new(1440., 920.)),
+            (settings, Size::new(800., 650.)),
+        ] {
+            let mut ui = iced_test::Simulator::with_size(
+                iced::Settings::default(),
+                size,
+                app.view_window(id),
+            );
+            let bounds = ui
+                .find(iced::widget::Id::new("window-zoom-feedback"))
+                .unwrap()
+                .visible_bounds()
+                .unwrap();
+            assert!((bounds.center_x() - size.width / 2.).abs() < 1.);
+            assert!((bounds.center_y() - size.height / 2.).abs() < 1.);
+            assert!(ui.find(label).is_ok());
+        }
+    }
+}
+
+#[test]
+fn zoom_feedback_reappears_immediately_and_ignores_previous_timers() {
+    let mut app = App::new(Rc::new(I18n::new(Language::English)));
+    let _ = app.update(Message::Zoom(0));
+    assert!(app.window_zoom_feedback.is_none());
+
+    let _ = app.update(Message::SetWindowZoom(200));
+    let first = app.window_zoom_feedback.unwrap();
+    let _ = app.update(Message::Zoom(10));
+    assert_eq!(app.window_zoom_feedback, Some(first));
+
+    let animate = app.animations_enabled();
+    let _ = app.update(Message::WindowZoomFeedbackElapsed(first));
+    assert_eq!(
+        matches!(app.window_zoom_feedback, Some(ZoomFeedback::Fade(_))),
+        animate
+    );
+    let fade = app
+        .window_zoom_feedback
+        .unwrap_or(ZoomFeedback::Fade(Instant::now()));
+
+    let _ = app.update(Message::Zoom(0));
+    let latest = app.window_zoom_feedback.unwrap();
+    assert_eq!(latest.opacity(Instant::now(), true), 1.);
+    for previous in [first, fade] {
+        let _ = app.update(Message::WindowZoomFeedbackElapsed(previous));
+        assert_eq!(app.window_zoom_feedback, Some(latest));
+    }
+    assert_eq!(app.workspace.preferences.window_zoom, 100);
+}
+
+#[test]
+fn zoom_feedback_fades_to_transparent() {
+    let start = Instant::now();
+    let fade = ZoomFeedback::Fade(start);
+    assert_eq!(fade.opacity(start, true), 1.);
+    assert_eq!(fade.opacity(start + ZOOM_FEEDBACK_FADE / 2, true), 0.5);
+    assert_eq!(fade.opacity(start + ZOOM_FEEDBACK_FADE, true), 0.);
+    assert_eq!(fade.opacity(start, false), 0.);
+}
+
+#[test]
+fn zoom_feedback_hides_after_the_hold_with_animations_off() {
+    let mut app = App::new(Rc::new(I18n::new(Language::English)));
+    let _ = app.update(Message::SetInterfaceAnimations(false));
+    let _ = app.update(Message::Zoom(10));
+    let hold = app.window_zoom_feedback.unwrap();
+    assert_eq!(hold.opacity(Instant::now(), false), 1.);
+
+    let _ = app.update(Message::WindowZoomFeedbackElapsed(hold));
+    assert!(app.window_zoom_feedback.is_none());
+}
+
+#[test]
 fn code_and_terminal_each_offer_a_font_family_select() {
     use crate::domain::workspace::CodeFont;
 

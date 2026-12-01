@@ -893,6 +893,7 @@ message_keys! {
     LineSpacing => "line-spacing",
     LineSpacingDescription => "line-spacing-description",
     WindowZoom => "window-zoom",
+    WindowZoomPercentage => "window-zoom-percentage",
     WindowZoomDescription => "window-zoom-description",
     LanguageServers => "language-servers",
     LanguageServerDetect => "language-server-detect",
