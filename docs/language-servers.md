@@ -4,6 +4,78 @@ IWE uses local language servers to analyze editable project files. Language serv
 through the Language Server Protocol (LSP). The application starts each server when a document first
 needs it. Servers receive unsaved text from open project documents.
 
+## Project language packages
+
+Open Settings and select Store to install language support. IWE installs each package once in
+application data. The store lists the package requirements. Some packages connect to tools that you
+install separately. Others include a signed adapter for a specific framework.
+
+IWE reads package suggestions from the downloaded catalog. It matches them against the existing
+project file index and declared dependencies. Select a suggestion above the editor to open its store
+entry. The store can disable a package globally or in the current project.
+
+The editor starts a server when an open document needs its features. Each profile can associate file
+extensions with language identifiers. The nearest matching ancestor selects the server's working
+directory. A project marker can require a framework dependency in that directory's `package.json`.
+Separate subprojects can run independent sessions.
+
+Packages can cooperate on one document. IWE tries matching routes in descending priority. A
+definition-only adapter can return an empty result to let the language server handle the symbol. The
+editor combines diagnostics from matching servers. Typing cancels an earlier completion request.
+Changing projects or language packages stops the old sessions. Each server receives open document
+snapshots from its matching route and subproject.
+
+The editor shows the current document's support status above files handled by installed packages.
+Select **Language servers** to open the settings for that status. Use **Choose path** to select an
+existing local server. For Python, choose a project interpreter when the default environment differs
+from your project. The Python profile also detects `.venv` and `venv`. The Vue profile uses the
+TypeScript SDK from the project or its workspace.
+
+Existing local server paths keep their original preference keys. The bundled compatibility profiles
+describe the previous file associations and externally installed programs. A matching installed
+profile replaces its compatibility route. Disabling that profile also disables that compatibility
+route. ENV files continue to use built-in key completion.
+
+### Package routes
+
+The installer validates each package's `language.json` before activation. Each route maps file
+suffixes to server language identifiers. `rootFiles` lists alternative project markers.
+`requiresPackages` lists alternative dependencies from the project manifest. A route can limit its
+requests with `methods` and specify its order with `priority`.
+
+`server.program` names a locally installed tool. Packages with an included adapter omit this field.
+`server.args` supplies separate command arguments. The editor substitutes `${root}`,
+`${typescriptSdk}`, and `${pythonInterpreter}` in arguments, initialization options, and settings.
+The server receives options in `initialize`. It receives settings through LSP configuration requests
+and change notifications.
+
+The `requiresNodeModules` list names dependencies the project must install. IWE also checks shared
+dependencies in parent directories within the workspace.
+
+A package can declare `npmPackage` and a compatible `npmVersion` range under `server`. IWE checks
+the version when it can identify the installed npm package. A standalone wrapper can hide its
+version. IWE still checks its advertised LSP capabilities after initialization.
+
+### Runtime verification
+
+The official packages repository provides projects and expected results for each supported stack.
+Prepare its fixtures and install its documented tool versions. Set these environment variables for
+the IWE test process.
+
+| Variable                     | Value                                                 |
+| ---------------------------- | ----------------------------------------------------- |
+| `IWE_LANGUAGE_PACK_SOURCES`  | Official packages checkout                            |
+| `IWE_LANGUAGE_PACK_FIXTURES` | Prepared fixture directory containing project folders |
+| `IWE_LANGUAGE_ADAPTER`       | Compiled framework adapter executable                 |
+
+Run these commands from the IWE checkout.
+
+```sh
+cargo test --locked --bin iwe official_language_pack_scenarios -- --ignored
+cargo test --locked --bin iwe typescript_pack_uses_unsaved_siblings -- --ignored
+cargo test --locked --bin iwe definition_shortcut_opens_component -- --ignored
+```
+
 ## Editing
 
 Type an identifier or member access to request suggestions. Press Control+Space to request

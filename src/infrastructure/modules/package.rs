@@ -26,7 +26,7 @@ const MANIFEST_NAME: &str = "manifest.json";
 const SIGNATURE_NAME: &str = "manifest.sig";
 
 /// Public key that verifies every distributed module package.
-const PACKAGE_KEY: &[u8; 32] = include_bytes!("../../../assets/module-public-key.bin");
+pub(crate) const PACKAGE_KEY: &[u8; 32] = include_bytes!("../../../assets/module-public-key.bin");
 
 /// Validated package content staged for installation.
 #[derive(Debug, PartialEq)]
@@ -48,6 +48,18 @@ pub(crate) fn manifest(archive: &Path) -> Result<Manifest, Error> {
 /// Verification is skipped only when the caller passes `None`, which the
 /// `IWE_ALLOW_UNSIGNED_MODULES` override and tests use.
 pub(crate) fn manifest_with(archive: &Path, key: Option<&[u8; 32]>) -> Result<Manifest, Error> {
+    let bytes = signed_manifest(archive, key)?;
+    let manifest: Manifest = serde_json::from_slice(&bytes).map_err(|_| Error::Invalid)?;
+    if key.is_some() && manifest.digests.is_empty() {
+        // A signature over a manifest without digests leaves the packaged
+        // binaries unprotected, so signed packages must carry digests.
+        return Err(Error::Signature);
+    }
+    check(&manifest)?;
+    Ok(manifest)
+}
+
+pub(crate) fn signed_manifest(archive: &Path, key: Option<&[u8; 32]>) -> Result<Vec<u8>, Error> {
     let size = fs::metadata(archive).map_err(|_| Error::Invalid)?.len();
     if size > MAX_PACKAGE {
         return Err(Error::TooLarge);
@@ -56,8 +68,16 @@ pub(crate) fn manifest_with(archive: &Path, key: Option<&[u8; 32]>) -> Result<Ma
     let mut archive = tar::Archive::new(flate2::read::GzDecoder::new(file));
     let mut bytes: Option<Vec<u8>> = None;
     let mut signature: Option<Vec<u8>> = None;
-    for entry in archive.entries().map_err(|_| Error::Invalid)? {
+    let mut total = 0_u64;
+    for (index, entry) in archive.entries().map_err(|_| Error::Invalid)?.enumerate() {
         let mut entry = entry.map_err(|_| Error::Invalid)?;
+        total = total
+            .checked_add(entry.size())
+            .filter(|n| *n <= MAX_UNPACKED)
+            .ok_or(Error::TooLarge)?;
+        if index >= MAX_ENTRIES {
+            return Err(Error::TooLarge);
+        }
         let path = entry.path().map_err(|_| Error::Invalid)?.into_owned();
         if path == Path::new(MANIFEST_NAME) {
             if bytes.is_some() || entry.size() > MAX_MANIFEST {
@@ -84,14 +104,7 @@ pub(crate) fn manifest_with(archive: &Path, key: Option<&[u8; 32]>) -> Result<Ma
         let signature = signature.as_deref().ok_or(Error::Unsigned)?;
         verify_manifest(&bytes, signature, key).map_err(|_| Error::Signature)?;
     }
-    let manifest: Manifest = serde_json::from_slice(&bytes).map_err(|_| Error::Invalid)?;
-    if key.is_some() && manifest.digests.is_empty() {
-        // A signature over a manifest without digests leaves the packaged
-        // binaries unprotected, so signed packages must carry digests.
-        return Err(Error::Signature);
-    }
-    check(&manifest)?;
-    Ok(manifest)
+    Ok(bytes)
 }
 
 /// Verify a manifest signature over its exact bytes.
@@ -127,6 +140,11 @@ pub(crate) fn verification_key() -> Option<&'static [u8; 32]> {
 /// Files are written only after their manifest signature verified, and the
 /// staged content is checked against the manifest digests before use.
 pub(crate) fn extract(archive: &Path, staging: &Path) -> Result<Package, Error> {
+    unpack(archive, staging)?;
+    validate(staging)
+}
+
+pub(crate) fn unpack(archive: &Path, staging: &Path) -> Result<(), Error> {
     let size = fs::metadata(archive).map_err(|_| Error::Invalid)?.len();
     if size > MAX_PACKAGE {
         return Err(Error::TooLarge);
@@ -166,7 +184,7 @@ pub(crate) fn extract(archive: &Path, staging: &Path) -> Result<Package, Error> 
             .map_err(|_| Error::Storage)?;
         std::io::copy(&mut entry, &mut target).map_err(|_| Error::Storage)?;
     }
-    validate(staging)
+    Ok(())
 }
 
 fn validate(staging: &Path) -> Result<Package, Error> {
@@ -182,7 +200,7 @@ fn validate(staging: &Path) -> Result<Package, Error> {
     }
     let manifest: Manifest = serde_json::from_slice(&bytes).map_err(|_| Error::Invalid)?;
     check(&manifest)?;
-    verify_digests(staging, &manifest)?;
+    verify_digests(staging, &manifest.digests)?;
     let target = current_target();
     let name = manifest.entry_name().ok_or(Error::UnsupportedTarget)?;
     let entry = Path::new("binaries").join(target).join(name);
@@ -202,19 +220,22 @@ fn validate(staging: &Path) -> Result<Package, Error> {
 /// The manifest and signature files themselves are excluded: the manifest is
 /// covered by the signature directly. An empty digest map means verification
 /// was disabled for this process, so nothing is enforced.
-fn verify_digests(staging: &Path, manifest: &Manifest) -> Result<(), Error> {
-    if manifest.digests.is_empty() {
+pub(crate) fn verify_digests(
+    staging: &Path,
+    digests: &std::collections::BTreeMap<String, String>,
+) -> Result<(), Error> {
+    if digests.is_empty() {
         return Ok(());
     }
     let mut files = BTreeSet::new();
     collect_files(staging, staging, &mut files)?;
-    for (path, expected) in &manifest.digests {
+    for (path, expected) in digests {
         if !files.contains(path) || digest_file(&staging.join(path))? != *expected {
             return Err(Error::Signature);
         }
     }
     for path in &files {
-        if path != MANIFEST_NAME && path != SIGNATURE_NAME && !manifest.digests.contains_key(path) {
+        if path != MANIFEST_NAME && path != SIGNATURE_NAME && !digests.contains_key(path) {
             return Err(Error::Signature);
         }
     }
@@ -242,7 +263,7 @@ fn collect_files(root: &Path, directory: &Path, files: &mut BTreeSet<String>) ->
     Ok(())
 }
 
-fn digest_file(path: &Path) -> Result<String, Error> {
+pub(crate) fn digest_file(path: &Path) -> Result<String, Error> {
     let mut file = File::open(path).map_err(|_| Error::Invalid)?;
     let mut digest = Sha256::new();
     let mut buffer = [0; 64 * 1024];

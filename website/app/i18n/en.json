@@ -714,6 +714,20 @@
             ]
           },
           {
+            "heading": "Find packages",
+            "paragraphs": [
+              "Development builds include Settings → Package store. Search for a module, theme, or language package.",
+              "Select a package to check compatibility and install it. For executable packages, review the confirmation before installing.",
+              "Use the same settings to update, disable, or remove installed packages."
+            ],
+            "links": [
+              {
+                "text": "Read the package store guide",
+                "href": "https://github.com/iwe-code/iwe-code/blob/main/docs/package-store.md"
+              }
+            ]
+          },
+          {
             "heading": "Full reference",
             "links": [
               {
@@ -948,6 +962,19 @@
               {
                 "text": "Open the example on GitHub",
                 "href": "https://github.com/iwe-code/iwe-code/tree/main/examples/hello-module"
+              }
+            ]
+          },
+          {
+            "heading": "Publish to the store",
+            "paragraphs": [
+              "Attach the signed package to a versioned GitHub release in your repository.",
+              "Open a pull request in the catalog repository with the version, compatibility, download link, and SHA-256 digest."
+            ],
+            "links": [
+              {
+                "text": "Read the catalog requirements",
+                "href": "https://github.com/iwe-code/iwe-code-store#publish-a-package"
               }
             ]
           },

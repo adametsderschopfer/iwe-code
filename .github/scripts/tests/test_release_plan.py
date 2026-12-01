@@ -1,5 +1,6 @@
 """Check release tag validation and the cross-platform build plan."""
 
+from contextlib import chdir
 import json
 import os
 from pathlib import Path
@@ -20,10 +21,12 @@ class ReleasePlanTests(unittest.TestCase):
                 output = Path(directory) / "plan"
                 env = {"REF_TYPE": ref_type, "REF_NAME": name, "GITHUB_OUTPUT": str(output),
                        "IWE_MACOS_ONLY": flag}
-                with patch.dict(os.environ, env), patch("subprocess.run") as validate_notes:
+                version = "1.2.4-dev.1" if ref_type == "branch" else "1.2.3"
+                (Path(directory) / "Cargo.toml").write_text(f'[package]\nversion = "{version}"\n')
+                with chdir(directory), patch.dict(os.environ, env), patch("subprocess.run") as validate_notes:
                     runpy.run_path(str(PLAN))
                 plan = dict(line.split("=", 1) for line in output.read_text().splitlines())
-                self.assertRegex(plan["version"], r"^\d+\.\d+\.\d+$")
+                self.assertEqual(plan["version"], version)
                 targets_by_ref[ref_type] = json.loads(plan["targets"])["include"]
                 if ref_type == "tag":
                     self.assertEqual(validate_notes.call_args.args[0][-2:], ["--version", "1.2.3"])
@@ -37,7 +40,8 @@ class ReleasePlanTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "plan"
             env = {"REF_TYPE": "tag", "REF_NAME": "macos-v1.2.3", "GITHUB_OUTPUT": str(output)}
-            with patch.dict(os.environ, env), patch("subprocess.run"):
+            (Path(directory) / "Cargo.toml").write_text('[package]\nversion = "1.2.3"\n')
+            with chdir(directory), patch.dict(os.environ, env), patch("subprocess.run"):
                 runpy.run_path(str(PLAN))
             plan = dict(line.split("=", 1) for line in output.read_text().splitlines())
             self.assertEqual(
@@ -46,7 +50,15 @@ class ReleasePlanTests(unittest.TestCase):
             )
 
     def test_other_platform_tags_cannot_plan_a_release(self):
-        for tag in ("windows-v1.2.3", "linux-v1.2.3"):
+        for tag in ("windows-v1.2.3", "linux-v1.2.3", "v1.2.3-dev.1"):
             with self.subTest(tag=tag), patch.dict(os.environ, {"REF_TYPE": "tag", "REF_NAME": tag}):
                 with self.assertRaisesRegex(ValueError, "vMAJOR.MINOR.PATCH"):
+                    runpy.run_path(str(PLAN))
+
+    def test_development_build_cannot_use_a_stable_release_tag(self):
+        with tempfile.TemporaryDirectory() as directory:
+            env = {"REF_TYPE": "tag", "REF_NAME": "v1.2.3", "GITHUB_OUTPUT": str(Path(directory) / "plan")}
+            (Path(directory) / "Cargo.toml").write_text('[package]\nversion = "1.2.3-dev.1"\n')
+            with chdir(directory), patch.dict(os.environ, env), patch("subprocess.run"):
+                with self.assertRaisesRegex(ValueError, "must match"):
                     runpy.run_path(str(PLAN))

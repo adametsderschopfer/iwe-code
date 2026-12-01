@@ -7,12 +7,14 @@ Iwe is the default theme. Islands adds a cooler palette, rounded controls, and J
 two variants draw inspiration from WebStorm's default Islands themes.
 [WebStorm themes](https://www.jetbrains.com/help/webstorm/user-interface-themes.html).
 
-Choose **Import theme** to install a JSON file. The application copies the file and applies the
-theme immediately. You can move or delete the source file after import. Import a file with the same
-theme ID to update an installed theme. Choose **Iwe** to return to the default theme.
+Use the [package store](package-store.md) to find and install published themes. Choose **Import
+theme** to install a local JSON file. The application copies the file and applies the theme
+immediately. You can move or delete the source file after import. Import a file with the same theme
+ID to update an installed theme. Choose **Iwe** to return to the default theme.
 
-The application keeps installed files in the `themes` subdirectory of its configuration directory.
-If an installed file is missing or invalid, the application uses Iwe.
+IWE keeps imported files under `themes/` and store packages under `store/packages/` in its
+configuration directory. Each external theme has one installation source. Use that source for
+updates. If an installed file is missing or invalid, the application uses Iwe.
 
 ## File format
 

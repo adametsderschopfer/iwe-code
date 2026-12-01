@@ -17,5 +17,11 @@ while read -r local_ref local_sha remote_ref _remote_sha; do
         exit 1
     fi
 
-    make preflight </dev/null
+    (
+        # Tests create their own repositories. Do not pass this checkout's Git context to them.
+        for name in $(git rev-parse --local-env-vars); do
+            unset "$name"
+        done
+        make preflight </dev/null
+    )
 done

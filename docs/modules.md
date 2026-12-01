@@ -33,7 +33,7 @@ loading history or branches. Disabling Git stops status polling and new working-
 Normal local file viewing remains available. Disabling Pipelines stops run and job polling,
 including pipeline status updates in Git history.
 
-The application has no module store. Users install external modules from local package files.
+Install external modules from the [package store](package-store.md) or from a local package file.
 
 ## Docker
 

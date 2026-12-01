@@ -65,3 +65,19 @@ class PrePushTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Check out the commit", result.stderr)
         self.assertFalse(Path(self.env["PREFLIGHT_LOG"]).exists())
+
+    def test_linked_worktree_checks_use_the_test_repository(self):
+        linked = self.repo.parent / "linked"
+        fixture = self.repo.parent / "fixture"
+        self.git("worktree", "add", "-b", "linked", str(linked))
+        self.git("init", str(fixture))
+        self.git("-C", str(fixture), "config", "iwe.testFixture", "true")
+        make = self.repo.parent / "bin" / "make"
+        make.write_text(
+            '#!/bin/sh\nset -eu\n'
+            '[ "$(git -C "$TEST_REPOSITORY" config --local --get iwe.testFixture)" = true ]\n'
+        )
+        self.env["TEST_REPOSITORY"] = str(fixture.resolve())
+        self.repo = linked
+        result = self.push("HEAD:main")
+        self.assertEqual(result.returncode, 0, result.stderr)

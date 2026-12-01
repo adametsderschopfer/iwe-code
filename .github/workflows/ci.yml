@@ -122,6 +122,25 @@ jobs:
         with:
           target: ${{ matrix.target }}
       - run: cargo test --locked --all-features --target ${{ matrix.target }} --bin iwe
+      - name: Load Vue navigation fixture
+        if: contains(fromJSON('["macos-arm64","linux-x64","windows-x64"]'), matrix.platform)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: iwe-code/iwe-code-packages
+          ref: c5a6b4d87830e8e1c79281a238a242f801f180e7
+          path: target/official-packages
+          persist-credentials: false
+      - name: Exercise the platform definition shortcut in a Vue template
+        if: contains(fromJSON('["macos-arm64","linux-x64","windows-x64"]'), matrix.platform)
+        shell: pwsh
+        run: |
+          $env:IWE_LANGUAGE_PACK_SOURCES = Join-Path $env:GITHUB_WORKSPACE 'target/official-packages'
+          $env:IWE_LANGUAGE_PACK_FIXTURES = Join-Path $env:IWE_LANGUAGE_PACK_SOURCES 'tests/projects'
+          $vue = Join-Path $env:IWE_LANGUAGE_PACK_FIXTURES 'vue'
+          npm install --prefix $vue --no-save --no-package-lock --ignore-scripts '@vue/language-server@2.2.12'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:PATH = (Join-Path $vue 'node_modules/.bin') + [IO.Path]::PathSeparator + $env:PATH
+          cargo test --locked --all-features --target ${{ matrix.target }} --bin iwe definition_shortcut_opens_component_from_vue_template -- --ignored
 
   integration_tests:
     name: Integration tests (${{ matrix.target }})

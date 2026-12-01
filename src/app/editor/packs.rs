@@ -1,0 +1,250 @@
+//! Activate installed language profiles when the project or installation changes.
+
+use super::Event;
+use crate::{
+    app::{App, Message},
+    i18n::Key,
+    infrastructure::{
+        language_server::{
+            routing::{self, Installed},
+            service::Service,
+        },
+        store,
+    },
+};
+use iced::Task;
+use std::{
+    path::{Path, PathBuf},
+    sync::Arc,
+};
+
+impl App {
+    pub(in crate::app) fn refresh_language_packs(&mut self) -> Task<Message> {
+        let Some(root) = self.workspace.directory().cloned() else {
+            return Task::none();
+        };
+        self.editor.pack_request += 1;
+        self.editor.packs_loading = true;
+        self.editor.session_cancel.cancel();
+        self.editor.session_revision += 1;
+        self.editor.diagnostics_busy = false;
+        let request = self.editor.pack_request;
+        let path = root.clone();
+        Task::perform(
+            async move {
+                tokio::task::spawn_blocking(move || {
+                    store::language_packs(&path).and_then(routing::load)
+                })
+                .await
+                .ok()
+                .and_then(Result::ok)
+                .ok_or(Key::EditorLanguageUnavailable)
+            },
+            move |result| Message::Editor(Event::PacksLoaded(request, root.clone(), result)),
+        )
+    }
+
+    pub(in crate::app) fn reset_project_languages(&mut self) -> Task<Message> {
+        self.editor.session_cancel.cancel();
+        self.editor.session_revision += 1;
+        let idle = Service::default();
+        self.editor.session_cancel = idle.cancellation();
+        self.editor.languages = Arc::new(tokio::sync::Mutex::new(idle));
+        self.editor.diagnostics_busy = false;
+        self.editor.packs = Default::default();
+        self.editor.recommendation_request += 1;
+        self.editor.recommendation_queued = false;
+        self.editor.recommended.clear();
+        self.editor.invalidate_completion();
+        self.editor.suggestions = None;
+        self.editor.diagnostics = None;
+        self.editor.definitions.clear();
+        Task::batch([
+            self.refresh_language_packs(),
+            self.refresh_pack_recommendations(),
+        ])
+    }
+
+    pub(super) fn apply_language_packs(
+        &mut self,
+        request: u64,
+        root: PathBuf,
+        result: Result<Vec<Installed>, Key>,
+    ) -> Task<Message> {
+        if self.editor.pack_request != request || self.workspace.directory() != Some(&root) {
+            return Task::none();
+        }
+        self.editor.packs_loading = false;
+        let packs = match result {
+            Ok(packs) => Arc::new(packs),
+            Err(key) => {
+                self.notifications.error(key, None);
+                return Task::none();
+            }
+        };
+        let interpreter = self
+            .workspace
+            .preferences
+            .python_interpreters
+            .get(&root)
+            .cloned();
+        self.editor.session_cancel.cancel();
+        self.editor.session_revision += 1;
+        let service = Service::with_packs(Arc::clone(&packs), interpreter);
+        self.editor.session_cancel = service.cancellation();
+        self.editor.languages = Arc::new(tokio::sync::Mutex::new(service));
+        self.editor.diagnostics_busy = false;
+        self.editor.packs = packs;
+        self.editor.invalidate_completion();
+        self.editor.suggestions = None;
+        self.editor.definitions.clear();
+        self.editor.diagnostics = None;
+        Task::batch([
+            self.refresh_diagnostics(),
+            self.refresh_pack_recommendations(),
+        ])
+    }
+
+    pub(in crate::app) fn refresh_pack_recommendations(&mut self) -> Task<Message> {
+        if self.editor.recommendation_queued
+            || self.store.catalog.is_none()
+            || self.workspace.directory().is_none()
+        {
+            return Task::none();
+        }
+        self.editor.recommendation_request += 1;
+        let id = self.editor.recommendation_request;
+        self.editor.recommendation_queued = true;
+        Task::perform(
+            async move {
+                tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+                id
+            },
+            |id| Message::Editor(Event::ScanPacks(id)),
+        )
+    }
+
+    pub(super) fn update_pack_recommendations(&mut self, event: Event) -> Task<Message> {
+        match event {
+            Event::ScanPacks(id) if id == self.editor.recommendation_request => {
+                self.editor.recommendation_queued = false;
+                let Some(catalog) = self.store.catalog.as_ref() else {
+                    return Task::none();
+                };
+                let selectors: Vec<_> = catalog
+                    .packages
+                    .iter()
+                    .filter(|p| p.compatible() && !self.store.registry.packages.contains_key(&p.id))
+                    .filter_map(|p| Some((p.id.clone(), p.detect.clone()?)))
+                    .collect();
+                if selectors.is_empty() {
+                    self.editor.recommended.clear();
+                    return Task::none();
+                }
+                let files = self
+                    .tree
+                    .values()
+                    .flatten()
+                    .filter(|e| !e.directory)
+                    .map(|e| e.path.clone())
+                    .collect();
+                Task::perform(
+                    async move {
+                        tokio::task::spawn_blocking(move || {
+                            routing::detection::recommendations(files, selectors)
+                        })
+                        .await
+                        .unwrap_or_default()
+                    },
+                    move |ids| Message::Editor(Event::Recommended(id, ids)),
+                )
+            }
+            Event::Recommended(request, ids) if request == self.editor.recommendation_request => {
+                self.editor.recommended = ids;
+                Task::none()
+            }
+            Event::OpenSuggested(id) => {
+                self.store.query = id;
+                self.store.category = Some(crate::domain::store::Kind::Language);
+                Task::batch([
+                    self.open_settings(),
+                    self.update(Message::SelectSettingsTab(crate::app::SettingsTab::Store)),
+                ])
+            }
+            _ => Task::none(),
+        }
+    }
+
+    pub(crate) fn language_status(&self) -> Option<(Key, Option<&str>)> {
+        use crate::infrastructure::language_server::routing::SetupIssue;
+        let report = self.editor.diagnostics.as_ref()?;
+        if report.tab != self.preview().id || report.generation != self.generation {
+            return None;
+        }
+        Some(match report.issue.as_ref() {
+            Some(SetupIssue::Program(name)) => (Key::PackProgramMissing, Some(name.as_str())),
+            Some(SetupIssue::Dependency(name)) => (Key::PackDependencyMissing, Some(name.as_str())),
+            Some(SetupIssue::Version(required)) => {
+                (Key::PackServerVersion, Some(required.as_str()))
+            }
+            Some(SetupIssue::TypeScriptSdk) => (Key::PackProjectDependencies, None),
+            Some(SetupIssue::Interpreter) => (Key::PackInterpreterMissing, None),
+            Some(SetupIssue::Adapter) => (Key::PackAdapterMissing, None),
+            None if report.failed => (Key::EditorLanguageUnavailable, None),
+            None => (Key::PackReady, None),
+        })
+    }
+
+    pub(crate) fn installed_language_servers(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.editor.packs.iter().filter_map(|pack| {
+            let program = pack
+                .profile
+                .routes
+                .iter()
+                .find_map(|route| route.server.program.as_deref())?;
+            if crate::domain::language::compatibility()
+                .iter()
+                .any(|item| item.program == Some(program) && item.id == pack.profile.id)
+            {
+                return None;
+            }
+            Some((pack.profile.id.as_str(), program))
+        })
+    }
+    pub(super) fn handles_language_file(&self, path: &Path) -> bool {
+        if self.editor.packs_loading {
+            return false;
+        }
+        let language = crate::domain::language::Language::for_path(path);
+        if self.pack_handles(path) {
+            return true;
+        }
+        language.is_some_and(|l| {
+            !self
+                .editor
+                .packs
+                .iter()
+                .filter(|pack| !pack.enabled)
+                .any(|pack| {
+                    pack.profile.routes.iter().any(|route| {
+                        route.language(path).is_some()
+                            && l.server_command().is_some_and(|(name, _)| {
+                                route.server.program.as_deref() == Some(name)
+                            })
+                    })
+                })
+        })
+    }
+    pub(crate) fn pack_handles(&self, path: &Path) -> bool {
+        self.editor
+            .packs
+            .iter()
+            .filter(|pack| pack.enabled)
+            .any(|pack| {
+                pack.profile
+                    .routes
+                    .iter()
+                    .any(|route| route.language(path).is_some())
+            })
+    }
+}

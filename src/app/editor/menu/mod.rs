@@ -151,7 +151,8 @@ impl App {
             Target::Remote { .. } => None,
         };
         let has_project = self.workspace.directory().is_some();
-        let supported = has_project && language.is_some();
+        let supported = has_project
+            && matches!(&buffer.target,Target::Local(path) if self.handles_language_file(path));
         let symbol = supported && menu.symbol.is_some();
         let format = supported && language != Some(Language::Env);
         let rename = symbol && !matches!(language, Some(Language::Env | Language::Markdown));
@@ -422,6 +423,7 @@ impl App {
         }
         let path = path.clone();
         let service = self.editor.languages.clone();
+        let session_revision = self.editor.session_revision;
         let configured = self.workspace.preferences.language_servers.clone();
         let buffers = self.language_buffers();
         let generation = self.generation;
@@ -458,7 +460,12 @@ impl App {
                     .and_then(|edit| apply_local(&path, &snapshot, &edit));
                 Event::Renamed(generation, tab, snapshot, result)
             },
-            message,
+            move |event| {
+                Message::Editor(super::Event::SessionResult(
+                    session_revision,
+                    Box::new(super::Event::Menu(event)),
+                ))
+            },
         )
     }
 }

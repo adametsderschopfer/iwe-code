@@ -39,7 +39,9 @@ fn accepts_valid_manifest() {
 
 #[test]
 fn rejects_reserved_and_malformed_identifiers() {
-    assert!(!manifest("git").is_valid(&SYSTEM_MODULE_IDS));
+    for id in ["git", "docker", "kubernetes"] {
+        assert!(!manifest(id).is_valid(&SYSTEM_MODULE_IDS));
+    }
     assert!(!manifest("").is_valid(&SYSTEM_MODULE_IDS));
     assert!(!manifest("Sample").is_valid(&SYSTEM_MODULE_IDS));
     assert!(!manifest("a".repeat(65).as_str()).is_valid(&SYSTEM_MODULE_IDS));
@@ -161,4 +163,13 @@ fn registry_finds_installed_module_by_identifier() {
     });
     assert!(registry.get("sample").is_some());
     assert!(registry.get("other").is_none());
+}
+
+#[test]
+fn selects_an_exact_platform_for_32_bit_release_binaries() {
+    for (os, expected) in [("windows", "windows-x86"), ("linux", "linux-x86")] {
+        assert_eq!(super::platform_name(os, "x86"), Some(expected));
+        assert_ne!(super::platform_name(os, "x86_64"), Some(expected));
+    }
+    assert_eq!(super::platform_name("linux", "unrecognized"), None);
 }

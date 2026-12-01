@@ -1,5 +1,9 @@
 use super::*;
 
+fn install(source: &Path, directory: &Path) -> Result<Definition, Error> {
+    crate::infrastructure::store::import_theme_at(&directory.with_file_name("store"), source)
+}
+
 const THEME: &[u8] = br##"{
     "version": 1,
     "id": "ocean",

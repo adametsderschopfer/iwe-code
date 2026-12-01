@@ -1,0 +1,45 @@
+# Package store
+
+Open **Settings → Package store**. Search by title, description, package ID or author. Choose a
+category to browse modules, themes or language support.
+
+Select **Install** to download a package from its author's release. For an executable package,
+review the package list and confirm installation. A module also lists the permissions it requests.
+Module processes run with your account's operating-system permissions.
+
+IWE resolves required language packages and downloads their exact versions together. A project can
+use shared dependencies across several frameworks. IWE includes compatible updates for installed
+language packages that depend on an updated package. The app commits the group after all downloads
+and validations succeed.
+
+Select **Update** when the catalog contains a newer compatible release. Use **Disable** to stop
+using an installed package. **Enable** makes it available again. A language package also offers a
+switch for your selected project. Disabling a language dependency also disables its dependents in
+that project. Remove dependent packages first when removing their shared dependency.
+
+Installing a theme applies it. Select another installed theme in **Settings → General**. Users can
+still [import a theme](themes.md) or [install a local module](modules.md#external-modules).
+
+IWE caches the last valid catalog. When the connection fails, you can browse that catalog and use
+installed packages. Select **Retry** to refresh the catalog. Select **Install** or **Update** again
+to retry a package download.
+
+## Files and verification
+
+The store reads a versioned catalog from GitHub Pages. Each record identifies a GitHub repository,
+an exact release asset, a SHA-256 digest and compatible platforms. IWE checks the downloaded bytes
+before using the asset. Theme validation checks the ID and contents. Executable packages also
+require an Ed25519 signature from IWE.
+
+The store keeps its catalog and installation registry under `store/` beside `workspace.json`. It
+stages store themes and language packs in version-specific directories under `store/packages/<id>/`.
+One registry replacement activates the staged versions. Existing and store-installed modules share
+the [external module registry](modules.md#external-modules). Manual theme imports use the existing
+themes directory.
+
+A language archive contains `manifest.json`, its binary `manifest.sig`, and `assets/language.json`.
+The signed manifest binds the package ID, version, minimum app version, and digest of each payload
+file. An optional platform executable lives under `binaries/<target>/`. The manifest names the
+executable for each supported target. The installed language profile defines file associations,
+project detection, and language server configuration. See the
+[architecture decision](adr/0005-package-store.md) and [code assistance guide](language-servers.md).

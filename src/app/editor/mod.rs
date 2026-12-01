@@ -19,6 +19,7 @@ mod formatting;
 mod loading;
 pub(crate) mod marks;
 pub(crate) mod menu;
+mod packs;
 
 #[derive(Debug, Clone)]
 pub(crate) enum Target {
@@ -71,12 +72,30 @@ pub(crate) struct State {
     pub definitions: Vec<definition::Definition>,
     definition_target: Option<(u64, u64, definition::Definition)>,
     completion_revision: u64,
+    completion_cancel: Option<tokio_util::sync::CancellationToken>,
     pub suggestions: Option<completion::Suggestions>,
+    packs: Arc<Vec<crate::infrastructure::language_server::routing::Installed>>,
+    pack_request: u64,
+    packs_loading: bool,
+    session_cancel: tokio_util::sync::CancellationToken,
+    session_revision: u64,
+    recommendation_request: u64,
+    recommendation_queued: bool,
+    pub recommended: Vec<String>,
     languages: Arc<tokio::sync::Mutex<crate::infrastructure::language_server::service::Service>>,
     pub pending: Option<Box<Message>>,
     pub saving_all: bool,
     next_token: u64,
     bypass: bool,
+}
+
+impl State {
+    fn invalidate_completion(&mut self) {
+        self.completion_revision += 1;
+        if let Some(request) = self.completion_cancel.take() {
+            request.cancel();
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -89,6 +108,17 @@ pub(crate) enum Event {
     Formatted(formatting::Report),
     CompletionFrame,
     LanguagesMaintained,
+    ScanPacks(u64),
+    Recommended(u64, Vec<String>),
+    OpenSuggested(String),
+    OpenLanguageSettings,
+    SessionResult(u64, Box<Event>),
+
+    PacksLoaded(
+        u64,
+        PathBuf,
+        Result<Vec<crate::infrastructure::language_server::routing::Installed>, Key>,
+    ),
     DismissDefinitions,
     RefreshDiagnostics,
     Diagnostics(diagnostics::Report),
@@ -155,7 +185,7 @@ impl App {
         }
         let id = self.preview().id;
         self.editor.suggestions = None;
-        self.editor.completion_revision += 1;
+        self.editor.invalidate_completion();
         let task = self.update_editor(Event::Replace(id, text));
         if let Some(buffer) = self
             .preview_for_request(id)
@@ -449,6 +479,18 @@ impl App {
     }
 
     pub(super) fn update_editor(&mut self, event: Event) -> Task<Message> {
+        if let Event::SessionResult(revision, event) = event {
+            if revision == self.editor.session_revision {
+                return self.update_editor(*event);
+            }
+            return Task::none();
+        }
+        if matches!(
+            &event,
+            Event::ScanPacks(_) | Event::Recommended(..) | Event::OpenSuggested(_)
+        ) {
+            return self.update_pack_recommendations(event);
+        }
         if let Event::Action(id, _) | Event::Replace(id, _) | Event::Undo(id, _) = &event
             && self.workspace.preferences.markdown_view_mode == MarkdownViewMode::Preview
             && self
@@ -462,7 +504,10 @@ impl App {
         if self.files.operations.busy
             && !matches!(
                 event,
-                Event::Saved(..) | Event::Diagnostics(_) | Event::LanguagesMaintained
+                Event::Saved(..)
+                    | Event::Diagnostics(_)
+                    | Event::LanguagesMaintained
+                    | Event::PacksLoaded(..)
             )
         {
             if let Event::Autosave(id, revision) = event {
@@ -475,6 +520,7 @@ impl App {
             Event::Saved(..)
                 | Event::Diagnostics(_)
                 | Event::LanguagesMaintained
+                | Event::PacksLoaded(..)
                 | Event::Autosave(..)
                 | Event::FlushPending
                 | Event::SaveAll
@@ -491,6 +537,18 @@ impl App {
             return Task::none();
         }
         match event {
+            Event::OpenLanguageSettings => {
+                return Task::batch([
+                    self.open_settings(),
+                    self.update(Message::SelectSettingsTab(
+                        super::SettingsTab::LanguageServers,
+                    )),
+                ]);
+            }
+            Event::ScanPacks(_)
+            | Event::Recommended(..)
+            | Event::OpenSuggested(_)
+            | Event::SessionResult(..) => {}
             Event::Color(event) => return self.update_editor_color(event),
             Event::Menu(event) => return self.update_editor_menu(event),
             Event::Marks(event) => return self.update_marks(event),
@@ -498,6 +556,9 @@ impl App {
             Event::Format => return self.request_formatting(),
             Event::Formatted(report) => return self.apply_formatting(report),
             Event::CompletionFrame => {}
+            Event::PacksLoaded(request, root, result) => {
+                return self.apply_language_packs(request, root, result);
+            }
             Event::LanguagesMaintained => self.editor.diagnostics_busy = false,
             Event::DismissDefinitions => self.editor.definitions.clear(),
             Event::RefreshDiagnostics => return self.refresh_diagnostics(),
@@ -539,7 +600,7 @@ impl App {
             }
             Event::AcceptCompletion(index) => return self.accept_completion(index),
             Event::DismissCompletion => {
-                self.editor.completion_revision += 1;
+                self.editor.invalidate_completion();
                 self.editor.suggestions = None;
             }
             Event::SelectCompletion(next) => {
@@ -605,7 +666,7 @@ impl App {
                 ]);
             }
             Event::Action(id, action) => {
-                self.editor.completion_revision += 1;
+                self.editor.invalidate_completion();
                 self.editor.suggestions = None;
                 let edited = action.is_edit();
                 if self.editor.pending.is_some()

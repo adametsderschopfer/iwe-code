@@ -15,6 +15,7 @@ pub(crate) struct Report {
     pub text: Arc<String>,
     pub diagnostics: Vec<Diagnostic>,
     pub failed: bool,
+    pub issue: Option<crate::infrastructure::language_server::routing::SetupIssue>,
 }
 
 impl App {
@@ -48,7 +49,10 @@ impl App {
         let Target::Local(path) = &buffer.target else {
             return None;
         };
-        Language::for_path(path).filter(|language| *language != Language::Env)?;
+        let language = Language::for_path(path);
+        if language == Some(Language::Env) || !self.handles_language_file(path) {
+            return None;
+        }
         Some((path, &buffer.document.text))
     }
 
@@ -89,6 +93,7 @@ impl App {
         let tab = self.preview().id;
         let generation = self.generation;
         let service = Arc::clone(&self.editor.languages);
+        let session_revision = self.editor.session_revision;
         let configured = self.workspace.preferences.language_servers.clone();
         self.editor.diagnostics_busy = true;
         Task::perform(
@@ -108,6 +113,7 @@ impl App {
                         "textDocument/diagnostic",
                     )
                     .await;
+                let issue = service.setup_issue.clone();
                 let failed = result.is_err();
                 let diagnostics = result
                     .ok()
@@ -119,9 +125,15 @@ impl App {
                     text,
                     diagnostics,
                     failed,
+                    issue,
                 }
             },
-            |report| Message::Editor(Event::Diagnostics(report)),
+            move |report| {
+                Message::Editor(Event::SessionResult(
+                    session_revision,
+                    Box::new(Event::Diagnostics(report)),
+                ))
+            },
         )
     }
 }

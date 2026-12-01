@@ -459,6 +459,11 @@ same zone switch through tabs. `ui/external_module_panel.rs` renders widget tree
 components. Permissions are declarative and confirmed at installation. See
 [ADR 0002](adr/0002-external-modules.md) and [modules](modules.md).
 
+The [package store](package-store.md) shares module installation and theme validation with the
+manual installers. Its infrastructure verifies catalog downloads, signed language archives, and
+versioned payloads. One atomic registry update activates a group of language packages and themes.
+Store settings expose discovery, package management and project-specific activation.
+
 The terminal runtime starts only after an explicit open action. `modules/terminal/session/` runs the
 default shell through `portable-pty` on Unix and pinned `xpty` on Windows. Its blocking workers
 handle input, output, resizing, and child cleanup. Bounded channels connect those workers to the

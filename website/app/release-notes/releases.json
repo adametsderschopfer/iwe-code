@@ -3430,6 +3430,36 @@
           "es": "Se actualizaron las dependencias de compilación del sitio para corregir vulnerabilidades."
         },
         "sources": ["website/package-lock.json"]
+      },
+      {
+        "id": "isolated-worktree-preflight",
+        "category": "maintenance",
+        "text": {
+          "en": "Push checks keep temporary test repositories separate from the developer's checkout.",
+          "ru": "Проверки перед отправкой в Git используют отдельные временные репозитории для тестов.",
+          "es": "Las comprobaciones previas al envío usan repositorios temporales separados para las pruebas."
+        },
+        "sources": [".githooks/pre-push"]
+      },
+      {
+        "id": "package-store",
+        "category": "added",
+        "text": {
+          "en": "Browse modules, themes, and language packages in Settings. Install, update, or remove them from the same screen.",
+          "ru": "Ищите модули, темы и языковые пакеты в настройках. Там же можно установить, обновить или удалить пакет.",
+          "es": "Busca módulos, temas y paquetes de idiomas en Ajustes. Instala, actualiza o elimina paquetes desde la misma pantalla."
+        },
+        "sources": ["src/app/store/mod.rs", "src/ui/store.rs"]
+      },
+      {
+        "id": "project-language-packages",
+        "category": "added",
+        "text": {
+          "en": "Language packages choose a server for each subproject. Use completion and follow definitions in source files and supported templates.",
+          "ru": "Языковые пакеты выбирают сервер для каждого подпроекта. Автодополнение и переход к определению работают в коде и поддерживаемых шаблонах.",
+          "es": "Los paquetes de idiomas eligen un servidor por subproyecto. Completa código y abre definiciones en archivos y plantillas compatibles."
+        },
+        "sources": ["src/app/editor/packs.rs", "src/infrastructure/language_server/routing/mod.rs"]
       }
     ]
   }
