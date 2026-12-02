@@ -2,7 +2,7 @@
 
 ## Context
 
-IWE already installs signed modules and imports JSON themes. Its editor starts local language
+QIWE already installs signed modules and imports JSON themes. Its editor starts local language
 servers on demand. Frameworks need file associations, project detection and language server settings
 that can change between application releases.
 

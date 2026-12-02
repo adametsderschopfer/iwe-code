@@ -7,12 +7,16 @@ use std::path::{Path, PathBuf};
 mod tests;
 
 pub(crate) fn check(language: Language, configured: Option<&str>) -> bool {
-    let Some(base) = directories::BaseDirs::new() else {
+    let Some(managed) = managed_directories() else {
         return false;
     };
-    let managed = base.data_dir().join("iwe/language-servers");
     discover_configured(language, &managed, configured)
         .is_some_and(|server| server.program.is_file())
+}
+
+pub(super) fn managed_directories() -> Option<[PathBuf; 2]> {
+    let base = directories::BaseDirs::new()?;
+    Some(["qiwe", "iwe"].map(|name| base.data_dir().join(name).join("language-servers")))
 }
 
 #[derive(Debug, Clone)]
@@ -58,7 +62,7 @@ impl Server {
 
 pub(crate) fn discover_configured(
     language: Language,
-    managed: &Path,
+    managed: &[PathBuf],
     configured: Option<&str>,
 ) -> Option<Server> {
     let (name, arguments) = language.server_command()?;
@@ -75,7 +79,7 @@ pub(super) fn discover(
     name: &str,
     arguments: &[&str],
     npm_package: Option<&str>,
-    managed: &Path,
+    managed: &[PathBuf],
     configured: Option<&str>,
 ) -> Option<Server> {
     let mut directories: Vec<PathBuf> = std::env::var_os("PATH")
@@ -86,8 +90,10 @@ pub(super) fn discover(
         PathBuf::from("/opt/homebrew/bin"),
         PathBuf::from("/usr/local/bin"),
     ]);
-    directories.push(managed.join("node_modules/.bin"));
-    directories.push(managed.join("bin"));
+    for root in managed {
+        directories.push(root.join("node_modules/.bin"));
+        directories.push(root.join("bin"));
+    }
     if let Some(base) = directories::BaseDirs::new() {
         directories.push(base.home_dir().join(".cargo/bin"));
         directories.push(base.home_dir().join("go/bin"));

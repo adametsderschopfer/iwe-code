@@ -1,10 +1,11 @@
 [Desktop Entry]
 Type=Application
-Name=IWE Code
+Name=QIWE Code
 Comment=Projects, source code, Git history, and pipelines
-Exec=iwe %f
-Icon=iwe
+Exec=qiwe %u
+Icon=qiwe
+NoDisplay=true
 Terminal=false
 Categories=Development;IDE;
-MimeType=x-scheme-handler/iwe;
-StartupWMClass=iwe
+MimeType=x-scheme-handler/qiwe;x-scheme-handler/iwe;
+StartupWMClass=qiwe

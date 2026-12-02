@@ -11,13 +11,7 @@ use std::{
 use zeroize::Zeroizing;
 
 pub(crate) fn path(group: &str, key: &str) -> io::Result<PathBuf> {
-    let root = std::env::var_os("IWE_DATA_DIR")
-        .map(PathBuf::from)
-        .or_else(|| {
-            directories::ProjectDirs::from("", "", "iwe")
-                .map(|dirs| dirs.data_local_dir().to_owned())
-        })
-        .ok_or(ErrorKind::NotFound)?;
+    let root = super::paths::data_dir().ok_or(ErrorKind::NotFound)?;
     let hash = Sha256::digest(key.as_bytes());
     Ok(root.join("secrets").join(format!("{group}-{hash:x}")))
 }

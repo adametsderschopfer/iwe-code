@@ -13,6 +13,16 @@ pub(crate) enum Kind {
     Language,
 }
 
+impl Kind {
+    pub(crate) fn extensions(self) -> &'static [&'static str] {
+        match self {
+            Self::Module => &["qiwe-module", "iwe-module"],
+            Self::Language => &["qiwe-language", "iwe-language"],
+            Self::Theme => &["json"],
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct Detection {
@@ -144,11 +154,9 @@ fn release_asset(source: &str, artifact: &str, kind: Kind) -> bool {
                 && s.bytes()
                     .all(|b| b.is_ascii_alphanumeric() || b"._+-".contains(&b))
         })
-        && asset[5].ends_with(match kind {
-            Kind::Theme => ".json",
-            Kind::Language => ".iwe-language",
-            Kind::Module => ".iwe-module",
-        })
+        && asset[5]
+            .rsplit_once('.')
+            .is_some_and(|(_, ext)| kind.extensions().contains(&ext))
 }
 
 #[derive(Debug, Clone, Deserialize)]

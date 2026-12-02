@@ -3,13 +3,13 @@
 The [Deployment module](deployment.md) adds a right panel for server files and manual transfers.
 Shared connections serve deployment profiles stored within each space.
 
-IWE Code provides a native workspace for local directories, source previews, Git history, and CI
+QIWE Code provides a native workspace for local directories, source previews, Git history, and CI
 runs.
 
 ## Spaces, projects, and files
 
 Use the plus beside **Spaces** and enter its name. Add existing project folders in the form, then
-choose **Create space**. Select several folders in one directory dialog. IWE Code keeps each folder
+choose **Create space**. Select several folders in one directory dialog. QIWE Code keeps each folder
 once within the space. You can also create an empty space and add projects later. Canceling the form
 discards its name, folder choices, and project order.
 
@@ -33,7 +33,7 @@ transitions. On macOS, the app also respects Reduce Motion.
 
 Use the sidebar button in the header to hide or show **Spaces**. Drag the sidebar's right edge to
 change its width. The sidebar slides open and closed below the window header. On macOS, Reduce
-Motion skips this animation. IWE Code keeps the current project and open files. It remembers the
+Motion skips this animation. QIWE Code keeps the current project and open files. It remembers the
 sidebar width and visibility across restarts.
 
 Open Settings from the button to the right of **Refresh Git repositories**. Hover over the footer
@@ -52,7 +52,7 @@ selected local file. The control becomes available for local file tabs inside th
 → Behavior → Enable Preview Tab** to enable single-click previews. A single click reuses one
 temporary tab. Italic text identifies the temporary tab. Double-click its file or edit the document
 to keep the tab. Clicking an existing permanent tab preserves it. Disabling previews makes existing
-temporary tabs permanent. IWE remembers this setting after restart. New installations and existing
+temporary tabs permanent. QIWE remembers this setting after restart. New installations and existing
 workspaces start with previews disabled.
 
 Git colors ignored files and directories orange. Tab labels use the same Git status colors as file
@@ -65,7 +65,7 @@ to work in the project root. Menus grow slightly as they open. Submenus overlap 
 macOS, Reduce Motion skips the animation.
 
 Use **New** to create a file or folder. The menu also suggests HTML, CSS, JavaScript, TypeScript,
-Python, or PHP files. Suggestions use the project files that IWE Code has already listed. When it
+Python, or PHP files. Suggestions use the project files that QIWE Code has already listed. When it
 recognizes no file types, it offers all six. A type suggests a filename and supplies its extension
 if you omit it. A new file opens in the editor. A new folder becomes selected.
 
@@ -80,11 +80,11 @@ use, enter a different name or cancel. To transfer an item between volumes withi
 
 **Move to Trash** asks for confirmation. Use the system Trash to restore an item. On macOS, drag the
 item out of Trash if Finder offers no **Put Back** action. If the system Trash is unavailable, the
-operation fails. IWE Code protects project roots, Git metadata, and folders containing repositories.
-File operations reject symbolic links and their targets reached through a link. Copy and move
-operations protect existing destination entries on all supported platforms.
+operation fails. QIWE Code protects project roots, Git metadata, and folders containing
+repositories. File operations reject symbolic links and their targets reached through a link. Copy
+and move operations protect existing destination entries on all supported platforms.
 
-IWE Code saves affected edits before copying, moving, renaming, or sending an item to Trash. If a
+QIWE Code saves affected edits before copying, moving, renaming, or sending an item to Trash. If a
 save fails, the operation stops and the editor keeps your changes. A move updates open local tabs.
 Sending a file to Trash closes its local tabs. Git displays changes in the working copy.
 
@@ -118,8 +118,8 @@ valid URL appends the repository folder name to that parent. You can edit the co
 or choose another parent folder before cloning.
 
 The suggested parent is the most common parent folder among projects in the target space. The space
-form uses its current folder choices. Empty or ambiguous choices use `IWE Code` inside the user's
-home directory. Startup creates this fallback folder on first launch. With `IWE_DATA_DIR`, the
+form uses its current folder choices. Empty or ambiguous choices use `QIWE Code` inside the user's
+home directory. Startup creates this fallback folder on first launch. With `QIWE_DATA_DIR`, the
 fallback folder stays inside that data directory for isolated runs.
 
 Cloning runs in the background and adds the project only after success. Git uses existing credential
@@ -190,9 +190,9 @@ Projects with uncommitted files show a small green change icon at the right of t
 Pinned projects use the same indicator. The **Uncommitted files** section uses the same
 circle-and-line icon. Changes include staged, unstaged, untracked, and deleted files within the
 project's discovered repositories. The selected project's existing three-second status refresh
-updates its indicator. IWE checks other projects at startup and again after ten seconds. Repeated
+updates its indicator. QIWE checks other projects at startup and again after ten seconds. Repeated
 identical results increase the interval to 20, 40, then 60 seconds. A changed result restores the
-ten-second interval. IWE spreads Git launches across up to four seconds per scan. It checks up to
+ten-second interval. QIWE spreads Git launches across up to four seconds per scan. It checks up to
 two projects simultaneously. The workspace applies their indicators together after each scan.
 Repeated project directories share one result. Failed reads preserve the last known indicator.
 
@@ -222,7 +222,7 @@ Click the active file toolbar icon again to hide its panel. The source preview f
 width while the toolbar remains visible. Click either icon to reopen its panel. Open files, source
 scroll positions, and folder expansion remain unchanged.
 
-Drag the divider beside the file panel to change its width. IWE Code saves the width when dragging
+Drag the divider beside the file panel to change its width. QIWE Code saves the width when dragging
 ends. Both file panels share this width across projects and restarts. Narrow windows limit the
 visible panel width to preserve space for code. The panel heading and file tabs share the same
 bottom edge.
@@ -232,12 +232,12 @@ panel from the source preview. A full-height divider separates the spaces sideba
 workspace. All dividers follow the current appearance.
 
 The vertical toolbar switches between **Project files** and **Uncommitted files**. The latter
-includes staged, unstaged, and untracked files. Drag these icons to change their order. IWE Code
+includes staged, unstaged, and untracked files. Drag these icons to change their order. QIWE Code
 saves the order and opens the first panel after reordering, restarting, or selecting another
 project. **Project files** comes first by default. Missing deleted files open their previous
 committed contents.
 
-IWE Code checks the opened directory and its immediate subdirectories for Git repositories. It does
+QIWE Code checks the opened directory and its immediate subdirectories for Git repositories. It does
 not scan deeper directories or follow child directory links. Linked worktrees are supported. Opening
 a folder inside a repository still uses that containing repository.
 
@@ -258,9 +258,10 @@ before speculative reads. Refresh keeps existing listings visible. A loading lab
 an uncached request exceeds 350 milliseconds.
 
 The index stores names, paths, and entry types in the system cache directory. It survives
-application restarts. `IWE_DATA_DIR` places this cache under `cache/trees` inside the selected data
-directory. Unreadable or damaged cache files are ignored. Failed folder reads keep cached entries
-and offer a retry. Refresh or reopen a folder to pick up filesystem changes.
+application restarts. `QIWE_DATA_DIR` (formerly `IWE_DATA_DIR`) places this cache under
+`cache/trees` inside the selected data directory. Unreadable or damaged cache files are ignored.
+Failed folder reads keep cached entries and offer a retry. Refresh or reopen a folder to pick up
+filesystem changes.
 
 Background traversal excludes `.git` metadata, symbolic links, and common generated directories.
 Examples include `node_modules`, `target`, `vendor`, `build`, `dist`, and virtual environments.
@@ -269,16 +270,16 @@ directories, 100,000 entries, or 24 directory levels. Individual listings retain
 limit. Cache files are bounded to 32 MiB. Four previous project trees remain available in memory.
 
 Old project groups become named spaces. Their directories become individual projects. Names,
-selected folders, preferences, and provider choices are preserved. Before migration, IWE Code saves
+selected folders, preferences, and provider choices are preserved. Before migration, QIWE Code saves
 the original configuration as `workspace.v1.json` beside `workspace.json`. Existing backups remain
 unchanged. Opening an unassigned folder from the command line prefills the new space form.
 
-The directory index contains no source contents. IWE Code reads file contents only when a file is
+The directory index contains no source contents. QIWE Code reads file contents only when a file is
 opened. Source contents remain in memory. Settings storage contains project metadata and
 preferences. No source code is uploaded.
 
 Saved settings carry an explicit format version. Documents from a newer application version open
-without changes and stay untouched; IWE Code explains that the application needs an update and
+without changes and stay untouched; QIWE Code explains that the application needs an update and
 pauses saving instead of overwriting them.
 
 ## Source preview
@@ -407,7 +408,7 @@ scroll positions, and closure history in memory for the current session. The fou
 projects retain this state. Documents beyond a 16 MiB budget per background project reload from disk
 on return.
 
-IWE Code remembers open local file tabs across restarts, including their order and selected tab. It
+QIWE Code remembers open local file tabs across restarts, including their order and selected tab. It
 restores each project's tabs when you open the project. Change this behavior in **Settings** →
 **Code** → **Restore open files**. The setting starts enabled. Turning it off clears remembered
 tabs. Restarting discards scroll positions, closed-tab history, Git revision tabs, and server tabs.
@@ -465,9 +466,10 @@ Both comparison views include these marks. Folding or expanding unchanged ranges
 positions. The marks leave the scrollbar handle visible and preserve wheel scrolling and dragging.
 
 Use the view button beside the file tabs to switch between two columns and the unified single
-column. IWE Code saves this choice for all files and across restarts. Both views retain their scroll
-positions. Switching views keeps the document and expanded unchanged ranges. Commit comparisons use
-the same views. Files without a comparison keep their normal preview and hide the view button.
+column. QIWE Code saves this choice for all files and across restarts. Both views retain their
+scroll positions. Switching views keeps the document and expanded unchanged ranges. Commit
+comparisons use the same views. Files without a comparison keep their normal preview and hide the
+view button.
 
 The unified view shows previous and current line numbers in separate gutter columns. Missing numbers
 identify lines present in only one version. Replaced previous lines use gray-blue backgrounds; their
@@ -482,7 +484,7 @@ line keeps the horizontal scrollbar clear.
 
 Use the button beside the file tabs to collapse unchanged lines. Changed lines keep their original
 line numbers and colors. Click a collapsed range to expand that range. The button restores all lines
-and the previous scroll position. This mode applies to all files, including commit versions. IWE
+and the previous scroll position. This mode applies to all files, including commit versions. QIWE
 Code saves the mode across restarts and applies it to new and restored tabs. Each tab retains its
 individually expanded ranges while its contents remain unchanged. Files without unchanged ranges or
 valid comparisons do not show this button.
@@ -531,7 +533,7 @@ For one repository, opening or refreshing a project selects the checked-out bran
 history. Detached checkouts show history from HEAD.
 
 Use **Refresh Git repositories** in the workspace header to reload Git history and working-file
-status. IWE Code also refreshes Git when the workspace window regains focus. Both actions keep open
+status. QIWE Code also refreshes Git when the workspace window regains focus. Both actions keep open
 files and the current history view.
 
 Repository labels in history fit their text and sit close to the graph. Long labels truncate within
@@ -563,7 +565,7 @@ order. Remote groups use the same branch-before-folder ordering. Selecting a his
 change this order.
 
 History loads 250 commits at a time. Scrolling near the bottom loads the next page until the oldest
-local commit. IWE Code caches the initial history page and repository metadata for eight recently
+local commit. QIWE Code caches the initial history page and repository metadata for eight recently
 opened projects in memory. Returning to a cached project immediately restores its branches, initial
 history, selected branch, and expanded groups. The application refreshes that snapshot in the
 background without replacing it with an empty loading view. Temporary refresh failures retain the
@@ -581,7 +583,7 @@ first parent. Root commits compare against an empty tree. Commit previews highli
 that same parent. Deleted files show their previous contents in red. The file tab identifies the
 selected commit. Other files open their selected commit revision. History and source previews remain
 read-only for Git revisions and comparisons. Local and server text files support explicit editing
-and saving. IWE Code does not create commits.
+and saving. QIWE Code does not create commits.
 
 Commit titles follow the active graph lanes in each row. Wider sections elsewhere do not add empty
 space before titles. Author and date columns stay aligned. Bold names mark commits from the
@@ -595,14 +597,14 @@ identifier to see the full value and the copy action.
 
 ## Pipelines
 
-The pipeline button appears when the repository has a network remote. IWE Code prefers `origin`,
+The pipeline button appears when the repository has a network remote. QIWE Code prefers `origin`,
 then the first configured remote. Local filesystem remotes do not enable pipelines.
 
 Known GitHub and GitLab hostnames select their provider automatically. For other hostnames, choose
-GitHub or GitLab once. IWE Code remembers this choice for that host. SSH transport ports do not
+GitHub or GitLab once. QIWE Code remembers this choice for that host. SSH transport ports do not
 become API ports.
 
-IWE Code reads GitHub and GitLab APIs directly. Provider CLIs are not required. Public projects can
+QIWE Code reads GitHub and GitLab APIs directly. Provider CLIs are not required. Public projects can
 load without authentication when the provider allows anonymous access. The application requests
 pipeline data when Git or pipelines is enabled. The panel lists the latest 30 runs. Each row
 includes a compact chain of status icons. The external-link icon opens the provider page.
@@ -660,17 +662,17 @@ Project refresh keeps known Git metadata, pipeline availability, account details
 visible while replacement data loads. The pipeline panel retains its size during refresh. A
 confirmed remote change or removed repository clears the displayed pipeline data.
 
-IWE Code keeps pipeline lists for eight recently used repositories in memory. Each entry includes up
-to 30 runs. Cache keys include the repository directory, remote host, remote project, and provider.
-Returning to a repository restores its list while a background request loads current data. Switching
-projects never displays another repository's runs. Signing in or signing out clears the session
-cache. The cache stores no credentials and does not survive application restarts. Stage summaries
-and job details still reload after project changes.
+QIWE Code keeps pipeline lists for eight recently used repositories in memory. Each entry includes
+up to 30 runs. Cache keys include the repository directory, remote host, remote project, and
+provider. Returning to a repository restores its list while a background request loads current data.
+Switching projects never displays another repository's runs. Signing in or signing out clears the
+session cache. The cache stores no credentials and does not survive application restarts. Stage
+summaries and job details still reload after project changes.
 
 An access error offers **Sign in**. GitHub opens the browser and displays a confirmation code.
 GitLab.com opens browser authorization and returns through a local callback. The panel refreshes
 automatically after successful authentication. Self-hosted GitLab requests a personal access token
-with the api scope for job actions. The dialog always identifies the destination server. IWE Code
+with the api scope for job actions. The dialog always identifies the destination server. QIWE Code
 validates the account before saving credentials in private local files. The panel header shows the
 account and offers **Sign out**. Sign-out removes local credentials for that provider and server. It
 does not revoke the provider's authorization grant.
@@ -695,7 +697,7 @@ opaque application header covers the titlebar area while preserving native windo
 header supports dragging and double-clicking to maximize or restore the settings window. The
 **Language** list in **General** offers English, Russian, and Spanish. English is the default.
 Language changes apply immediately. **Theme** selects a bundled or imported theme. **Appearance**
-switches between its dark and light variants. Iwe and its dark variant remain the defaults. The
+switches between its dark and light variants. QIWE and its dark variant remain the defaults. The
 application keeps your selection across restarts. Theme changes preserve open files and scroll
 positions. See [themes](themes.md) for import and customization. Code adjusts the source font size
 and line numbers. Code and Terminal each have a font family list. The bottom toolbar lists Terminal,
@@ -704,8 +706,8 @@ active button again to collapse its panel. The buttons stay at the bottom of the
 when you open, switch, or collapse a panel. Drag the horizontal divider to resize the open panel. If
 the buttons no longer fit, scroll the toolbar to reach them.
 
-On macOS, choose **IWE Code** → **Settings** to open the settings window. **Spaces**, **Projects**,
-and **Deployment** appear beside the **IWE Code** application menu. **Deployment** offers separate
+On macOS, choose **QIWE Code** → **Settings** to open the settings window. **Spaces**, **Projects**,
+and **Deployment** appear beside the **QIWE Code** application menu. **Deployment** offers separate
 windows for connections and servers. The SFTP key selector opens the shared key manager. **Spaces**
 contains only **New space**. **Projects** groups projects by their space. An empty **Projects** menu
 shows a disabled **No projects yet** item. Choosing a project brings the workspace window forward.
@@ -725,12 +727,13 @@ first. While recording a shortcut, Escape cancels recording.
 
 Preferences and projects are saved automatically in the system configuration directory. Writes
 replace the previous configuration atomically. A damaged configuration is preserved without
-automatic overwriting. Set `IWE_DATA_DIR` to use a separate configuration directory for development.
+automatic overwriting. Set `QIWE_DATA_DIR` to use a separate configuration directory for
+development.
 
 In **Keyboard shortcuts**, click a shortcut button to open the recording dialog. The dialog dims the
 settings window and shows instructions and errors. Escape or **Cancel** keeps the previous shortcut.
 Use Ctrl, Command, Super, or Alt with a letter, digit, or F1–F12. Shift can supplement these
-modifiers. IWE Code rejects combinations assigned to another listed action or reserved application
+modifiers. QIWE Code rejects combinations assigned to another listed action or reserved application
 commands. A rejected combination keeps recording open and preserves the previous shortcut. Valid
 changes apply immediately and persist with workspace preferences. Shortcuts follow physical key
 positions across keyboard layouts. Text fields and the terminal retain their own keyboard controls.
@@ -760,10 +763,10 @@ See [modules and terminal sessions](modules.md) for controls, session behavior, 
 
 ## Application updates
 
-IWE Code checks for new releases at startup and hourly. Returning to the window can also trigger a
+QIWE Code checks for new releases at startup and hourly. Returning to the window can also trigger a
 check after a 15-minute cooldown. Failed checks retry after 15 minutes. A blue sidebar button offers
 available updates. Download the update, then choose **Install and restart**. Settings also offers a
-manual check under **About**. IWE Code verifies signed packages before installation. See
+manual check under **About**. QIWE Code verifies signed packages before installation. See
 [application updates](updates.md) for supported installations and recovery behavior.
 
 ## Verification limits
@@ -815,9 +818,9 @@ revisions, comparison snapshots, and paged files retain the source viewer.
 ### Markdown views
 
 Markdown files open in **Source** mode by default. Use the three buttons at the right end of the tab
-bar to switch views. IWE Code applies your choice to all `.md` and `.markdown` files across projects
-and remembers it after restart. The buttons remain visible when the tabs scroll. Hover over a button
-to see its name.
+bar to switch views. QIWE Code applies your choice to all `.md` and `.markdown` files across
+projects and remembers it after restart. The buttons remain visible when the tabs scroll. Hover over
+a button to see its name.
 
 - **Source** shows the source across the available width.
 - **Side by side** gives the source and formatted document equal space. The preview updates as you
@@ -828,7 +831,7 @@ The formatted document centers a reading column in both views. Text wraps as the
 Headings, quotes, and code use distinct styles from the current theme. Long code lines scroll
 horizontally inside their blocks. Drag across the formatted text to select it. Use the Copy shortcut
 to copy the selection. Use Select All to select the formatted document after clicking its text. Web
-links open in the browser. Relative file links in local documents open their targets in IWE.
+links open in the browser. Relative file links in local documents open their targets in QIWE.
 Switching views keeps each tab's draft, cursor, selection, and undo history. The source view stays
 read-only for revisions and large files. Large files display one page at a time. Comparison tabs
 keep their comparison controls.
@@ -862,23 +865,23 @@ track to scroll without moving the text cursor.
 ## Explain with Codex
 
 Right-click a file, commit, branch, project, space, pipeline, or job. Select **Explain with Codex**.
-On macOS, IWE opens a new Codex chat with the project directory and the request in the input field.
-On Windows and Linux, IWE opens Codex and copies the request for you to paste. Submit the request
+On macOS, QIWE opens a new Codex chat with the project directory and the request in the input field.
+On Windows and Linux, QIWE opens Codex and copies the request for you to paste. Submit the request
 when ready.
 
-If IWE cannot open Codex, select its installed application, visit its download page, or retry. IWE
+If QIWE cannot open Codex, select its installed application, visit its download page, or retry. QIWE
 remembers the application after a successful launch.
 
-The request identifies the object and its directory. Pipeline requests include job statuses that IWE
-has already loaded. Job requests include the pipeline ID, job status, and job URL.
+The request identifies the object and its directory. Pipeline requests include job statuses that
+QIWE has already loaded. Job requests include the pipeline ID, job status, and job URL.
 
 ## Text search
 
 Command+F opens a search bar above the current text file. Windows and Linux use Ctrl+F. The bar
 supports case sensitivity, whole words, and regular expressions. Enter selects the next match.
 Shift+Enter selects the previous match. Escape closes search. Editable buffers offer replacement and
-Replace all. IWE prepares replacements in the background. It discards a replacement if the document
-changes before completion. IWE stops replacements that exceed the 2 MiB editor limit. One undo
+Replace all. QIWE prepares replacements in the background. It discards a replacement if the document
+changes before completion. QIWE stops replacements that exceed the 2 MiB editor limit. One undo
 action reverses Replace all. Search reads current buffer contents, including changes awaiting
 autosave. Large local files use a cancellable background scan and load matching pages on demand.
 

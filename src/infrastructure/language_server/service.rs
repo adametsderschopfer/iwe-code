@@ -15,7 +15,7 @@ use std::{
 
 pub(crate) enum Query<'a> {
     Method(&'a str),
-    Completion(tokio_util::sync::CancellationToken),
+    Cancellable(&'a str, tokio_util::sync::CancellationToken),
     Rename(&'a str),
 }
 
@@ -127,7 +127,7 @@ impl Service {
     ) -> io::Result<Value> {
         let (method, rename, cancellation) = match query {
             Query::Method(method) => (method, None, None),
-            Query::Completion(token) => ("textDocument/completion", None, Some(token)),
+            Query::Cancellable(method, token) => (method, None, Some(token)),
             Query::Rename(name) => ("textDocument/rename", Some(name), None),
         };
         if self.root != root {

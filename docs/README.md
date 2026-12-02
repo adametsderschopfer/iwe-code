@@ -1,8 +1,8 @@
 # Documentation index
 
-Start with the [application guides in English](https://iwe-code.ru/docs/).
+Start with the [application guides in English](https://qiwe-code.ru/docs/).
 
-## Use IWE Code
+## Use QIWE Code
 
 | Topic                                                                               | Reference                                                                 |
 | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
@@ -29,8 +29,8 @@ Start with the [application guides in English](https://iwe-code.ru/docs/).
 - [Performance measurements and limits](performance.md)
 - [Development rules](../AGENTS.md)
 - [CI, release packages, and publication](ci.md)
-- [Publish a package in the catalog](https://github.com/iwe-code/iwe-code-store#publish-a-package)
-- [Official package source and supported tools](https://github.com/iwe-code/iwe-code-packages)
+- [Publish a package in the catalog](https://github.com/qiwe-code/qiwe-code-store#publish-a-package)
+- [Official package source and supported tools](https://github.com/qiwe-code/qiwe-code-packages)
 - [Repository transfer and recovery](repository-transfer.md)
 - [macOS signing and notarization](macos-signing.md) and [Windows signing](windows-signing.md)
 - [Website repository and release synchronization](website.md)

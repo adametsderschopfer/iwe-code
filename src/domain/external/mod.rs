@@ -26,14 +26,21 @@ pub(crate) enum Link {
 }
 
 impl Link {
-    const SCHEME: &'static str = "iwe";
+    const SCHEME: &'static str = "qiwe";
 
-    /// Parse a deep link such as `iwe://open?path=/notes/ideas.md`.
+    /// Parse a deep link such as `qiwe://open?path=/notes/ideas.md`.
     ///
     /// Returns `None` for other schemes, unknown actions, and relative paths.
     pub(crate) fn parse(text: &str) -> Option<Self> {
         let url = Url::parse(text).ok()?;
-        if url.scheme() != Self::SCHEME {
+        if url.scheme() == "file" && url.host_str().is_none_or(|host| host == "localhost") {
+            return url
+                .to_file_path()
+                .ok()
+                .filter(|path| path.is_absolute())
+                .map(Self::Open);
+        }
+        if !matches!(url.scheme(), Self::SCHEME | "iwe") {
             return None;
         }
         let action = url.host_str()?.to_ascii_lowercase();
@@ -56,7 +63,9 @@ impl Link {
         } else {
             format!("/{value}")
         };
-        format!("{}://open?path={}", Self::SCHEME, value)
+        let mut url = Url::parse("qiwe://open").expect("valid static deep link");
+        url.query_pairs_mut().append_pair("path", &value);
+        url.into()
     }
 }
 

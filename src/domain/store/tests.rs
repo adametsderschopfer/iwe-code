@@ -3,9 +3,9 @@ use super::*;
 fn package() -> serde_json::Value {
     serde_json::json!({
         "id":"sample","kind":"theme","name":{"en":"Sample"},"description":{"en":"A theme"},
-        "author":"IWE","version":"1.0.0","source":"https://github.com/iwe-code/example",
+        "author":"QIWE Code","version":"1.0.0","source":"https://github.com/qiwe-code/example",
         "license":"MIT","minAppVersion":"1.0.0","platforms":["all"],"dependencies":{},
-        "url":"https://github.com/iwe-code/example/releases/download/v1/sample.json",
+        "url":"https://github.com/qiwe-code/example/releases/download/v1/sample.json",
         "sha256":"a".repeat(64)
     })
 }
@@ -51,4 +51,28 @@ fn conflicting_versions_and_dependency_cycles_never_replace_the_catalog() {
     dependent["dependencies"]["sample"] = "1.0.0".into();
     base["dependencies"] = serde_json::json!({"dependent":"1.0.0"});
     assert!(parse(&base, &dependent).is_none());
+}
+
+#[test]
+fn release_urls_accept_current_and_legacy_extensions_only_for_their_kind() {
+    for (kind, current, legacy) in [
+        ("module", "qiwe-module", "iwe-module"),
+        ("language", "qiwe-language", "iwe-language"),
+    ] {
+        for (ext, valid) in [
+            (current, true),
+            (legacy, true),
+            ("json", false),
+            ("tar.gz", false),
+        ] {
+            let mut entry = package();
+            entry["kind"] = kind.into();
+            entry["url"] =
+                format!("https://github.com/qiwe-code/example/releases/download/v1/p.{ext}").into();
+            assert_eq!(
+                serde_json::from_value::<Package>(entry).unwrap().valid(),
+                valid
+            );
+        }
+    }
 }

@@ -1,6 +1,6 @@
 # Modules
 
-IWE Code provides Git, Pipelines, Terminal, Docker, and Deployment under **Settings → Modules**.
+QIWE Code provides Git, Pipelines, Terminal, Docker, and Deployment under **Settings → Modules**.
 Each module is enabled by default. Each row provides an activation switch and a **System** badge.
 Changes apply immediately and persist across restarts. Modules remain installed when disabled. Saved
 connections, profiles, credentials, shortcuts, and panel preferences remain unchanged. Unknown
@@ -37,13 +37,13 @@ Install external modules from the [package store](package-store.md) or from a lo
 
 ## Docker
 
-Open **Docker** on the vertical toolbar. Choose a connection above the resource list. IWE reads
+Open **Docker** on the vertical toolbar. Choose a connection above the resource list. QIWE reads
 existing Docker CLI contexts. The initial selection follows the current Docker context. Choose **Add
 SSH connection** to save another named context. Docker uses your existing SSH configuration.
-Changing the panel selection only changes the connection used by IWE. The panel shows the connection
-status beside its name. IWE shows the full connection message in place of the list when Docker is
-unavailable. Choose **Retry** to check the same connection immediately. IWE restores the current
-list and filters after a successful check.
+Changing the panel selection only changes the connection used by QIWE. The panel shows the
+connection status beside its name. QIWE shows the full connection message in place of the list when
+Docker is unavailable. Choose **Retry** to check the same connection immediately. QIWE restores the
+current list and filters after a successful check.
 
 Choose a resource type on the left. A wide Docker panel shows icons and labels. A narrow panel shows
 icons and tooltips. Clicking the active resource type preserves its current view. A slow load shows
@@ -98,7 +98,7 @@ Terminal sessions run the selected executable inside the container. Enter its pa
 lacks the default shell. Closing the terminal tab ends the session. Removing a Compose project
 preserves named volumes.
 
-IWE asks for confirmation before stopping, pausing, restarting, disconnecting, or removing
+QIWE asks for confirmation before stopping, pausing, restarting, disconnecting, or removing
 resources. The panel shows the operation and elapsed time while the editor remains available. Read
 requests time out after thirty seconds. Changes time out after ten minutes. Refresh after a timeout
 to see what Docker completed. Disabling the module discards pending interface results. Docker can
@@ -112,12 +112,12 @@ or backslashes. Docker receives each value as a separate argument.
 
 Install Docker CLI and enable access to the selected daemon. Compose operations require the Docker
 Compose plugin. Existing contexts support the connection methods configured in Docker, including
-TLS. IWE never changes Docker's active context. A remote build sends its build context to the
+TLS. QIWE never changes Docker's active context. A remote build sends its build context to the
 selected daemon. The module uses the selected Dockerfile's directory as its build context.
 
 ### Registries
 
-The Docker registry browser and the **Publish** action are temporarily hidden. IWE keeps saved
+The Docker registry browser and the **Publish** action are temporarily hidden. QIWE keeps saved
 registry connections. Use **Pull** in **Images** to download an image by name.
 
 ## Kubernetes
@@ -126,12 +126,12 @@ The Kubernetes module is temporarily hidden from the workspace and settings. Sav
 preferences are retained.
 
 The module requires kubectl on the application's command path. Choose a context from the default
-kubeconfig or select a file. The default uses KUBECONFIG when set. IWE passes the context to each
+kubeconfig or select a file. The default uses KUBECONFIG when set. QIWE passes the context to each
 command. Select a namespace, enter its exact name, or choose **All namespaces**. Node resources
 belong to the cluster.
 
 Browse workloads, Pods, Services, Ingresses, ConfigMaps, Secrets, and Nodes. Select a row to see
-properties, events, and YAML. IWE masks Secret values in resource views and manifest comparisons.
+properties, events, and YAML. QIWE masks Secret values in resource views and manifest comparisons.
 
 Use **Related Pods** on a Deployment to follow its ReplicaSet ownership. On a Pod, select the
 container before opening logs, a terminal, or its registry image. Pod and Service port forwarding
@@ -151,19 +151,20 @@ failure.
 External modules add capabilities without recompiling the application. A module is a separate
 operating-system process. The host exchanges one JSON document per line with the process over stdin
 and stdout. The protocol version is `api: 1`. See [ADR 0002](adr/0002-external-modules.md) for the
-decision record. The [module development guide](https://iwe-code.ru/docs/module-development/)
+decision record. The [module development guide](https://qiwe-code.ru/docs/module-development/)
 documents the protocol and package format.
 
-A package is a gzipped tar archive with the `.iwe-module` extension. It contains `manifest.json`, a
-`manifest.sig` signature, one executable per platform under `binaries/<target>/`, and optional
-`assets`. The manifest declares the identifier, localized name and description, semantic version,
-protocol version, minimum application version, entry names, permissions, panel placement, and a
-SHA-256 digest per packaged file. The signature covers the manifest bytes and, through the digests,
-every packaged file. Package files are limited to 128 MiB. Updates must increase the module version.
+A package is a gzipped tar archive with the `.qiwe-module` or `.iwe-module` extension. It contains
+`manifest.json`, a `manifest.sig` signature, one executable per platform under `binaries/<target>/`,
+and optional `assets`. The manifest declares the identifier, localized name and description,
+semantic version, protocol version, minimum application version, entry names, permissions, panel
+placement, and a SHA-256 digest per packaged file. The signature covers the manifest bytes and,
+through the digests, every packaged file. Package files are limited to 128 MiB. Updates must
+increase the module version.
 
-IWE Code 1.6.8 trusts the current and previous Ed25519 package signing keys. The editor verifies the
-signature before installation and checks every staged file against its digest. Earlier editors
-accept packages signed with the previous key. New packages signed with the current key require IWE
+QIWE Code 1.6.8 trusts the current and previous Ed25519 package signing keys. The editor verifies
+the signature before installation and checks every staged file against its digest. Earlier editors
+accept packages signed with the previous key. New packages signed with the current key require QIWE
 Code 1.6.8 or later.
 
 Maintainers sign distribution packages with `.github/scripts/sign-module.py`. The script checks that
@@ -175,7 +176,7 @@ always require a trusted signature for modules and language packages.
 **Settings → Modules → Install from file…** reads the package, verifies the signature, shows the
 requested access, and asks for confirmation. Installation stores files under
 `modules/<id>/<version>` in the application data directory and records the module in `modules.json`
-next to `workspace.json`. The `IWE_DATA_DIR` environment variable redirects both locations, as
+next to `workspace.json`. The `QIWE_DATA_DIR` environment variable redirects both locations, as
 everywhere else.
 
 Permissions are declarative: `filesystem-read`, `filesystem-write`, `network`, and `process`. The
@@ -235,20 +236,20 @@ ConPTY sessions without waiting for the tab to close.
 Each tab groups its label and close control within one shared surface. The plus follows the last tab
 inside the same horizontal scrolling area. Each project numbers its local tabs **Terminal 1**,
 **Terminal 2**, and so on. Docker tabs show the container name. Kubernetes tabs show the Pod and
-container names. IWE adds a number to repeated container titles, such as `api (2)`.
+container names. QIWE adds a number to repeated container titles, such as `api (2)`.
 
 Right-click a tab and choose **Rename**. Press **Enter** to save or **Escape** to cancel. Clear the
 name and press **Enter** to restore the automatic name.
 
-In the project tree, right-click a folder or file and choose **Open terminal here**. IWE opens and
+In the project tree, right-click a folder or file and choose **Open terminal here**. QIWE opens and
 focuses a new local tab. For a file, the shell starts in the parent folder. The plus always starts a
 shell in the active project root.
 
 ### Choose a shell profile
 
-Open **Settings → Terminal** to choose how IWE starts new local tabs. **System** uses your default
+Open **Settings → Terminal** to choose how QIWE starts new local tabs. **System** uses your default
 shell and its usual settings. **Fast** skips startup settings for zsh, Bash, Fish, PowerShell, and
-Windows Command Prompt. If IWE does not recognize the system shell, Fast uses its usual settings.
+Windows Command Prompt. If QIWE does not recognize the system shell, Fast uses its usual settings.
 
 **Custom** takes the full path to a shell executable and optional startup arguments. Put arguments
 with spaces or backslashes in single quotes. For example, select Bash and enter `--rcfile
@@ -256,15 +257,15 @@ with spaces or backslashes in single quotes. For example, select Bash and enter 
 check the path and arguments or choose System, then open a new tab.
 
 The profile applies to new local tabs, including **Open terminal here**. Existing sessions and
-Docker or Kubernetes shells keep their own launch settings. IWE starts a shell when you open a tab.
+Docker or Kubernetes shells keep their own launch settings. QIWE starts a shell when you open a tab.
 
 ### Find terminal output
 
 Focus the terminal and press **Command+F** on macOS or **Ctrl+Shift+F** on Windows and Linux. The
 search field opens in the upper-right corner of the terminal output. Windows and Linux shells still
-receive **Ctrl+F**. Type text to search the tab's screen and retained history. IWE highlights
+receive **Ctrl+F**. Type text to search the tab's screen and retained history. QIWE highlights
 matches and shows the current match number and total. Press **Enter** for the next match or
-**Shift+Enter** for the previous match. IWE scrolls the selected match into view. Press **Escape**
+**Shift+Enter** for the previous match. QIWE scrolls the selected match into view. Press **Escape**
 to close search and type in the terminal again.
 
 Each tab remembers its search text. The results include incoming output and exclude lines that leave
@@ -289,7 +290,7 @@ Selecting a different project leaves the previous project's shells running. Each
 collecting output within its history limit. Return to a project to see its tabs, selection, and
 accumulated output. Project reordering and refresh preserve these tabs. Removing the project from
 the workspace ends its sessions. Changing the Kubernetes context ends that project's Kubernetes
-sessions. Quitting IWE ends all sessions. Programs that deliberately detach from the shell may
+sessions. Quitting QIWE ends all sessions. Programs that deliberately detach from the shell may
 continue independently.
 
 ## Resource and platform limits

@@ -30,7 +30,7 @@ const REMOTE_LIMIT: usize = 512 * 1024;
 
 const CHANGED: &str = "The file changed after it was read. Read it again, then apply your change.";
 const WRITE_UNAVAILABLE: &str =
-    "IWE Code could not read the file before writing. Check that the file exists.";
+    "QIWE Code could not read the file before writing. Check that the file exists.";
 
 /// The tool catalog served through tools/list.
 pub(crate) fn list() -> Value {
@@ -38,7 +38,7 @@ pub(crate) fn list() -> Value {
         "tools": [
             tool(
                 "list_projects",
-                "List the spaces and projects of the IWE Code workspace, including the selected project.",
+                "List the spaces and projects of the QIWE Code workspace, including the selected project.",
                 json!({ "type": "object", "properties": {} }),
             ),
             tool(
@@ -136,7 +136,7 @@ pub(crate) fn list() -> Value {
             ),
             tool(
                 "get_window_state",
-                "Read the current IWE window, including its project and open tabs. Set includeText only when the user needs the active selection or unsaved draft.",
+                "Read the current QIWE window, including its project and open tabs. Set includeText only when the user needs the active selection or unsaved draft.",
                 json!({
                     "type": "object",
                     "properties": {
@@ -186,7 +186,7 @@ pub(crate) fn list() -> Value {
             ),
             tool(
                 "resolve_deployment_path",
-                "Translate one path across a deployment profile mapping. Provide a project-relative local path to get its remote path, or an absolute remote path to get its project-relative local path. Planning only: run transfers with the iwe command line.",
+                "Translate one path across a deployment profile mapping. Provide a project-relative local path to get its remote path, or an absolute remote path to get its project-relative local path. Planning only: run transfers with the qiwe command line.",
                 json!({
                     "type": "object",
                     "properties": {
@@ -301,7 +301,7 @@ async fn window_state(arguments: &Value) -> Result<Value, String> {
     crate::infrastructure::external::inspect_window(include_text)
         .await
         .ok_or_else(|| {
-            "The IWE Code window is unavailable. Open IWE Code and try again.".to_owned()
+            "The QIWE Code window is unavailable. Open QIWE Code and try again.".to_owned()
         })
 }
 
@@ -412,7 +412,7 @@ async fn write_file(arguments: &Value) -> Result<Value, String> {
             .read_to_end(&mut bytes)
             .map_err(|_| WRITE_UNAVAILABLE.to_owned())?;
         if bytes.len() > LIMIT {
-            return Err("This file is too large to edit through IWE Code.".to_owned());
+            return Err("This file is too large to edit through QIWE Code.".to_owned());
         }
         let current = String::from_utf8(bytes)
             .map_err(|_| "This file is not a UTF-8 text file.".to_owned())?;
@@ -670,7 +670,7 @@ async fn deployment_compare(arguments: &Value) -> Result<Value, String> {
 }
 
 fn too_large() -> String {
-    "This file is too large for the deployment tools. Use the iwe deployment command line for bigger transfers.".to_owned()
+    "This file is too large for the deployment tools. Use the qiwe deployment command line for bigger transfers.".to_owned()
 }
 
 /// Translate one path across one profile mapping.
@@ -782,17 +782,17 @@ fn deployment_message(error: DeploymentError) -> String {
 /// Map one deployment transfer error to a generic tool message.
 fn deployment_transfer_message(error: DeploymentError) -> String {
     match error {
-        DeploymentError::Connection => "IWE Code could not connect to the deployment server. Check that the server is reachable and the connection settings are current.".to_owned(),
+        DeploymentError::Connection => "QIWE Code could not connect to the deployment server. Check that the server is reachable and the connection settings are current.".to_owned(),
         DeploymentError::Credentials => "The deployment server rejected the stored credentials. Update the connection or key.".to_owned(),
         DeploymentError::HostUnknown(fingerprint) => format!(
-            "The server key fingerprint {fingerprint} is not trusted. Verify the key, then run: iwe deployment test <profile> --trust-host-key {fingerprint}"
+            "The server key fingerprint {fingerprint} is not trusted. Verify the key, then run: qiwe deployment test <profile> --trust-host-key {fingerprint}"
         ),
         DeploymentError::HostChanged => "The server key changed since the last connection. Verify the server before connecting again.".to_owned(),
         DeploymentError::TooLarge => too_large(),
         DeploymentError::Binary => "This file is not a UTF-8 text file.".to_owned(),
         DeploymentError::Mapping => "The path is outside the profile mappings.".to_owned(),
         DeploymentError::Excluded => "The path is excluded by the profile.".to_owned(),
-        DeploymentError::Access => "IWE Code could not read this file or folder on the server.".to_owned(),
+        DeploymentError::Access => "QIWE Code could not read this file or folder on the server.".to_owned(),
         DeploymentError::Configuration => "The deployment profile settings are not valid.".to_owned(),
         _ => "The deployment operation failed.".to_owned(),
     }
@@ -802,7 +802,7 @@ fn deployment_transfer_message(error: DeploymentError) -> String {
 async fn workspace_metadata() -> Result<Workspace, String> {
     workspace::load_metadata()
         .await
-        .map_err(|_| "IWE Code could not read the workspace metadata.".to_owned())
+        .map_err(|_| "QIWE Code could not read the workspace metadata.".to_owned())
 }
 
 /// Resolve an ID, a unique name, or the saved selection.
@@ -939,7 +939,7 @@ fn save_message(error: SaveError) -> String {
         SaveError::TooLarge => "The new content exceeds the file size limit.".to_owned(),
         SaveError::Symlink => "The file must be a regular file.".to_owned(),
         SaveError::Access => {
-            "IWE Code could not write the file. Check that it is writable.".to_owned()
+            "QIWE Code could not write the file. Check that it is writable.".to_owned()
         }
     }
 }
@@ -950,7 +950,7 @@ fn failure_message(error: Failure) -> String {
         Failure::NotRepository => "This project contains no Git repository.".to_owned(),
         Failure::TooLarge => "This file is too large to read through the MCP server.".to_owned(),
         Failure::Binary => "This file is not a UTF-8 text file.".to_owned(),
-        _ => "IWE Code could not read this data.".to_owned(),
+        _ => "QIWE Code could not read this data.".to_owned(),
     }
 }
 

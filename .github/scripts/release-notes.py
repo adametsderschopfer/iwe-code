@@ -86,14 +86,17 @@ def validate():
 
 
 def render(record):
-    lines = [f"# IWE Code {record['version']}", ""]
+    # Published versions through 1.6.8 carried the original product name.
+    version = tuple(int(part) for part in record["version"].split("."))
+    product = "IWE Code" if version <= (1, 6, 8) else "QIWE Code"
+    lines = [f"# {product} {record['version']}", ""]
     for category, title in CATEGORIES.items():
         items = [item for item in record["items"] if item["category"] == category]
         if items:
             lines.extend([f"## {title}", ""])
             lines.extend(f"- {item['text']['en']}" for item in items)
             lines.append("")
-    url = f"https://iwe-code.ru/docs/release-notes/{record['version']}/"
+    url = f"https://qiwe-code.ru/docs/release-notes/{record['version']}/"
     lines.extend([f"[Release notes]({url})", ""])
     return "\n".join(lines)
 

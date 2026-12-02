@@ -510,7 +510,7 @@ fn module_settings_offer_activation_controls_in_all_languages_and_themes() {
             assert!(deployment.height <= 60.);
             assert!((deployment.x - terminal.x).abs() < 1.);
             assert!((deployment.y - terminal.y - terminal.height).abs() < 1.);
-            if let Some(output) = std::env::var_os("IWE_RENDER_DIR").map(PathBuf::from) {
+            if let Some(output) = crate::infrastructure::paths::render_dir().map(PathBuf::from) {
                 ui.snapshot(&app.theme())
                     .unwrap()
                     .matches_image(output.join(format!("modules-{language:?}-{appearance:?}")))
@@ -607,7 +607,7 @@ fn terminal_panel_fits_the_minimum_workspace_in_all_languages_and_themes() {
                 (0. ..=10.).contains(&gap),
                 "Plus must follow the last terminal tab: {gap}"
             );
-            if let Some(output) = std::env::var_os("IWE_RENDER_DIR").map(PathBuf::from) {
+            if let Some(output) = crate::infrastructure::paths::render_dir().map(PathBuf::from) {
                 ui.snapshot(&app.theme())
                     .unwrap()
                     .matches_image(output.join(format!("terminal-{language:?}-{appearance:?}")))

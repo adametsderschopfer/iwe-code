@@ -42,7 +42,7 @@ class PublishReleaseTests(unittest.TestCase):
         dist = self.repo / "dist"
         dist.mkdir()
         self.files = [
-            *(f"iwe-code-{VERSION}-{name}" for name in PACKAGES),
+            *(f"qiwe-code-{VERSION}-{name}" for name in PACKAGES),
             *(f"iwe-{VERSION}-{name}-update.tar.gz" for name in PLATFORMS),
             "updates.json", "updates.sig",
         ]
@@ -86,7 +86,7 @@ class PublishReleaseTests(unittest.TestCase):
         result = self.publish()
         self.assertEqual(result.returncode, 0, result.stderr)
         notes = (self.repo / "dist/release-notes.md").read_text()
-        self.assertIn(f"[Release notes](https://iwe-code.ru/docs/release-notes/{VERSION}/)", notes)
+        self.assertIn(f"[Release notes](https://qiwe-code.ru/docs/release-notes/{VERSION}/)", notes)
         self.assertNotIn("/ru/docs/", notes)
         self.assertNotIn("/es/docs/", notes)
 
@@ -114,7 +114,7 @@ class PublishReleaseTests(unittest.TestCase):
         )
 
     def test_missing_package_stops_before_publication(self):
-        (self.repo / "dist" / f"iwe-code-{VERSION}-windows-x86-setup.exe").unlink()
+        (self.repo / "dist" / f"qiwe-code-{VERSION}-windows-x86-setup.exe").unlink()
         self.assertNotEqual(self.publish().returncode, 0)
         self.assertFalse(self.calls.exists())
         self.assertEqual(self.git("ls-remote", "--tags", "origin"), "")

@@ -53,12 +53,17 @@ pub(crate) fn repository_name(remote: &str) -> Option<String> {
 }
 
 pub(crate) fn default_parent() -> PathBuf {
-    if let Some(path) = std::env::var_os("IWE_DATA_DIR") {
-        return PathBuf::from(path).join("IWE Code");
-    }
-    directories::UserDirs::new()
-        .map(|dirs| dirs.home_dir().join("IWE Code"))
-        .unwrap_or_default()
+    let home = crate::infrastructure::paths::override_dir()
+        .or_else(|| directories::UserDirs::new().map(|dirs| dirs.home_dir().to_owned()));
+    home.map(|root| {
+        let old = root.join("IWE Code");
+        if old.is_dir() {
+            old
+        } else {
+            root.join("QIWE Code")
+        }
+    })
+    .unwrap_or_default()
 }
 
 pub(crate) async fn choose_parent(initial: PathBuf) -> Option<PathBuf> {

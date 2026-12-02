@@ -314,7 +314,7 @@ impl WhatsNew {
 
     pub(crate) fn url(&self) -> String {
         format!(
-            "https://iwe-code.ru/docs/release-notes/{}/",
+            "https://qiwe-code.ru/docs/release-notes/{}/",
             Self::ledger_version(&self.version)
         )
     }

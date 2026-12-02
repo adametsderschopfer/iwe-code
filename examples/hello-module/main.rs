@@ -1,4 +1,4 @@
-//! Reference external module for IWE Code.
+//! Reference external module for QIWE Code.
 //!
 //! Build it with `cargo build --release --example hello-module`, place the
 //! binary into `binaries/<target>/hello-module` next to a `manifest.json`

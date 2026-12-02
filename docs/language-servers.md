@@ -1,16 +1,16 @@
 # Code assistance
 
-IWE uses local language servers to analyze editable project files. Language servers communicate
+QIWE uses local language servers to analyze editable project files. Language servers communicate
 through the Language Server Protocol (LSP). The application starts each server when a document first
 needs it. Servers receive unsaved text from open project documents.
 
 ## Project language packages
 
-Open Settings and select Store to install language support. IWE installs each package once in
+Open Settings and select Store to install language support. QIWE installs each package once in
 application data. The store lists the package requirements. Some packages connect to tools that you
 install separately. Others include a signed adapter for a specific framework.
 
-IWE reads package suggestions from the downloaded catalog. It matches them against the existing
+QIWE reads package suggestions from the downloaded catalog. It matches them against the existing
 project file index and declared dependencies. Select a suggestion above the editor to open its store
 entry. The store can disable a package globally or in the current project.
 
@@ -19,7 +19,7 @@ extensions with language identifiers. The nearest matching ancestor selects the 
 directory. A project marker can require a framework dependency in that directory's `package.json`.
 Separate subprojects can run independent sessions.
 
-Packages can cooperate on one document. IWE tries matching routes in descending priority. A
+Packages can cooperate on one document. QIWE tries matching routes in descending priority. A
 definition-only adapter can return an empty result to let the language server handle the symbol. The
 editor combines diagnostics from matching servers. Typing cancels an earlier completion request.
 Changing projects or language packages stops the old sessions. Each server receives open document
@@ -31,7 +31,7 @@ existing local server. For Python, choose a project interpreter when the default
 from your project. The Python profile also detects `.venv` and `venv`. The Vue profile uses the
 TypeScript SDK from the project or its workspace.
 
-On Windows, IWE passes ordinary drive paths to external tools when they refer to the same files.
+On Windows, QIWE passes ordinary drive paths to external tools when they refer to the same files.
 This lets Vue load the project's TypeScript SDK when the editor uses an extended-length project
 path.
 
@@ -53,18 +53,18 @@ requests with `methods` and specify its order with `priority`.
 The server receives options in `initialize`. It receives settings through LSP configuration requests
 and change notifications.
 
-The `requiresNodeModules` list names dependencies the project must install. IWE also checks shared
+The `requiresNodeModules` list names dependencies the project must install. QIWE also checks shared
 dependencies in parent directories within the workspace.
 
-A package can declare `npmPackage` and a compatible `npmVersion` range under `server`. IWE checks
+A package can declare `npmPackage` and a compatible `npmVersion` range under `server`. QIWE checks
 the version when it can identify the installed npm package. A standalone wrapper can hide its
-version. IWE still checks its advertised LSP capabilities after initialization.
+version. QIWE still checks its advertised LSP capabilities after initialization.
 
 ### Runtime verification
 
 The official packages repository provides projects and expected results for each supported stack.
 Prepare its fixtures and install its documented tool versions. Set these environment variables for
-the IWE test process.
+the QIWE test process.
 
 | Variable                     | Value                                                 |
 | ---------------------------- | ----------------------------------------------------- |
@@ -72,7 +72,7 @@ the IWE test process.
 | `IWE_LANGUAGE_PACK_FIXTURES` | Prepared fixture directory containing project folders |
 | `IWE_LANGUAGE_ADAPTER`       | Compiled framework adapter executable                 |
 
-Run these commands from the IWE checkout.
+Run these commands from the QIWE checkout.
 
 ```sh
 cargo test --locked --bin iwe official_language_pack_scenarios -- --ignored
@@ -90,11 +90,13 @@ Escape to dismiss suggestions. Insertion and additional import edits form one un
 application rejects responses for changed document text or cursor positions.
 
 Use Command+B on macOS to open a definition. Use Control+B on Windows and Linux. Change this
-shortcut in Settings, Shortcuts. Multiple definitions appear in a selection list. Code errors appear
-as underlines. Hover over an underline to read the diagnostic.
+shortcut in Settings, Shortcuts. You can also hold Command on macOS or Control on Windows and Linux
+and point at a symbol. A link underline and hand cursor appear when QIWE finds its definition. Click
+the symbol while holding the key to open the definition. Multiple definitions appear in a selection
+list. Code errors have separate underlines. Hover over a diagnostic underline to read its message.
 
 Use Command+Option+L on macOS to format the current document. Use Control+Alt+L on Windows and
-Linux. IWE first searches for a configured project formatter. It otherwise asks the language server
+Linux. QIWE first searches for a configured project formatter. It otherwise asks the language server
 for document formatting. Formatting forms one undo operation and follows normal autosave behavior.
 The application rejects formatting responses after the document changes. Settings, Shortcuts lets
 users change the formatting shortcut.
@@ -122,13 +124,13 @@ line navigation.
 Editable tabs add clipboard commands, undo, redo, and line duplication. **Navigate** offers line
 navigation, definitions, and language-server references for supported symbols. **Code actions**
 provides formatting and semantic renaming for file-local symbols. Renaming asks the language server
-for edits. IWE validates every edit before changing the file. Renaming a symbol that requires
+for edits. QIWE validates every edit before changing the file. Renaming a symbol that requires
 changes elsewhere leaves every file intact and explains the scope. A successful rename forms one
 undo operation. Language actions require a compatible server.
 
 ## Project formatting
 
-IWE searches from the file's directory toward the project root. The nearest formatter configuration
+QIWE searches from the file's directory toward the project root. The nearest formatter configuration
 wins. The formatter reads the unsaved document through standard input. Its output replaces the
 document after validation. The formatter invocation never passes an option to rewrite source files.
 
@@ -143,12 +145,12 @@ document after validation. The formatter invocation never passes an option to re
 At one directory level, Biome takes priority over dprint and Prettier. Ruff takes priority over
 Black. Without configuration, a local Prettier or Biome package can provide defaults for supported
 web documents. PHP and TOML require explicit Prettier configuration for plugins. Biome does not
-capture PHP or TOML files. IWE does not download missing formatters or invoke package-manager
-scripts during formatting. A configured formatter failure stops formatting. IWE does not silently
+capture PHP or TOML files. QIWE does not download missing formatters or invoke package-manager
+scripts during formatting. A configured formatter failure stops formatting. QIWE does not silently
 substitute another tool's rules.
 
 Each formatter resolves its own project options and supported file formats. Prettier also resolves
-its plugins and EditorConfig settings. IWE passes the original document path for this purpose. See
+its plugins and EditorConfig settings. QIWE passes the original document path for this purpose. See
 the [Prettier CLI](https://prettier.io/docs/cli), [Biome CLI](https://biomejs.dev/reference/cli/),
 [Ruff configuration](https://docs.astral.sh/ruff/configuration/), and
 [Black configuration](https://black.readthedocs.io/en/stable/usage_and_configuration/the_basics.html).
@@ -159,12 +161,13 @@ behavior. Pyright does not provide formatting; Python projects need a configured
 installation. ESLint configuration alone does not enable automatic fixes. Formatting does not run
 semantic lint fixes or change imports automatically.
 
-Formatter execution has a 25-second limit. IWE rejects oversized output, unsuccessful processes, and
-unexpected empty output. Normal editor autosave can write an accepted formatting result afterward.
+Formatter execution has a 25-second limit. QIWE rejects oversized output, unsuccessful processes,
+and unexpected empty output. Normal editor autosave can write an accepted formatting result
+afterward.
 
 ## Language programs
 
-Language servers install separately from IWE. The application installer does not bundle language
+Language servers install separately from QIWE. The application installer does not bundle language
 servers or their runtimes. In Settings, Language servers lists the default executable for each
 language. Use **Detect** to search for it or check the selected executable. Use **Choose path** to
 select a local executable. **Automatic** clears a custom path. **Install guide** opens the server
@@ -187,11 +190,11 @@ requires the server's runtime and project dependencies.
 | CSS                              | `vscode-css-language-server`  | `--stdio`         |
 
 Automatic discovery searches PATH first. On macOS it also searches the standard Homebrew folders. It
-then searches the application data directory under `iwe/language-servers/node_modules/.bin` and
-`iwe/language-servers/bin`. It also searches `.cargo/bin` and `go/bin` under the home directory.
-Custom executable paths use the arguments listed above. They do not accept shell commands. Each
-server requires its own runtime and project dependencies. Go and Rust servers need compatible
-language toolchains.
+then searches the application data directory under `language-servers/node_modules/.bin` and
+`language-servers/bin`. It also searches `.cargo/bin` and `go/bin` under the home directory. Custom
+executable paths use the arguments listed above. They do not accept shell commands. Each server
+requires its own runtime and project dependencies. Go and Rust servers need compatible language
+toolchains.
 
 ## Configuration files and Markdown
 
@@ -213,8 +216,8 @@ current document and project templates. Supported templates are `.env.example`, 
 Code assistance applies to local editable files. Remote deployment previews and historical
 comparisons do not start language servers. Server capabilities determine available suggestions and
 definitions. The diagnostics timer runs for supported active documents and when closed documents
-need cleanup. IWE retries failed diagnostics after 30 seconds. Successful program detection restores
-the normal 800-millisecond interval. Missing servers currently produce no suggestions. On Windows,
-IWE resolves supported npm packages to their JavaScript entry points. It runs those entry points
-through `node.exe` without executing command wrappers. Node must exist beside the wrapper or in the
-discovery search paths.
+need cleanup. QIWE retries failed diagnostics after 30 seconds. Successful program detection
+restores the normal 800-millisecond interval. Missing servers currently produce no suggestions. On
+Windows, QIWE resolves supported npm packages to their JavaScript entry points. It runs those entry
+points through `node.exe` without executing command wrappers. Node must exist beside the wrapper or
+in the discovery search paths.

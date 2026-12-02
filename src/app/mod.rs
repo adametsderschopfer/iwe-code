@@ -614,6 +614,7 @@ impl App {
             &mut self.markdown,
         );
         self.dismiss_stale_color_picker();
+        self.dismiss_stale_definition_hover();
         task
     }
 
@@ -855,6 +856,9 @@ impl App {
             Message::WindowModifiers(id, modifiers) => {
                 if self.window_id == Some(id) {
                     self.project_modifiers = modifiers;
+                    if modifiers != keyboard::Modifiers::COMMAND {
+                        self.clear_definition_hover();
+                    }
                 }
                 return self
                     .update_branch_selection(branch_selection::Event::Modifiers(id, modifiers));
@@ -862,6 +866,7 @@ impl App {
             Message::WindowUnfocused(id) => {
                 if self.window_id == Some(id) {
                     self.project_modifiers = keyboard::Modifiers::empty();
+                    self.clear_definition_hover();
                 }
                 if self.windows.settings == Some(id) {
                     self.window_zoom_preview = None;

@@ -157,3 +157,21 @@ async fn metadata_reads_reject_oversized_and_failed_responses() {
         server.await.unwrap();
     }
 }
+
+#[test]
+fn signed_updates_bind_the_qiwe_identity_and_keep_historical_manifests_readable() {
+    let (old, old_signature, public) = signed("2.0.0");
+    assert!(verified_release(&old, &old_signature, "v2.0.0", "linux-x64", &public).is_ok());
+    let signing = SigningKey::from_bytes(&[42; 32]);
+    for (id, allowed) in [("qiwe-code", true), ("other-product", false)] {
+        let mut manifest: serde_json::Value = serde_json::from_slice(&old).unwrap();
+        manifest["application"] = serde_json::json!(id);
+        let bytes = serde_json::to_vec(&manifest).unwrap();
+        let signature = signing.sign(&bytes).to_bytes();
+        assert_eq!(
+            verified_release(&bytes, &signature, "v2.0.0", "linux-x64", &public).is_ok(),
+            allowed
+        );
+        assert!(verified_release(&bytes, &old_signature, "v2.0.0", "linux-x64", &public).is_err());
+    }
+}

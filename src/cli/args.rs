@@ -169,7 +169,8 @@ pub(crate) fn command(i18n: &I18n) -> Command {
     let arguments: &'static str = i18n.text(Key::CliHelpArguments).leak();
     let options: &'static str = i18n.text(Key::CliHelpOptions).leak();
     let commands: &'static str = i18n.text(Key::CliHelpCommands).leak();
-    Command::new("iwe")
+    Command::new("qiwe")
+        .bin_name("qiwe")
         .version(env!("CARGO_PKG_VERSION"))
         .about(i18n.text(Key::CliAbout))
         .help_template(template(i18n))

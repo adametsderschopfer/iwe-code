@@ -41,7 +41,7 @@ Build a consistent, maintainable design system.
 
 ### Application palette
 
-Preserve the neutral appearance of the Iwe theme. Iwe's dark variant remains the default. Follow
+Preserve the neutral appearance of the QIWE theme. QIWE's dark variant remains the default. Follow
 [the window and graphics guide](../architecture.md#window-and-graphics) for current behavior.
 
 | Role       | Color     | Intended use                           |
@@ -53,7 +53,7 @@ Preserve the neutral appearance of the Iwe theme. Iwe's dark variant remains the
 | Secondary  | `#b4b4b4` | Supporting text and secondary elements |
 | Accent     | `#8bb4eb` | Blue interface accents                 |
 
-These values describe the Iwe dark variant. Use `#fafafa` backgrounds and `#f0f0f0` navigation
+These values describe the QIWE dark variant. Use `#fafafa` backgrounds and `#f0f0f0` navigation
 surfaces in the light theme. Resolve semantic colors from the selected theme, including code and
 Canvas content. Preserve document state when appearance changes. Invalidate cached drawing colors
 when the theme changes.

@@ -29,7 +29,7 @@ use std::{
 static DEFAULT: LazyLock<Definition> = LazyLock::new(|| {
     let definition: Definition =
         serde_json::from_str(include_str!("../../../assets/themes/iwe.json"))
-            .expect("The embedded Iwe theme is valid JSON");
+            .expect("The embedded QIWE theme is valid JSON");
     assert!(definition.is_valid());
     assert_eq!(definition.dark.colors.len(), ColorRole::COUNT);
     assert_eq!(definition.light.colors.len(), ColorRole::COUNT);
@@ -120,7 +120,7 @@ impl VariantStyle {
             None if dark => NativeTheme::Dark,
             None => NativeTheme::Light,
             Some(_) => NativeTheme::custom_with_fn(
-                format!("Iwe theme {revision}"),
+                format!("QIWE theme {revision}"),
                 Palette {
                     background: colors[BACKGROUND.0 as usize],
                     text: colors[TEXT.0 as usize],
@@ -238,7 +238,7 @@ impl Theme {
         };
         field(&self.variant().metrics)
             .or_else(|| field(&defaults.metrics))
-            .expect("The embedded Iwe theme defines every metric")
+            .expect("The embedded QIWE theme defines every metric")
     }
 
     pub(crate) fn control_radius(&self) -> f32 {

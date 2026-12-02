@@ -6,37 +6,42 @@ window. Workspace commands use local files. Deployment transfers and connection 
 protocol configured in the profile. Use [MCP](mcp.md) for project file editing, Git inspection, and
 remote text comparison.
 
-`iwe` names the application binary in the examples. On macOS the binary lives inside the application
-bundle. On Windows it is `iwe.exe`. The packaging scripts put it next to the other release files.
+`qiwe` names the application binary in the examples. On macOS the binary lives inside the
+application bundle. On Windows it is `qiwe.exe`. Existing scripts can use the previous `iwe` command
+on all three platforms. The packaging scripts put it next to the other release files.
+
+New distributions include both commands. A standalone file upgraded by 1.6.8 retains its existing
+file name. See
+[upgrading an existing installation](updates.md#updating-an-existing-installation-to-qiwe-code).
 
 ## Commands
 
 The command line starts only when the first argument is not a directory, a file, a deep link, or an
 internal update flag. Those arguments keep their interface behavior.
 
-| Command                                                                                                                                                                                    | Behavior                                                                          |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
-| `iwe open [directory]`                                                                                                                                                                     | Start a fresh interface process. Pass an existing directory to open that project. |
-| `iwe workspace list [--json]`                                                                                                                                                              | Print spaces with their projects.                                                 |
-| `iwe workspace add-project <directory> [--space NAME] [--json]`                                                                                                                            | Add a project directory to a space.                                               |
-| `iwe workspace remove-project <project> [--json]`                                                                                                                                          | Remove a project by directory or exact name.                                      |
-| `iwe deployment list [--json]`                                                                                                                                                             | Print deployment connections, keys, and profiles.                                 |
-| `iwe deployment connection add <name> --host HOST --username NAME [options] [--json]`                                                                                                      | Add a deployment connection.                                                      |
-| `iwe deployment connection set <name> [options] [--json]`                                                                                                                                  | Change the given connection values.                                               |
-| `iwe deployment connection remove <name> [--json]`                                                                                                                                         | Remove an unused connection and its stored secret.                                |
-| `iwe deployment key add <name> <path> [--json]`                                                                                                                                            | Register an SSH key file.                                                         |
-| `iwe deployment key remove <name> [--json]`                                                                                                                                                | Remove an unused key and its stored passphrase.                                   |
-| `iwe deployment profile add <name> --project DIR --connection NAME --root PATH --mapping LOCAL=REMOTE [--mapping LOCAL=REMOTE]... [--exclude PATH]... [--default] [--space NAME] [--json]` | Add a deployment profile.                                                         |
-| `iwe deployment profile set <name> [options] [--json]`                                                                                                                                     | Change the given profile values.                                                  |
-| `iwe deployment profile remove <name> [--space NAME] [--json]`                                                                                                                             | Remove a deployment profile.                                                      |
-| `iwe deployment test <profile> [--space NAME] [--trust-host-key FINGERPRINT] [--json]`                                                                                                     | Check the profile connection.                                                     |
-| `iwe deployment upload <profile> <path> [--space NAME] [--trust-host-key FINGERPRINT] [--json]`                                                                                            | Upload a local file or folder.                                                    |
-| `iwe deployment download <profile> <remote> [--overwrite] [--space NAME] [--trust-host-key FINGERPRINT] [--json]`                                                                          | Download a remote file or folder.                                                 |
-| `iwe deployment list-remote <profile> [directory] [--space NAME] [--trust-host-key FINGERPRINT] [--json]`                                                                                  | List one remote directory.                                                        |
-| `iwe --help`, `iwe -h`                                                                                                                                                                     | Print localized help.                                                             |
-| `iwe --version`, `iwe -V`                                                                                                                                                                  | Print the version, for example `iwe 1.4.0`.                                       |
+| Command                                                                                                                                                                                     | Behavior                                                                          |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `qiwe open [directory]`                                                                                                                                                                     | Start a fresh interface process. Pass an existing directory to open that project. |
+| `qiwe workspace list [--json]`                                                                                                                                                              | Print spaces with their projects.                                                 |
+| `qiwe workspace add-project <directory> [--space NAME] [--json]`                                                                                                                            | Add a project directory to a space.                                               |
+| `qiwe workspace remove-project <project> [--json]`                                                                                                                                          | Remove a project by directory or exact name.                                      |
+| `qiwe deployment list [--json]`                                                                                                                                                             | Print deployment connections, keys, and profiles.                                 |
+| `qiwe deployment connection add <name> --host HOST --username NAME [options] [--json]`                                                                                                      | Add a deployment connection.                                                      |
+| `qiwe deployment connection set <name> [options] [--json]`                                                                                                                                  | Change the given connection values.                                               |
+| `qiwe deployment connection remove <name> [--json]`                                                                                                                                         | Remove an unused connection and its stored secret.                                |
+| `qiwe deployment key add <name> <path> [--json]`                                                                                                                                            | Register an SSH key file.                                                         |
+| `qiwe deployment key remove <name> [--json]`                                                                                                                                                | Remove an unused key and its stored passphrase.                                   |
+| `qiwe deployment profile add <name> --project DIR --connection NAME --root PATH --mapping LOCAL=REMOTE [--mapping LOCAL=REMOTE]... [--exclude PATH]... [--default] [--space NAME] [--json]` | Add a deployment profile.                                                         |
+| `qiwe deployment profile set <name> [options] [--json]`                                                                                                                                     | Change the given profile values.                                                  |
+| `qiwe deployment profile remove <name> [--space NAME] [--json]`                                                                                                                             | Remove a deployment profile.                                                      |
+| `qiwe deployment test <profile> [--space NAME] [--trust-host-key FINGERPRINT] [--json]`                                                                                                     | Check the profile connection.                                                     |
+| `qiwe deployment upload <profile> <path> [--space NAME] [--trust-host-key FINGERPRINT] [--json]`                                                                                            | Upload a local file or folder.                                                    |
+| `qiwe deployment download <profile> <remote> [--overwrite] [--space NAME] [--trust-host-key FINGERPRINT] [--json]`                                                                          | Download a remote file or folder.                                                 |
+| `qiwe deployment list-remote <profile> [directory] [--space NAME] [--trust-host-key FINGERPRINT] [--json]`                                                                                  | List one remote directory.                                                        |
+| `qiwe --help`, `qiwe -h`                                                                                                                                                                    | Print localized help.                                                             |
+| `qiwe --version`, `qiwe -V`                                                                                                                                                                 | Print the version, in the form `qiwe MAJOR.MINOR.PATCH`.                          |
 
-`iwe open` always starts a new interface process. Running instances receive nothing, because the
+`qiwe open` always starts a new interface process. Running instances receive nothing, because the
 command line exits before the request-forwarding path.
 
 `workspace add-project` accepts an existing directory. Without `--space`, the project goes to the
@@ -51,7 +56,7 @@ Unknown commands and options produce an error. They no longer fall through to th
 
 ### Deployment commands
 
-Use `--help` after any command to see its arguments, for example `iwe deployment profile set
+Use `--help` after any command to see its arguments, for example `qiwe deployment profile set
 --help`.
 
 Connection add and set accept `--host`, `--username`, `--protocol`, `--port`, `--auth`, `--key`, and
@@ -180,13 +185,13 @@ path, "entries": [{"name": name, "path": path, "kind": "file", "size": size}]}` 
 
 ## Storage and language
 
-The commands read and write the same `workspace.json` file as the interface. `IWE_DATA_DIR`
+The commands read and write the same `workspace.json` file as the interface. `QIWE_DATA_DIR`
 overrides its location, as described in [workspace behavior](workspace.md). Close the application
 before changing the workspace from the command line. Both processes save without locking, so a
 concurrent interface save would overwrite command-line changes.
 
-Command output and help text use English by default. Set `IWE_LANG` to choose Russian or Spanish.
-Unsupported languages fall back to English.
+Command output and help text use English by default. Set `QIWE_LANG` to choose Russian or Spanish.
+Older configurations can use `IWE_LANG`. Unsupported languages fall back to English.
 
 ## Implementation
 
@@ -207,4 +212,4 @@ Space and project changes use the pure `Workspace` operations in `domain`, inclu
 removal deletes the stored secret file, which the interface currently keeps.
 
 Unit tests sit in `src/cli/tests.rs` and `src/domain/workspace/tests.rs`. The integration test
-`tests/cli.rs` runs the real binary against an isolated `IWE_DATA_DIR` and never touches user data.
+`tests/cli.rs` runs the real binary against an isolated `QIWE_DATA_DIR` and never touches user data.

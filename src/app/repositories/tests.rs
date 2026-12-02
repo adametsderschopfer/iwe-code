@@ -224,7 +224,7 @@ fn grouped_branches_changes_and_commit_badges_show_both_repositories() {
         }
         assert!(badge_widths[0] > badge_widths[1]);
         if language == Language::Russian
-            && let Some(output) = std::env::var_os("IWE_RENDER_DIR").map(PathBuf::from)
+            && let Some(output) = crate::infrastructure::paths::render_dir().map(PathBuf::from)
         {
             for (theme, suffix) in [(Theme::Dark, "dark"), (Theme::Light, "light")] {
                 ui.snapshot(&theme)

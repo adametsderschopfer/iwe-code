@@ -74,7 +74,7 @@ Test each interface at two levels:
 - Unit tests in adjacent `tests.rs` files.
 - Integration tests under root `tests/` that run the real binary.
 
-Integration tests use an isolated `IWE_DATA_DIR`. They never touch the user's data directory.
+Integration tests use an isolated `QIWE_DATA_DIR`. They never touch the user's data directory.
 
 Verify the interfaces on macOS locally. Windows and Linux verification runs in the release CI
 matrix. macOS open events need the released bundle. The development binary accepts command-line

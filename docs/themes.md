@@ -3,18 +3,18 @@
 Open **Settings → General** and choose a theme. Use **Appearance** to switch between its dark and
 light variants. The application keeps your theme and appearance choices after restart.
 
-Iwe is the default theme. Islands adds a cooler palette, rounded controls, and JetBrains Mono. Its
+QIWE is the default theme. Islands adds a cooler palette, rounded controls, and JetBrains Mono. Its
 two variants draw inspiration from WebStorm's default Islands themes.
 [WebStorm themes](https://www.jetbrains.com/help/webstorm/user-interface-themes.html).
 
 Use the [package store](package-store.md) to find and install published themes. Choose **Import
 theme** to install a local JSON file. The application copies the file and applies the theme
 immediately. You can move or delete the source file after import. Import a file with the same theme
-ID to update an installed theme. Choose **Iwe** to return to the default theme.
+ID to update an installed theme. Choose **QIWE** to return to the default theme.
 
-IWE keeps imported files under `themes/` and store packages under `store/packages/` in its
+QIWE keeps imported files under `themes/` and store packages under `store/packages/` in its
 configuration directory. Each external theme has one installation source. Use that source for
-updates. If an installed file is missing or invalid, the application uses Iwe.
+updates. If an installed file is missing or invalid, the application uses QIWE.
 
 ## File format
 
@@ -22,7 +22,7 @@ Each file declares version `1`, an `id`, a display `name`, and both appearance v
 with a lowercase letter. Use lowercase letters, digits, and hyphens. The bundled themes use `iwe`
 and `iwe-islands`.
 
-Each variant inherits omitted values from the matching Iwe variant. Colors use opaque `#RRGGBB`
+Each variant inherits omitted values from the matching QIWE variant. Colors use opaque `#RRGGBB`
 values. Windows stay opaque. Each file can occupy up to 256 KiB. You can install up to 24 external
 themes.
 
@@ -62,11 +62,11 @@ themes.
 }
 ```
 
-[The Iwe theme file](../assets/themes/iwe.json) lists every color role and metric. Color roles cover
-the workspace, editor, Markdown, Git changes, pipelines, file icons, and terminal colors. The shell
-can also send explicit colors to the terminal.
+[The QIWE theme file](../assets/themes/iwe.json) lists every color role and metric. Color roles
+cover the workspace, editor, Markdown, Git changes, pipelines, file icons, and terminal colors. The
+shell can also send explicit colors to the terminal.
 
-Use an installed font family name, a font bundled with Iwe, or a generic family such as
+Use an installed font family name, a font bundled with QIWE, or a generic family such as
 `sans-serif`, `serif`, or `monospace`. A font can also declare a `default` family with optional
 `macos`, `windows`, and `linux` alternatives. Select **Theme default** in Code or Terminal to use
 that area's theme font.

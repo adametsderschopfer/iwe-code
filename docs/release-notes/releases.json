@@ -6,7 +6,7 @@
     "tags": [
       "0.0.1"
     ],
-    "source": "d90f9712201afa1f527fb89ba928dc4569783bbb",
+    "source": "2251ba61691b1fdfdbc9e11f267efcf4a14b3505",
     "items": [
       {
         "id": "initial-workspaces",
@@ -41,7 +41,7 @@
     "tags": [
       "0.1.1"
     ],
-    "source": "bc0443872c18988c77843f67bcf0d43b2621e468",
+    "source": "0591a64b10cfcc8fbb4bf57637909f1b397fbdca",
     "items": [
       {
         "id": "workspace-comparisons",
@@ -64,7 +64,7 @@
     "tags": [
       "0.1.2"
     ],
-    "source": "8d3b50e71eff89dfd844fdf5f06d174983d5bf1e",
+    "source": "837744b6cd0689edf14cca18b86f5d38507bb539",
     "items": [
       {
         "id": "pipeline-overview",
@@ -4221,6 +4221,74 @@
         "sources": [
           ".github/scripts/test-windows-installer.ps1",
           ".github/scripts/remove-installer-test-profile.ps1"
+        ]
+      }
+    ]
+  },
+  {
+    "version": "1.6.9",
+    "status": "released",
+    "publishedAt": "2026-12-02T16:46:23Z",
+    "tags": [
+      "v1.6.9"
+    ],
+    "source": "8df78f4a80173ac85e621be5a737be56762c4a6d",
+    "items": [
+      {
+        "id": "native-package-store-browsing",
+        "category": "changed",
+        "text": {
+          "en": "Browse packages with recognizable icons and filter installed packages. Expand a package to manage it or review its dependencies.",
+          "ru": "Находите пакеты по значкам и фильтруйте установленные пакеты. Раскройте карточку для управления пакетом и просмотра зависимостей.",
+          "es": "Busca paquetes por sus iconos y filtra los instalados. Abre los detalles para administrar un paquete y consultar sus dependencias."
+        },
+        "sources": [
+          "src/ui/store/mod.rs",
+          "docs/package-store.md"
+        ]
+      },
+      {
+        "id": "modifier-click-definition-links",
+        "category": "added",
+        "text": {
+          "en": "Hold Command on macOS or Control on Windows and Linux to underline a symbol with a definition. Click it to open the definition.",
+          "ru": "Удерживайте Command в macOS или Control в Windows и Linux. Редактор подчеркнёт символ с доступным определением. Нажмите на символ, чтобы открыть определение.",
+          "es": "Mantén pulsado Comando en macOS o Control en Windows y Linux. El editor subraya los símbolos con una definición disponible. Haz clic para abrirla."
+        },
+        "sources": [
+          "src/ui/editor/link.rs",
+          "src/app/editor/definition.rs"
+        ]
+      },
+      {
+        "id": "qiwe-code-identity",
+        "category": "changed",
+        "text": {
+          "en": "IWE Code is now QIWE Code. Look for the orange kiwi icon on your desktop and in installers. Find downloads and guides at qiwe-code.ru.",
+          "ru": "Редактор IWE Code сменил название на QIWE Code. Новый значок на рабочем столе и в установщике изображает оранжевую птицу киви. Загрузки и руководства доступны на qiwe-code.ru.",
+          "es": "IWE Code ahora se llama QIWE Code. Busca el icono del kiwi naranja en el escritorio y en los instaladores. Encuentra las descargas y las guías en qiwe-code.ru."
+        },
+        "sources": [
+          "Cargo.toml",
+          "docs/website.md",
+          "assets/icon.png",
+          ".github/scripts/package-release.sh"
+        ]
+      },
+      {
+        "id": "verify-both-macos-launchers",
+        "category": "maintenance",
+        "platforms": [
+          "macos"
+        ],
+        "text": {
+          "en": "The macOS release checks the signatures of both the new and previous commands inside the application.",
+          "ru": "При подготовке выпуска для macOS сборка проверяет подписи новой и прежней команд внутри приложения.",
+          "es": "La publicación para macOS comprueba las firmas de los comandos nuevo y anterior dentro de la aplicación."
+        },
+        "sources": [
+          ".github/scripts/sign-macos.sh",
+          ".github/scripts/tests/test_macos_signing.py"
         ]
       }
     ]

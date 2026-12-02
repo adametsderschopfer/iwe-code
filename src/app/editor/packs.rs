@@ -164,6 +164,9 @@ impl App {
                 Task::none()
             }
             Event::OpenSuggested(id) => {
+                self.store.installed_only = false;
+                self.store.expanded = None;
+                self.store.confirm_remove = false;
                 self.store.query = id;
                 self.store.category = Some(crate::domain::store::Kind::Language);
                 Task::batch([

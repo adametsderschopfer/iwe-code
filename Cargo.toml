@@ -1,13 +1,13 @@
 [package]
-name = "iwe"
-version = "1.6.8"
+name = "qiwe"
+version = "1.6.9"
 edition = "2024"
 rust-version = "1.90"
 description = "A native workspace for projects, source code, Git history, and pipelines"
 license = "Apache-2.0"
-repository = "https://github.com/iwe-code/iwe-code"
+repository = "https://github.com/qiwe-code/qiwe-code"
 publish = false
-default-run = "iwe"
+default-run = "qiwe"
 
 [dependencies]
 regex = "1"

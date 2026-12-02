@@ -153,7 +153,8 @@ impl App {
                             &path,
                             &snapshot,
                             position,
-                            crate::infrastructure::language_server::service::Query::Completion(
+                            crate::infrastructure::language_server::service::Query::Cancellable(
+                                "textDocument/completion",
                                 cancel,
                             ),
                         )

@@ -180,7 +180,7 @@ fn deployment_transfer_errors_name_the_untrusted_fingerprint() {
     assert!(message.contains("--trust-host-key"), "{message}");
     assert_eq!(
         deployment_transfer_message(DeploymentError::Connection),
-        "IWE Code could not connect to the deployment server. Check that the server is reachable and the connection settings are current."
+        "QIWE Code could not connect to the deployment server. Check that the server is reachable and the connection settings are current."
     );
 }
 

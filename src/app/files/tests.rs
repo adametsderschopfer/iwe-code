@@ -76,7 +76,7 @@ fn project_contents_stay_visible_without_a_collapsible_root() {
         let mut ui = iced_test::Simulator::with_size(settings(), (1080., 720.), app.view());
         let child = ui.find("main.rs").unwrap().visible_bounds().unwrap();
         assert_eq!(child.x - source.x, 20.);
-        if let Some(output) = std::env::var_os("IWE_RENDER_DIR").map(PathBuf::from) {
+        if let Some(output) = crate::infrastructure::paths::render_dir().map(PathBuf::from) {
             ui.snapshot(&iced::Theme::Dark)
                 .unwrap()
                 .matches_image(output.join(format!("project-contents-{suffix}")))
@@ -222,7 +222,7 @@ fn cached_tree_has_no_loading_label_in_any_language() {
         );
         assert!(ui.find("main.rs").is_ok());
         assert!(ui.find(app.i18n.text(Key::Loading)).is_err());
-        if let Some(output) = std::env::var_os("IWE_RENDER_DIR").map(PathBuf::from) {
+        if let Some(output) = crate::infrastructure::paths::render_dir().map(PathBuf::from) {
             let suffix = match language {
                 Language::English => "en",
                 Language::Russian => "ru",
@@ -278,7 +278,7 @@ fn file_tree_centers_names_inside_each_row() {
         assert!((row.height - 24.).abs() < 0.001);
         assert!((label.center_y() - row.center_y()).abs() < 0.1);
     }
-    if let Some(output) = std::env::var_os("IWE_RENDER_DIR").map(PathBuf::from) {
+    if let Some(output) = crate::infrastructure::paths::render_dir().map(PathBuf::from) {
         ui.snapshot(&iced::Theme::Dark)
             .unwrap()
             .matches_image(output.join("tree-centered"))

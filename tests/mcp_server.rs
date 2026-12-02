@@ -20,7 +20,7 @@ struct Server {
 
 impl Server {
     fn start(data_dir: &Path) -> Server {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_iwe"))
+        let mut child = Command::new(env!("CARGO_BIN_EXE_qiwe"))
             .arg("--mcp")
             .env("IWE_DATA_DIR", data_dir)
             .stdin(Stdio::piped())
@@ -329,13 +329,13 @@ fn deployment_reads_report_unknown_profiles_and_unreachable_servers() {
         "deployment_read_remote",
         json!({"profile": "production", "path": "/var/www/readme.md"}),
     );
-    assert!(error.contains("IWE Code could not connect"), "{error}");
+    assert!(error.contains("QIWE Code could not connect"), "{error}");
 
     let error = server.tool_error(
         "deployment_compare",
         json!({"profile": "production", "path": "src/main.rs"}),
     );
-    assert!(error.contains("IWE Code could not connect"), "{error}");
+    assert!(error.contains("QIWE Code could not connect"), "{error}");
 }
 
 #[test]
@@ -347,7 +347,7 @@ fn completes_the_handshake_and_lists_tools() {
     let result = response.get("result").expect("an initialize result");
     assert_eq!(result.get("protocolVersion"), Some(&json!("2025-06-18")));
     assert!(result["capabilities"].get("tools").is_some());
-    assert_eq!(result["serverInfo"].get("name"), Some(&json!("iwe")));
+    assert_eq!(result["serverInfo"].get("name"), Some(&json!("qiwe")));
     assert!(
         result["serverInfo"]["version"]
             .as_str()

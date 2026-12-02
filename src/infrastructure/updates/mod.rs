@@ -14,8 +14,8 @@ use std::{sync::Arc, time::Duration};
 use tokio::io::AsyncWriteExt;
 
 pub(crate) use install::{Prepared, install_and_exit, startup};
-const REPOSITORY: &str = "https://github.com/iwe-code/iwe-code";
-const RELEASES: &str = "https://api.github.com/repos/iwe-code/iwe-code/releases";
+const REPOSITORY: &str = "https://github.com/qiwe-code/qiwe-code";
+const RELEASES: &str = "https://api.github.com/repos/qiwe-code/qiwe-code/releases";
 const MAX_PACKAGE: u64 = 512 * 1024 * 1024;
 const PUBLIC_KEY: &[u8; 32] = include_bytes!("../../../assets/update-public-key.bin");
 
@@ -36,6 +36,7 @@ struct Latest {
 }
 #[derive(Deserialize)]
 struct Manifest {
+    application: Option<String>,
     version: String,
     assets: Vec<Asset>,
 }
@@ -63,7 +64,7 @@ fn client() -> Result<Client, Error> {
         .https_only(true)
         .connect_timeout(Duration::from_secs(10))
         .timeout(Duration::from_secs(300))
-        .user_agent(concat!("IWE-Code/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("QIWE-Code/", env!("CARGO_PKG_VERSION")))
         .redirect(redirect::Policy::custom(|attempt| {
             if attempt.previous().len() < 5 && allowed_url(attempt.url()) {
                 attempt.follow()
@@ -265,7 +266,11 @@ fn verified_release(
         .iter()
         .map(|asset| asset.name.as_str())
         .collect();
-    if manifest.version != version
+    if manifest
+        .application
+        .as_deref()
+        .is_some_and(|id| id != "qiwe-code")
+        || manifest.version != version
         || manifest.assets.len() != expected.len()
         || names.len() != expected.len()
         || expected.iter().any(|platform| {

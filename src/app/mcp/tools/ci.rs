@@ -158,11 +158,11 @@ fn stage_status(status: Status) -> &'static str {
 
 fn ci_error(error: Failure) -> String {
     match error {
-        Failure::AuthExpired | Failure::InvalidToken => "The CI account has expired. Reconnect it in IWE Code.",
-        Failure::Credentials => "IWE Code could not read the saved CI account.",
-        Failure::Access | Failure::PermissionDenied => "The CI provider denied access. Check the account and repository permissions in IWE Code.",
+        Failure::AuthExpired | Failure::InvalidToken => "The CI account has expired. Reconnect it in QIWE Code.",
+        Failure::Credentials => "QIWE Code could not read the saved CI account.",
+        Failure::Access | Failure::PermissionDenied => "The CI provider denied access. Check the account and repository permissions in QIWE Code.",
         Failure::RateLimited => "The CI provider is limiting requests. Try again later.",
         Failure::TooLarge => "The CI response exceeds the supported size limit.",
-        _ => "IWE Code could not read the CI data from the provider.",
+        _ => "QIWE Code could not read the CI data from the provider.",
     }.to_owned()
 }

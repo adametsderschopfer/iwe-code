@@ -100,3 +100,18 @@ fn open_text_produces_a_parsed_link() {
     let text = Link::open_text(Path::new(&path));
     assert_eq!(Link::parse(&text), Some(Link::Open(PathBuf::from(path))));
 }
+
+#[test]
+fn both_application_schemes_and_local_desktop_file_urls_preserve_special_characters() {
+    let path = PathBuf::from(format!("{ROOT}/notes with # and %.md"));
+    let link = Link::open_text(&path);
+    assert!(link.starts_with("qiwe://open?"));
+    for value in [
+        link.clone(),
+        link.replacen("qiwe:", "iwe:", 1),
+        url::Url::from_file_path(&path).unwrap().to_string(),
+    ] {
+        assert_eq!(Link::parse(&value), Some(Link::Open(path.clone())));
+    }
+    assert!(Link::parse("file://remote.example/private").is_none());
+}

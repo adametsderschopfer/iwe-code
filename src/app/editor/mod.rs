@@ -13,7 +13,7 @@ const AUTOSAVE_DELAY: Duration = Duration::from_millis(800);
 
 pub(crate) mod color;
 mod completion;
-mod definition;
+pub(crate) mod definition;
 mod diagnostics;
 mod formatting;
 mod loading;
@@ -70,6 +70,9 @@ pub(crate) struct State {
     pub diagnostics: Option<diagnostics::Report>,
     diagnostics_busy: bool,
     pub definitions: Vec<definition::Definition>,
+    definition_hover: Option<definition::Hover>,
+    definition_revision: u64,
+    definition_click: Option<(u64, u64)>,
     definition_target: Option<(u64, u64, definition::Definition)>,
     completion_revision: u64,
     completion_cancel: Option<tokio_util::sync::CancellationToken>,
@@ -123,11 +126,13 @@ pub(crate) enum Event {
     RefreshDiagnostics,
     Diagnostics(diagnostics::Report),
     Definition,
+    PointAtDefinition(u64, Option<definition::Symbol>),
+    ClickDefinition(u64, definition::Symbol),
     Definitions(
         u64,
         u64,
         Arc<String>,
-        text_editor::Position,
+        definition::Origin,
         Result<Vec<definition::Definition>, Key>,
     ),
     OpenDefinition(usize),
@@ -575,28 +580,14 @@ impl App {
             }
             Event::Definition => return self.request_locations(false),
             Event::OpenDefinition(index) => return self.open_definition(index),
-            Event::Definitions(generation, tab, text, cursor, definitions) => {
-                if self.generation == generation
-                    && self.preview().id == tab
-                    && self.editor_buffer().is_some_and(|buffer| {
-                        buffer.document.text == text && buffer.content.cursor().position == cursor
-                    })
-                {
-                    match definitions {
-                        Err(key) => {
-                            self.notifications.error(key, None);
-                            return Task::none();
-                        }
-                        Ok(found) if found.is_empty() => {
-                            self.notifications.success(Key::EditorNoLocations, None);
-                            return Task::none();
-                        }
-                        Ok(found) => self.editor.definitions = found,
-                    }
-                    if self.editor.definitions.len() == 1 {
-                        return self.open_definition(0);
-                    }
-                }
+            Event::PointAtDefinition(tab, symbol) => {
+                return self.point_at_definition(tab, symbol, false);
+            }
+            Event::ClickDefinition(tab, symbol) => {
+                return self.point_at_definition(tab, Some(symbol), true);
+            }
+            Event::Definitions(generation, tab, text, origin, definitions) => {
+                return self.receive_definitions(generation, tab, text, origin, definitions);
             }
             Event::AcceptCompletion(index) => return self.accept_completion(index),
             Event::DismissCompletion => {

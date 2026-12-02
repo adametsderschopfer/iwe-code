@@ -327,7 +327,7 @@ fn long_branch_and_folder_names_remain_on_one_line() {
             }
             previous = Some(bounds);
         }
-        if let Some(output) = std::env::var_os("IWE_RENDER_DIR").map(PathBuf::from) {
+        if let Some(output) = crate::infrastructure::paths::render_dir().map(PathBuf::from) {
             ui.snapshot(&iced::Theme::Dark)
                 .unwrap()
                 .matches_image(output.join(format!("single-line-branches-{width}")))
@@ -418,7 +418,7 @@ fn branch_toolbar_and_scrollbar_fit_the_minimum_pane_width() {
             assert!(bounds.y > previous.y + previous.height);
             previous = bounds;
         }
-        if let Some(output) = std::env::var_os("IWE_RENDER_DIR").map(PathBuf::from) {
+        if let Some(output) = crate::infrastructure::paths::render_dir().map(PathBuf::from) {
             ui.snapshot(&app.theme())
                 .unwrap()
                 .matches_image(output.join(format!("branch-toolbar-minimum-{appearance:?}")))
@@ -530,7 +530,7 @@ fn branch_context_actions_and_translated_dialogs_fit_and_block_background_clicks
             "Current branch deletion must remain disabled"
         );
         let mut ui = iced_test::Simulator::with_size(settings(), (1080., 720.), app.view());
-        if let Some(output) = std::env::var_os("IWE_RENDER_DIR").map(PathBuf::from) {
+        if let Some(output) = crate::infrastructure::paths::render_dir().map(PathBuf::from) {
             ui.snapshot(&iced::Theme::Dark)
                 .unwrap()
                 .matches_image(output.join(format!("branch-menu-{suffix}")))
@@ -585,7 +585,7 @@ fn branch_context_actions_and_translated_dialogs_fit_and_block_background_clicks
                     && bounds.y >= 0.
                     && bounds.y + bounds.height <= 720.
             );
-            if let Some(output) = std::env::var_os("IWE_RENDER_DIR").map(PathBuf::from) {
+            if let Some(output) = crate::infrastructure::paths::render_dir().map(PathBuf::from) {
                 ui.snapshot(&iced::Theme::Dark)
                     .unwrap()
                     .matches_image(output.join(format!("git-{action:?}-{suffix}")))

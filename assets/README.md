@@ -1,24 +1,23 @@
 # Application icon
 
-The icon was generated with the built-in image generation tool. The original transparent PNG remains
-in `icon.png`. macOS ImageIO and `iconutil` produced the platform formats without changing the
-artwork.
+QIWE Code uses an orange kiwi with a code prompt. The transparent 1024 × 1024 RGBA master is
+`icon.png`. The repository README, Windows installer and Linux archive use this master.
 
-- `icon.icns`: macOS application bundle.
-- `icon.ico`: Windows executable resource.
-- `window-icon.png`: embedded Windows and X11 window icon.
-- `iwe.desktop`: Linux desktop entry. Install `iwe.png` under the user's icon directory.
+Run `python3 assets/generate-icons.py` on macOS after replacing the master. The script uses the
+system tools `sips` and `iconutil` to build the platform images.
 
-The `icon.iconset` directory contains the source resolutions for `iconutil`.
+| File                 | Consumer                                                                    |
+| -------------------- | --------------------------------------------------------------------------- |
+| `icon.iconset/*.png` | macOS standard and Retina icons from 16 to 1024 pixels                      |
+| `icon.icns`          | macOS application bundle                                                    |
+| `icon.ico`           | Windows executable and installer, at 16, 24, 32, 48, 64, 128 and 256 pixels |
+| `window-icon.png`    | Windows and X11 window icons at 128 pixels                                  |
+| `icon-256.png`       | Linux Debian and AppImage desktop icons at 256 pixels                       |
+
+The Linux desktop entry uses the icon name `qiwe`. Linux packages retain the `iwe.png` alias.
 
 `update-public-key.bin` contains the Ed25519 public key for application updates. The private key
 remains outside the repository. See [release signing](../docs/updates.md#release-signing).
-
-## Generation prompt
-
-```text
-Use case: logo-brand. Asset type: a single production application icon for IWE Code, a native desktop workspace for projects, files, Git history and CI jobs. Create an original, highly legible geometric mark suggesting neatly joined workspace panels and a subtle abstract W. Premium restrained developer-tool aesthetic, front-facing flat composition with very subtle depth, no perspective mockup. Palette belongs to a charcoal desktop interface with muted ice-blue accent. A dark graphite rounded-square macOS-style tile, crisp pale-blue and off-white mark centered inside, generous balanced inner margin, very slight soft edge lighting. The tile occupies about 84 percent of a square 1024 by 1024 canvas; the area outside the rounded tile must be truly transparent. The mark must stay recognizable at 16px and 32px, with broad clean shapes, no tiny details. No words, no letters outside the abstract symbol, no watermark, no other icons, no grid of variants, no background scene, no green ChatGPT knot, no JetBrains branding.
-```
 
 ## Bundled editor fonts
 

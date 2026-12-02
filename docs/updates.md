@@ -1,6 +1,6 @@
 # Application updates
 
-IWE Code checks GitHub Releases at startup and once per hour while running. Returning to the window
+QIWE Code checks GitHub Releases at startup and once per hour while running. Returning to the window
 also checks when at least 15 minutes have passed since the last attempt. Failed checks become
 eligible for another automatic attempt after 15 minutes. A lightweight local timer evaluates
 eligibility once per minute. It does not send a network request every minute. Wall-clock timestamps
@@ -13,7 +13,7 @@ Automatic checks continue while a version is available to download. Checks pause
 while a downloaded package is ready or installing. Open **Settings → About** to check manually
 without the automatic cooldown. Duplicate checks cannot overlap.
 
-When IWE Code finds an update, it shows a dialog with the current version, new version, and release
+When QIWE Code finds an update, it shows a dialog with the current version, new version, and release
 notes. The dialog shows the English notes published on GitHub. Choose **Later** to dismiss the
 dialog for that version until the next launch. Select the update icon to the right of **Settings**
 to reopen it.
@@ -21,7 +21,7 @@ to reopen it.
 Choose **Download update** to download the package for the current operating system and processor.
 Select **Install and restart after download** to start installation when the download finishes.
 Choosing **Later** during download cancels automatic installation and lets the download finish.
-Choose **Install and restart** when the package is ready. IWE Code saves workspace settings before
+Choose **Install and restart** when the package is ready. QIWE Code saves workspace settings before
 starting installation. A failed save keeps the window open and stops installation. Installation
 never requests administrator access. The installation directory must be writable by the current
 user.
@@ -31,14 +31,14 @@ can receive future updates. Older versions do not acquire an updater automatical
 binaries cannot install updates. macOS development runs outside an application bundle also cannot
 install updates.
 
-After a successful in-app update, IWE Code shows the installed version and its release notes. The
+After a successful in-app update, QIWE Code shows the installed version and its release notes. The
 window uses your application language. Choose **Continue** or press Escape to dismiss it. The
 package includes these notes, so the window also works offline.
 
 ## Package verification
 
 The fixed update source is
-[the IWE Code release repository](https://github.com/iwe-code/iwe-code/releases). The updater
+[the QIWE Code release repository](https://github.com/qiwe-code/qiwe-code/releases). The updater
 accepts HTTPS redirects only to GitHub API, release, and asset hosts. It never forwards provider
 credentials. Metadata reads have size limits and a 45-second combined deadline. Downloads have a
 five-minute deadline and a 512 MiB maximum.
@@ -50,6 +50,21 @@ identifies each package's version, platform, byte size, and SHA-256 digest. The 
 package bytes before extraction and repeats verification immediately before installation. Archives
 may contain only regular files and directories beneath the expected application root. Extraction
 rejects links, path traversal, duplicate paths, excess entries, and oversized expanded content.
+
+## Updating an existing installation to QIWE Code
+
+Version 1.6.8 checks `iwe-code/iwe-code` on GitHub. Keep GitHub's redirects for the release listing
+and downloads active. Reusing that repository name can remove those redirects. New installations
+check `qiwe-code/qiwe-code`. Both clients use the same update public key. Update archives retain
+their original `iwe-…-update.tar.gz` names and internal paths for installed clients.
+
+The previous updater verifies the signed archive and installs QIWE Code in the existing location. On
+macOS it replaces the whole application bundle. The updated bundle includes both executable names.
+On Windows and Linux, the older updater replaces a single executable under its existing name. An
+updated standalone copy can therefore start as `iwe` or `iwe.exe` and display QIWE Code. Install the
+current distribution to add the `qiwe` command alongside the previous name. The editor reuses the
+existing workspace profile. If version 1.6.8 cannot refresh the package store, update the editor.
+QIWE Code loads the catalog from the renamed organization.
 
 ## Installation and recovery
 

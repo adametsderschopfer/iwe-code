@@ -385,7 +385,7 @@ fn view_for(app: &App, deployment: Option<bool>) -> Element<'_, Message> {
     .width(theme::SETTINGS_SIDEBAR_WIDTH)
     .height(Length::Fill)
     .style(theme::sidebar);
-    let body: Element<'_, Message> = if deployment.is_some() {
+    let body: Element<'_, Message> = if deployment.is_some() || selected == SettingsTab::Store {
         container(section)
             .id("settings-content")
             .height(Length::Fill)
@@ -436,10 +436,20 @@ fn view_for(app: &App, deployment: Option<bool>) -> Element<'_, Message> {
         let dismiss = window.map_or(Message::Navigate(crate::app::Navigation::Projects), |id| {
             Message::WindowShortcut(id, Box::new(Message::DismissDialog))
         });
+        let dismiss = if selected == SettingsTab::Store
+            && let Some(id) = &app.store.expanded
+        {
+            Message::Store(crate::app::store::Event::Details(id.clone()))
+        } else {
+            dismiss
+        };
         crate::ui::context_menu::dismiss_on_escape(base, dismiss)
     } else {
         base
     };
+    if selected == SettingsTab::Store && !app.store.pending.is_empty() {
+        return crate::ui::store::review(app, base);
+    }
     if deployment.is_some_and(|connections| app.modules.deployment.has_settings_dialog(connections))
         && let Some(dialog) = crate::modules::deployment::settings_dialog(
             &app.modules.deployment,

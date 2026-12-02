@@ -13,20 +13,20 @@ fn run(arguments: &[&str], data_dir: &Path) -> (i32, String, String) {
 }
 
 fn spawn(arguments: &[&str], data_dir: &Path) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_iwe"))
+    Command::new(env!("CARGO_BIN_EXE_qiwe"))
         .args(arguments)
-        .env("IWE_DATA_DIR", data_dir)
-        .env("IWE_LANG", "en")
+        .env("QIWE_DATA_DIR", data_dir)
+        .env("QIWE_LANG", "en")
         .output()
         .unwrap()
 }
 
 fn run_with_stdin(arguments: &[&str], data_dir: &Path, input: &str) -> (i32, String, String) {
     use std::io::Write as _;
-    let mut child = Command::new(env!("CARGO_BIN_EXE_iwe"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_qiwe"))
         .args(arguments)
-        .env("IWE_DATA_DIR", data_dir)
-        .env("IWE_LANG", "en")
+        .env("QIWE_DATA_DIR", data_dir)
+        .env("QIWE_LANG", "en")
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
@@ -57,7 +57,33 @@ fn version_prints_the_application_version() {
     let data = tempfile::tempdir().unwrap();
     let (code, stdout, _) = run(&["--version"], data.path());
     assert_eq!(code, 0);
-    assert!(stdout.starts_with("iwe "));
+    assert_eq!(stdout.trim(), format!("qiwe {}", env!("CARGO_PKG_VERSION")));
+}
+
+#[test]
+fn previous_binary_and_environment_still_open_the_same_workspace() {
+    let profile = tempfile::tempdir().unwrap();
+    let project = project_directory(profile.path());
+    let output = Command::new(env!("CARGO_BIN_EXE_iwe"))
+        .args(["workspace", "add-project"])
+        .arg(&project)
+        .arg("--json")
+        .env_remove("QIWE_DATA_DIR")
+        .env("IWE_DATA_DIR", profile.path())
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let (code, listed, _) = run(&["workspace", "list", "--json"], profile.path());
+    assert_eq!(code, 0);
+    let value: serde_json::Value = serde_json::from_str(&listed).unwrap();
+    assert_eq!(
+        value["spaces"][0]["projects"][0]["directory"],
+        project.canonicalize().unwrap().to_str().unwrap()
+    );
 }
 
 #[test]

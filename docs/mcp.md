@@ -1,11 +1,14 @@
 # MCP server
 
-IWE Code ships a Model Context Protocol (MCP) server inside the main binary. Start it with the
+QIWE Code ships a Model Context Protocol (MCP) server inside the main binary. Start it with the
 `--mcp` flag:
 
 ```sh
-iwe --mcp
+qiwe --mcp
 ```
+
+The initialization response identifies the server as `qiwe`. Existing MCP configurations can still
+launch `iwe --mcp`.
 
 The server reads the same workspace metadata as the application. AI assistants connect to it and
 browse the configured spaces and projects, read and edit project files, search file names, read Git
@@ -47,14 +50,14 @@ The server exposes fifteen tools. Only `write_file` changes an existing local pr
 | `deployment_compare`      | `profile`, `path`                           | Reads the remote counterpart of one project file and returns both texts with an identical flag.            |
 
 Use the `id` from `list_projects` as `projectId`. Entries for the same directory share an ID across
-spaces. The ID stays stable across renames and reordering in IWE. Moving the directory changes it.
+spaces. The ID stays stable across renames and reordering in QIWE. Moving the directory changes it.
 The legacy `project` argument accepts a name that resolves to one directory. Ambiguous names and
 requests with both selectors fail. Without either selector the tools use the saved project
 selection.
 
 ### Live window state
 
-`get_window_state` queries the running IWE instance in the same data directory. It reports `state:
+`get_window_state` queries the running QIWE instance in the same data directory. It reports `state:
 "loading"` until the workspace is ready. If the window cannot answer, the tool returns an error. The
 query neither starts nor focuses the window.
 
@@ -71,9 +74,9 @@ supports CI or discovery was incomplete. Each run contains its ID, number, title
 status, date, and URL. `get_ci_run_jobs` uses the run ID and returns stage names, statuses, and job
 IDs, names, statuses, and URLs. GitHub returns an unnamed stage.
 
-CI reads use the project's Git remote and saved IWE provider account, when available. They work with
-the IWE window closed. MCP does not renew provider tokens. Reconnect an expired account in IWE
-before retrying. CI tools read metadata and omit job logs, credentials, and controls.
+CI reads use the project's Git remote and saved QIWE provider account, when available. They work
+with the QIWE window closed. MCP does not renew provider tokens. Reconnect an expired account in
+QIWE before retrying. CI tools read metadata and omit job logs, credentials, and controls.
 
 ### Deployment data
 
@@ -82,7 +85,7 @@ workspace metadata: they never expose passwords, passphrases, or key files, and 
 server. `deployment_read_remote` and `deployment_compare` connect to the server of one profile with
 its stored credentials and read text files. They never modify the remote server and never return
 credentials. Transfers and remote writes belong to the command line. An untrusted SFTP host key
-causes an error with the fingerprint. Verify the fingerprint before using `iwe deployment test
+causes an error with the fingerprint. Verify the fingerprint before using `qiwe deployment test
 <profile> --trust-host-key FINGERPRINT`. Use a unique profile name or its identifier when calling
 the MCP deployment tools. Connections that [use SSH config](deployment.md#connections-and-servers)
 report the authentication value `ssh-config`. Their host field contains the alias.
@@ -111,7 +114,7 @@ MiB incoming line limit.
 ## Project resolution and limits
 
 The server resolves the workspace metadata like the application: `IWE_DATA_DIR/workspace.json`, or
-the platform configuration directory. Set `IWE_DATA_DIR` to serve a different workspace.
+the platform configuration directory. Set `QIWE_DATA_DIR` to serve a different workspace.
 
 The tools read projects from the workspace metadata. They reject paths outside the project
 directory, absolute paths, and paths with parent components. Directory listings and file reads skip
@@ -133,13 +136,13 @@ Point an MCP client at the installed binary. Examples:
 Codex:
 
 ```sh
-codex mcp add iwe -- /path/to/iwe --mcp
+codex mcp add qiwe -- /path/to/qiwe --mcp
 ```
 
 Claude Code:
 
 ```sh
-claude mcp add iwe -- /path/to/iwe --mcp
+claude mcp add qiwe -- /path/to/qiwe --mcp
 ```
 
 Claude Desktop, Cursor, and other clients with `mcpServers` configuration:
@@ -147,17 +150,17 @@ Claude Desktop, Cursor, and other clients with `mcpServers` configuration:
 ```json
 {
   "mcpServers": {
-    "iwe": {
-      "command": "/path/to/iwe",
+    "qiwe": {
+      "command": "/path/to/qiwe",
       "args": ["--mcp"]
     }
   }
 }
 ```
 
-On macOS the binary sits inside the application bundle at `/Applications/IWE
-Code.app/Contents/MacOS/iwe`. On Windows the installed executable provides standard input and output
-to spawning clients. Building from source yields `target/release/iwe`.
+On macOS the binary sits inside the application bundle at `/Applications/QIWE
+Code.app/Contents/MacOS/qiwe`. On Windows the installed executable provides standard input and
+output to spawning clients. Building from source yields `target/release/qiwe`.
 
 ## Platform notes
 
@@ -178,4 +181,4 @@ revision-checked writes. Unit tests verify the window projection, query authoriz
 requests. Tests never touch the user's data directory.
 
 Run `make check` to run formatting, lint, type checks, tests, and security checks. The website
-explains client setup for users on the [MCP page](https://iwe-code.ru/docs/mcp/).
+explains client setup for users on the [MCP page](https://qiwe-code.ru/docs/mcp/).

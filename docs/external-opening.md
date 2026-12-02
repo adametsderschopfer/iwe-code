@@ -1,16 +1,16 @@
 # External file opening and deep links
 
-IWE Code accepts open requests from outside the application. Opened files appear in the running
+QIWE Code accepts open requests from outside the application. Opened files appear in the running
 application. A file opens inside the project that owns it, or on its own when no project owns it.
 
 ## Request sources
 
-| Source        | Behavior                                              |
-| ------------- | ----------------------------------------------------- |
-| Command line  | `iwe /path/to/file.md` or `iwe "iwe://open?path=..."` |
-| macOS events  | Finder open-with commands and `iwe://` links          |
-| Second launch | The new process forwards its requests and exits       |
-| Drag and drop | Dropped files behave like command-line files          |
+| Source        | Behavior                                                 |
+| ------------- | -------------------------------------------------------- |
+| Command line  | `qiwe /path/to/file.md` or `qiwe "qiwe://open?path=..."` |
+| macOS events  | Finder open-with commands and `qiwe://` links            |
+| Second launch | The new process forwards its requests and exits          |
+| Drag and drop | Dropped files behave like command-line files             |
 
 Each source produces the same request. Requests that arrive before the workspace loads wait in a
 queue.
@@ -24,12 +24,12 @@ queue.
 
 ## Deep links
 
-| Link                                  | Effect                         |
-| ------------------------------------- | ------------------------------ |
-| `iwe://open?path=/abs/path/file.md`   | Open the file                  |
-| `iwe://project?path=/abs/path/folder` | Switch to the existing project |
+| Link                                   | Effect                         |
+| -------------------------------------- | ------------------------------ |
+| `qiwe://open?path=/abs/path/file.md`   | Open the file                  |
+| `qiwe://project?path=/abs/path/folder` | Switch to the existing project |
 
-- The scheme is `iwe`.
+- New links use `qiwe://`. Existing `iwe://` links open the same files and projects.
 - The `path` value must be an absolute file-system path.
 - Unknown actions and relative paths are ignored.
 - A project link shows a notification when no space holds that project.
@@ -61,15 +61,15 @@ reply are bounded. The query never raises the window or changes navigation. See
 
 ## Platform registration
 
-- macOS bundles declare the `iwe://` scheme and text document types in `Info.plist`.
-- The Windows installer registers the `iwe://` scheme and the application entry for the current user
-  under `Software\Classes`.
-- The Linux desktop file declares `x-scheme-handler/iwe`.
+- macOS bundles declare the `qiwe://` and `iwe://` schemes and text document types in `Info.plist`.
+- The Windows installer registers the `qiwe://` and `iwe://` schemes and the application entry for
+  the current user under `Software\Classes`.
+- The Linux desktop file declares both `x-scheme-handler/qiwe` and `x-scheme-handler/iwe`.
 
 ## Limitations
 
 - macOS open events need the released bundle. The bare development binary accepts files and links
   through the command line.
-- Windows file associations stay manual. Users pick IWE Code through the Open With dialog once, and
+- Windows file associations stay manual. Users pick QIWE Code through the Open With dialog once, and
   Windows remembers the choice.
 - Linux users register the desktop file with `xdg-mime default` or a matching desktop tool.

@@ -114,7 +114,7 @@ fn append<W: io::Write>(tar: &mut tar::Builder<W>, name: &str, bytes: &[u8]) {
 #[test]
 fn verifies_language_profile_and_publishes_it_only_after_authentication() {
     let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("language.iwe-language");
+    let path = dir.path().join("language.qiwe-language");
     let root = dir.path().join("store");
     let key = SigningKey::from_bytes(&[9; 32]);
     let data=br#"{"schema":1,"id":"sample","version":"1.0.0","routes":[{"languages":{"go":"go"},"server":{"program":"gopls"}}]}"#;

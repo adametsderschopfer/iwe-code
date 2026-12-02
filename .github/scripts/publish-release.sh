@@ -8,16 +8,16 @@ fi
 version=${RELEASE_TAG#macos-}
 version=${version#v}
 assets=(
-  "dist/iwe-code-$version-macos-arm64.dmg" "dist/iwe-code-$version-macos-x64.dmg"
+  "dist/qiwe-code-$version-macos-arm64.dmg" "dist/qiwe-code-$version-macos-x64.dmg"
 )
 platforms=(macos-arm64 macos-x64)
 if [[ "$RELEASE_TAG" == v* ]]; then
   assets+=(
-    "dist/iwe-code-$version-windows-x64.zip" "dist/iwe-code-$version-windows-x86.zip"
-    "dist/iwe-code-$version-windows-x64-setup.exe" "dist/iwe-code-$version-windows-x86-setup.exe"
-    "dist/iwe-code-$version-linux-x64.tar.gz" "dist/iwe-code-$version-linux-x86.tar.gz"
-    "dist/iwe-code-$version-linux-x64.deb" "dist/iwe-code-$version-linux-x86.deb"
-    "dist/iwe-code-$version-linux-x64.AppImage"
+    "dist/qiwe-code-$version-windows-x64.zip" "dist/qiwe-code-$version-windows-x86.zip"
+    "dist/qiwe-code-$version-windows-x64-setup.exe" "dist/qiwe-code-$version-windows-x86-setup.exe"
+    "dist/qiwe-code-$version-linux-x64.tar.gz" "dist/qiwe-code-$version-linux-x86.tar.gz"
+    "dist/qiwe-code-$version-linux-x64.deb" "dist/qiwe-code-$version-linux-x86.deb"
+    "dist/qiwe-code-$version-linux-x64.AppImage"
   )
   platforms+=(windows-x64 windows-x86 linux-x64 linux-x86)
 fi
@@ -48,4 +48,4 @@ if [[ -n "$tag_sha" && "$tag_sha" != "$release_sha" ]]; then
 fi
 # GitHub CLI stages the assets in a draft before publishing and creating the tag.
 gh release create "$RELEASE_TAG" "${assets[@]}" dist/SHA256SUMS dist/updates.json dist/updates.sig \
-  --target "$release_sha" --notes-file dist/release-notes.md --title "IWE Code $version"
+  --target "$release_sha" --notes-file dist/release-notes.md --title "QIWE Code $version"

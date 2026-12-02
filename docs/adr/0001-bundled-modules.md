@@ -4,7 +4,7 @@ Status: accepted; activation policy updated for the four bundled modules.
 
 ## Context
 
-IWE Code needs optional capabilities that users can enable independently. The terminal provides the
+QIWE Code needs optional capabilities that users can enable independently. The terminal provides the
 first concrete module. System modules must remain installed with the application.
 
 ## Decision

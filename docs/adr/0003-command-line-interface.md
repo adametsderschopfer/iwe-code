@@ -29,9 +29,9 @@ catalogs. Help text and error messages follow the interface translations, and th
 usage strings, suggestions, and argument validation. clap requires static strings for section
 headings; the command leaks the localized heading words once per process.
 
-Interface commands start a fresh process. `iwe open` launches the interface binary with the optional
-directory and exits. This keeps the command line free of interface state and reuses the existing
-directory-argument path.
+Interface commands start a fresh process. `qiwe open` launches the interface binary with the
+optional directory and exits. This keeps the command line free of interface state and reuses the
+existing directory-argument path.
 
 ## Alternatives
 

@@ -1,9 +1,9 @@
 # Repository transfer and recovery
 
-The source repository is `adametsderschopfer/iwe-code`. The destination is `iwe-code/iwe-code`. The
-stable GitHub repository ID is `1450467678`. At transfer time, the editor repository hosted
-`iwe-code.ru`. The [website repository](https://github.com/iwe-code/iwe-code-website) now owns the
-domain and deploys the website.
+The editor originally moved from `adametsderschopfer/iwe-code` to `iwe-code/iwe-code`. The renamed
+repository is `qiwe-code/qiwe-code`. Its stable GitHub repository ID is `1450467678`. The
+[website repository](https://github.com/qiwe-code/qiwe-code-website) owns
+[qiwe-code.ru](https://qiwe-code.ru/).
 
 ## Before transfer
 
