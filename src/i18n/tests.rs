@@ -57,7 +57,7 @@ fn all_catalogs_have_the_complete_key_set_and_resolve_without_errors() {
             let mut args = FluentArgs::new();
             match key {
                 Key::WindowZoomPercentage => args.set("zoom", 110),
-                Key::StoreCount => args.set("count", 3),
+                Key::StoreCount | Key::LanguageServerCount => args.set("count", 3),
                 Key::StoreRemovePrompt | Key::StoreWorkingPackage => args.set("name", "Vue"),
                 Key::StoreInstalledVersion => args.set("version", "1.0.0"),
                 Key::DockerProjectGraph => args.set("project", "demo-stack"),
@@ -72,7 +72,9 @@ fn all_catalogs_have_the_complete_key_set_and_resolve_without_errors() {
                 Key::ExplainFile | Key::ExplainDirectory => args.set("path", "/tmp/project"),
                 Key::ExplainCommit => args.set("commit", "abc123"),
                 Key::ExplainBranch => args.set("branch", "main"),
-                Key::ExplainProject | Key::FileTrashPrompt => args.set("name", "project"),
+                Key::ExplainProject | Key::FileTrashPrompt | Key::RecommendedPacks => {
+                    args.set("name", "project")
+                }
                 Key::ExplainSpace => {
                     args.set("name", "Work");
                     args.set("projects", "project");

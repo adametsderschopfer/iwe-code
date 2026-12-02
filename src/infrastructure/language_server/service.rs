@@ -185,9 +185,10 @@ impl Service {
                 ) {
                     Ok(launch) => launch,
                     Err(error) => {
-                        if let Some(issue) = error
-                            .get_ref()
-                            .and_then(|cause| cause.downcast_ref::<routing::SetupIssue>())
+                        if provider.setup_requested(&self.configured)
+                            && let Some(issue) = error
+                                .get_ref()
+                                .and_then(|cause| cause.downcast_ref::<routing::SetupIssue>())
                         {
                             self.setup_issue.get_or_insert_with(|| issue.clone());
                         }

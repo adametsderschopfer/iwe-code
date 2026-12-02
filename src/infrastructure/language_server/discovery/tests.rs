@@ -84,3 +84,34 @@ fn version_checks_read_the_package_that_owns_the_executable() {
         assert_eq!(server.npm_version("typescript"), None);
     }
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+fn finder_launch_includes_node_and_go_and_preserves_explicit_toolchain_order() {
+    use std::ffi::OsStr;
+    let paths = search_directories(Some(OsStr::new("/usr/bin:/bin:/usr/sbin:/sbin")));
+    assert_eq!(
+        paths,
+        [
+            "/usr/bin",
+            "/bin",
+            "/usr/sbin",
+            "/sbin",
+            "/opt/homebrew/bin",
+            "/usr/local/bin",
+            "/usr/local/go/bin"
+        ]
+        .map(PathBuf::from)
+    );
+    let paths = search_directories(Some(OsStr::new("/chosen/node20/bin:/usr/local/bin:.")));
+    assert_eq!(
+        paths,
+        [
+            "/chosen/node20/bin",
+            "/usr/local/bin",
+            "/opt/homebrew/bin",
+            "/usr/local/go/bin"
+        ]
+        .map(PathBuf::from)
+    );
+}

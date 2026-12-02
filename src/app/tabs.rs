@@ -245,6 +245,7 @@ pub(crate) enum PageDirection {
 
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Preview {
+    pub language_suggestions_dismissed: bool,
     pub temporary: bool,
     pub svg_source: bool,
     pub image: Option<iced::widget::image::Handle>,
@@ -1503,6 +1504,7 @@ impl App {
             }
             self.file_request += 1;
             preview.id = self.file_request;
+            preview.language_suggestions_dismissed = false;
             preview.loading |=
                 preview.document.is_none() || preview.error.is_some() || preview.needs_image();
             preview.preparation = Preparation::Text;

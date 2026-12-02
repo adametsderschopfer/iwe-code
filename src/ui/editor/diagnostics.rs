@@ -1,4 +1,4 @@
-//! Draw diagnostic underlines using the editor's shaped text positions.
+//! Draw diagnostic ranges and attach a measured hover card to the active range.
 
 use crate::ui::theme::iced;
 use crate::{
@@ -6,165 +6,140 @@ use crate::{
     ui::theme,
 };
 use iced::{
-    Point, Rectangle, Renderer, Theme, mouse,
-    widget::{canvas, text_editor},
+    Element, Length, Point, Rectangle, Renderer, Theme, mouse,
+    widget::{canvas, stack, text_editor},
 };
+mod hint;
+#[cfg(test)]
+mod tests;
 
-pub(super) struct Underlines<'a> {
-    pub content: &'a text_editor::Content,
-    pub diagnostics: &'a [Diagnostic],
+#[derive(Clone, Copy)]
+struct Underlines<'a> {
+    content: &'a text_editor::Content,
+    diagnostics: &'a [Diagnostic],
 }
 
-impl<Message> canvas::Program<Message, Theme> for Underlines<'_> {
-    type State = ();
-    fn update(
-        &self,
-        _: &mut (),
-        event: &canvas::Event,
-        _: Rectangle,
-        _: mouse::Cursor,
-    ) -> Option<canvas::Action<Message>> {
-        matches!(
-            event,
-            canvas::Event::Mouse(mouse::Event::CursorMoved { .. } | mouse::Event::CursorLeft)
-        )
-        .then(canvas::Action::request_redraw)
+pub(super) fn view<'a, M: 'a>(
+    content: &'a text_editor::Content,
+    diagnostics: &'a [Diagnostic],
+) -> Element<'a, M> {
+    let layer = Underlines {
+        content,
+        diagnostics,
+    };
+    stack![
+        canvas(layer).width(Length::Fill).height(Length::Fill),
+        Element::new(hint::Hover(layer)),
+    ]
+    .into()
+}
+
+impl Underlines<'_> {
+    fn regions(&self, pointer_y: Option<f32>, mut visit: impl FnMut(usize, Rectangle)) {
+        self.content.with_editor(|editor| {
+            let offset = super::TEXT_PADDING - editor.buffer().scroll().horizontal;
+            for run in editor.buffer().layout_runs() {
+                let top = super::TEXT_PADDING + run.line_top;
+                if pointer_y.is_some_and(|y| y < top || y >= top + run.line_height) {
+                    continue;
+                }
+                let line = run.text;
+                for (index, diagnostic) in
+                    self.diagnostics.iter().enumerate().filter(|(_, value)| {
+                        value.range.start.line as usize <= run.line_i
+                            && value.range.end.line as usize >= run.line_i
+                    })
+                {
+                    let start = if diagnostic.range.start.line as usize == run.line_i {
+                        byte_offset(
+                            line,
+                            Position {
+                                line: 0,
+                                character: diagnostic.range.start.character,
+                            },
+                        )
+                        .unwrap_or(line.len())
+                    } else {
+                        0
+                    };
+                    let end = if diagnostic.range.end.line as usize == run.line_i {
+                        byte_offset(
+                            line,
+                            Position {
+                                line: 0,
+                                character: diagnostic.range.end.character,
+                            },
+                        )
+                        .unwrap_or(line.len())
+                    } else {
+                        line.len()
+                    };
+                    let mut left = f32::MAX;
+                    let mut right = 0_f32;
+                    for glyph in run
+                        .glyphs
+                        .iter()
+                        .filter(|glyph| glyph.start < end && glyph.end > start)
+                    {
+                        left = left.min(glyph.x);
+                        right = right.max(glyph.x + glyph.w);
+                    }
+                    if left < right {
+                        let area = Rectangle {
+                            x: offset + left,
+                            y: top,
+                            width: right - left,
+                            height: run.line_height,
+                        };
+
+                        visit(index, area);
+                    }
+                }
+            }
+        });
     }
+}
+
+impl<M> canvas::Program<M, Theme> for Underlines<'_> {
+    type State = ();
     fn draw(
         &self,
         _: &(),
         renderer: &Renderer,
         theme: &Theme,
         bounds: Rectangle,
-        cursor: mouse::Cursor,
+        _: mouse::Cursor,
     ) -> Vec<canvas::Geometry> {
         let mut frame = canvas::Frame::new(renderer, bounds.size());
-        let mut hovered = None;
-        frame.with_clip(Rectangle::with_size(bounds.size()), |frame| {
-            self.content.with_editor(|editor| {
-                for run in editor.buffer().layout_runs() {
-                    let line = run.text;
-                    for diagnostic in self.diagnostics.iter().filter(|value| {
-                        value.range.start.line as usize <= run.line_i
-                            && value.range.end.line as usize >= run.line_i
-                    }) {
-                        let start = if diagnostic.range.start.line as usize == run.line_i {
-                            byte_offset(
-                                line,
-                                Position {
-                                    line: 0,
-                                    character: diagnostic.range.start.character,
-                                },
-                            )
-                            .unwrap_or(line.len())
-                        } else {
-                            0
-                        };
-                        let end = if diagnostic.range.end.line as usize == run.line_i {
-                            byte_offset(
-                                line,
-                                Position {
-                                    line: 0,
-                                    character: diagnostic.range.end.character,
-                                },
-                            )
-                            .unwrap_or(line.len())
-                        } else {
-                            line.len()
-                        };
-                        let mut left = f32::MAX;
-                        let mut right = 0_f32;
-                        for glyph in run
-                            .glyphs
-                            .iter()
-                            .filter(|glyph| glyph.start < end && glyph.end > start)
-                        {
-                            left = left.min(glyph.x);
-                            right = right.max(glyph.x + glyph.w);
-                        }
-                        if left < right {
-                            let area = Rectangle {
-                                x: super::TEXT_PADDING + left,
-                                y: super::TEXT_PADDING + run.line_top,
-                                width: right - left,
-                                height: run.line_height,
-                            };
-                            if cursor
-                                .position_in(bounds)
-                                .is_some_and(|point| area.contains(point))
-                            {
-                                hovered = Some((&diagnostic.message, area));
-                            }
-                            let color = if diagnostic.severity == Some(1) {
-                                theme::RED.resolve(theme)
-                            } else {
-                                theme::MUTED.resolve(theme)
-                            };
-                            let y = super::TEXT_PADDING + run.line_top + run.line_height - 2.;
-                            let path = canvas::Path::new(|builder| {
-                                builder.move_to(Point::new(super::TEXT_PADDING + left, y));
-                                let mut x = left;
-                                let mut down = true;
-                                while x < right {
-                                    x = (x + 2.).min(right);
-                                    builder.line_to(Point::new(
-                                        super::TEXT_PADDING + x,
-                                        y + if down { 2. } else { 0. },
-                                    ));
-                                    down = !down;
-                                }
-                            });
-                            frame.stroke(
-                                &path,
-                                canvas::Stroke::default().with_color(color).with_width(1.),
-                            );
-                        }
-                    }
+        let visible = Rectangle::with_size(bounds.size());
+        self.regions(None, |index, area| {
+            let Some(region) = area.intersection(&visible) else {
+                return;
+            };
+            let bottom = area.y + area.height - 2.;
+            let path = canvas::Path::new(|builder| {
+                let mut x = region.x;
+                builder.move_to(Point::new(x, bottom));
+                let mut down = true;
+                let right = region.x + region.width;
+                while x < right {
+                    x = (x + 2.).min(right);
+                    builder.line_to(Point::new(x, bottom + if down { 2. } else { 0. }));
+                    down = !down;
                 }
             });
-        });
-        if let Some((message, area)) = hovered {
-            let width = 480_f32.min(bounds.width);
-            let columns = ((width - 24.) / 7.5).max(1.) as usize;
-            let mut lines = Vec::new();
-            for line in message.lines() {
-                let characters: Vec<_> = line.chars().collect();
-                for chunk in characters.chunks(columns) {
-                    lines.push(chunk.iter().collect::<String>());
-                }
-            }
-            let height = (lines.len() as f32 * 18. + 20.).min(bounds.height);
-            let x = area.x.min((bounds.width - width).max(0.));
-            let y = if area.y + area.height + height <= bounds.height {
-                area.y + area.height
+            let tone = if self.diagnostics[index].severity == Some(1) {
+                theme::RED
             } else {
-                (area.y - height).max(0.)
+                theme::MUTED
             };
-            frame.with_clip(
-                Rectangle {
-                    x,
-                    y,
-                    width,
-                    height,
-                },
-                |frame| {
-                    frame.fill_rectangle(
-                        Point::ORIGIN,
-                        iced::Size::new(width, height),
-                        theme::CODE_SELECTION.resolve(theme),
-                    );
-                    for (index, line) in lines.iter().enumerate() {
-                        frame.fill_text(canvas::Text {
-                            content: line.clone(),
-                            position: Point::new(12., 10. + index as f32 * 18.),
-                            color: theme::syntax::TEXT.resolve(theme),
-                            size: 13.into(),
-                            ..Default::default()
-                        });
-                    }
-                },
+            frame.stroke(
+                &path,
+                canvas::Stroke::default()
+                    .with_color(tone.resolve(theme))
+                    .with_width(1.),
             );
-        }
+        });
         vec![frame.into_geometry()]
     }
 }

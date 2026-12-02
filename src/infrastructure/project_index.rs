@@ -246,12 +246,16 @@ impl Worker {
 }
 
 pub(crate) fn prefetch(root: &Path, path: &Path) -> bool {
-    let Ok(relative) = path.strip_prefix(root) else {
-        return false;
-    };
-    relative.components().count() <= MAX_DEPTH
-        && !relative.components().any(|part| {
-            matches!(
+    path.strip_prefix(root).is_ok_and(|relative| {
+        relative.components().count() <= MAX_DEPTH && source_directory(relative)
+    })
+}
+
+/// Exclude dependency and build directories, including when opened directly from the file tree.
+pub(crate) fn source_directory(relative: &Path) -> bool {
+    !relative.components().any(|part| {
+        part == Component::ParentDir
+            || matches!(
                 part.as_os_str().to_str(),
                 Some(
                     ".git"
@@ -268,7 +272,7 @@ pub(crate) fn prefetch(root: &Path, path: &Path) -> bool {
                         | ".cache"
                 )
             )
-        })
+    })
 }
 
 fn valid_directory(root: &Path, path: &Path) -> bool {

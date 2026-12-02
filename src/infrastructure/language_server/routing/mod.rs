@@ -204,6 +204,14 @@ pub(super) struct Launch {
 }
 
 impl Provider {
+    /// Automatically trying a bundled default does not opt the user into setup notices.
+    pub(super) fn setup_requested(&self, configured: &BTreeMap<String, String>) -> bool {
+        match self.key.source {
+            Source::Package(..) => true,
+            Source::Legacy(id) => configured.contains_key(id),
+        }
+    }
+
     pub(super) fn supports_unadvertised(&self, method: &str) -> bool {
         matches!(self.key.source, Source::Legacy(_))
             && self

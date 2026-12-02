@@ -1,5 +1,73 @@
 use super::*;
 
+#[cfg(target_os = "macos")]
+#[tokio::test]
+#[ignore = "requires the Go language pack, gopls, and a local Go toolchain"]
+async fn gopls_diagnoses_files_with_and_without_modules_through_macos_tmp_alias() {
+    let project = tempfile::tempdir_in("/tmp").unwrap();
+    let profile = PathBuf::from(std::env::var_os("IWE_LANGUAGE_PACK_SOURCES").unwrap())
+        .join("packages/go/language.json");
+    let packs = Arc::new(routing::load(vec![(profile, PathBuf::new(), true)]).unwrap());
+    for module in [false, true] {
+        let alias = project
+            .path()
+            .join(if module { "module" } else { "standalone" });
+        std::fs::create_dir(&alias).unwrap();
+        if module {
+            std::fs::write(
+                alias.join("go.mod"),
+                "module example.com/sample\n\ngo 1.22\n",
+            )
+            .unwrap();
+        }
+        let text = "package main\n\nfunc main() { println(missingName) }\n";
+        std::fs::write(alias.join("main.go"), text).unwrap();
+        for root in [alias.clone(), alias.canonicalize().unwrap()] {
+            let mut service = Service::with_packs(Arc::clone(&packs), None);
+            let file = root.join("main.go");
+            let check =
+                async {
+                    loop {
+                        let entries = service
+                            .request(
+                                &root,
+                                &file,
+                                text,
+                                Position {
+                                    line: 0,
+                                    character: 0,
+                                },
+                                "textDocument/diagnostic",
+                            )
+                            .await
+                            .unwrap();
+                        let messages: Vec<_> = entries
+                            .as_array()
+                            .unwrap()
+                            .iter()
+                            .filter_map(|entry| entry["message"].as_str())
+                            .collect();
+                        assert!(
+                            !messages.iter().any(|message| message
+                                .contains("consider opening a new workspace folder")),
+                            "{root:?}: {messages:?}"
+                        );
+                        if messages
+                            .iter()
+                            .any(|message| message.contains("undefined: missingName"))
+                        {
+                            break;
+                        }
+                        tokio::time::sleep(std::time::Duration::from_millis(150)).await;
+                    }
+                };
+            tokio::time::timeout(std::time::Duration::from_secs(15), check)
+                .await
+                .expect("gopls did not diagnose the open document");
+        }
+    }
+}
+
 #[tokio::test]
 #[ignore = "requires installed JSON, YAML, Markdown, and Python language servers"]
 async fn installed_servers_support_configuration_and_markdown() {

@@ -10,9 +10,11 @@ Open Settings and select Store to install language support. QIWE installs each p
 application data. The store lists the package requirements. Some packages connect to tools that you
 install separately. Others include a signed adapter for a specific framework.
 
-QIWE reads package suggestions from the downloaded catalog. It matches them against the existing
-project file index and declared dependencies. Select a suggestion above the editor to open its store
-entry. The store can disable a package globally or in the current project.
+When you open a local file, QIWE checks the catalog for matching language packages. Framework
+suggestions also use markers and dependencies from the file's project. A generic `.tmpl` file alone
+does not identify a Go project. Select **View package** to review a suggestion in the store. Select
+**Choose package** when several packages match. Dismiss the suggestion to keep editing. It stays
+hidden until you close and reopen the file.
 
 The editor starts a server when an open document needs its features. Each profile can associate file
 extensions with language identifiers. The nearest matching ancestor selects the server's working
@@ -25,11 +27,11 @@ editor combines diagnostics from matching servers. Typing cancels an earlier com
 Changing projects or language packages stops the old sessions. Each server receives open document
 snapshots from its matching route and subproject.
 
-The editor shows the current document's support status above files handled by installed packages.
-Select **Language servers** to open the settings for that status. Use **Choose path** to select an
-existing local server. For Python, choose a project interpreter when the default environment differs
-from your project. The Python profile also detects `.venv` and `venv`. The Vue profile uses the
-TypeScript SDK from the project or its workspace.
+The editor shows a setup notice when the current file needs a specific action. For a missing server,
+open its settings directly from the notice. Use **Choose path** to select an existing local server.
+For Python, choose a project interpreter when the default environment differs from your project. The
+Python profile also detects `.venv` and `venv`. The Vue profile uses the TypeScript SDK from the
+project or its workspace.
 
 On Windows, QIWE passes ordinary drive paths to external tools when they refer to the same files.
 This lets Vue load the project's TypeScript SDK when the editor uses an extended-length project
@@ -94,6 +96,8 @@ shortcut in Settings, Shortcuts. You can also hold Command on macOS or Control o
 and point at a symbol. A link underline and hand cursor appear when QIWE finds its definition. Click
 the symbol while holding the key to open the definition. Multiple definitions appear in a selection
 list. Code errors have separate underlines. Hover over a diagnostic underline to read its message.
+Long messages wrap within the editor. The tooltip opens above or below the underline, depending on
+the available space.
 
 Use Command+Option+L on macOS to format the current document. Use Control+Alt+L on Windows and
 Linux. QIWE first searches for a configured project formatter. It otherwise asks the language server
@@ -168,11 +172,12 @@ afterward.
 ## Language programs
 
 Language servers install separately from QIWE. The application installer does not bundle language
-servers or their runtimes. In Settings, Language servers lists the default executable for each
-language. Use **Detect** to search for it or check the selected executable. Use **Choose path** to
-select a local executable. **Automatic** clears a custom path. **Install guide** opens the server
-maintainer's instructions or download page. Detection checks the file location. Startup also
-requires the server's runtime and project dependencies.
+servers or their runtimes. Open **Settings → Language servers** to see the programs available for
+configuration. Search by language, program name, or configured path. Select **Custom paths** to show
+your overrides. Use **Detect** to search for a program or check the selected executable. Use
+**Choose path** to select a local executable. **Automatic** clears a custom path. **Install guide**
+opens the server maintainer's instructions or download page. Detection checks the file location.
+Startup also requires the server's runtime and project dependencies.
 
 | Documents                        | Program                       | Default arguments |
 | -------------------------------- | ----------------------------- | ----------------- |
@@ -189,12 +194,13 @@ requires the server's runtime and project dependencies.
 | HTML                             | `vscode-html-language-server` | `--stdio`         |
 | CSS                              | `vscode-css-language-server`  | `--stdio`         |
 
-Automatic discovery searches PATH first. On macOS it also searches the standard Homebrew folders. It
-then searches the application data directory under `language-servers/node_modules/.bin` and
-`language-servers/bin`. It also searches `.cargo/bin` and `go/bin` under the home directory. Custom
-executable paths use the arguments listed above. They do not accept shell commands. Each server
-requires its own runtime and project dependencies. Go and Rust servers need compatible language
-toolchains.
+Automatic discovery searches PATH first. On macOS it also searches the standard Homebrew folders.
+Servers launched from Finder can use Node.js installed by Homebrew and Go installed in
+`/usr/local/go/bin`. Discovery then searches the application data directory under
+`language-servers/node_modules/.bin` and `language-servers/bin`. It also searches `.cargo/bin` and
+`go/bin` under the home directory. Custom executable paths use the arguments listed above. They do
+not accept shell commands. Each server requires its own runtime and project dependencies. Go and
+Rust servers need compatible language toolchains.
 
 ## Configuration files and Markdown
 

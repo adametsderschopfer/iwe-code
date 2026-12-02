@@ -18,6 +18,16 @@ pub(crate) struct Report {
     pub issue: Option<crate::infrastructure::language_server::routing::SetupIssue>,
 }
 
+impl Report {
+    pub(super) fn matches(&self, app: &App) -> bool {
+        self.generation == app.generation
+            && self.tab == app.preview().id
+            && app
+                .editor_buffer()
+                .is_some_and(|buffer| buffer.document.text == self.text)
+    }
+}
+
 impl App {
     pub(in crate::app) fn diagnostics_subscription(&self) -> Subscription<Message> {
         match self.diagnostics_interval() {
@@ -28,14 +38,44 @@ impl App {
         }
     }
 
+    pub(in crate::app) fn retry_diagnostics_for(&mut self, language: Language) -> Task<Message> {
+        use crate::infrastructure::language_server::routing::SetupIssue;
+
+        let Some(report) = self
+            .editor
+            .diagnostics
+            .as_ref()
+            .filter(|report| report.failed && report.matches(self))
+        else {
+            return Task::none();
+        };
+        let provider = language.provider();
+        match &report.issue {
+            Some(SetupIssue::Program(missing)) if provider.program == Some(missing.as_str()) => {}
+            None if self
+                .preview()
+                .path
+                .as_deref()
+                .and_then(Language::for_path)
+                .is_some_and(|current| current.provider().id == provider.id) =>
+            {
+                self.editor.diagnostics = None;
+            }
+            _ => return Task::none(),
+        }
+        self.refresh_diagnostics()
+    }
+
     pub(super) fn diagnostics_interval(&self) -> Option<Duration> {
         let normal = Duration::from_millis(800);
         if self.diagnostic_document().is_none() {
             return self.languages_need_maintenance().then_some(normal);
         }
-        let failed = self.editor.diagnostics.as_ref().is_some_and(|report| {
-            report.failed && report.generation == self.generation && report.tab == self.preview().id
-        });
+        let failed = self
+            .editor
+            .diagnostics
+            .as_ref()
+            .is_some_and(|report| report.failed && report.matches(self));
         Some(if failed && !self.languages_need_maintenance() {
             Duration::from_secs(30)
         } else {
@@ -83,9 +123,15 @@ impl App {
             let buffers = self.language_buffers();
             let service = Arc::clone(&self.editor.languages);
             self.editor.diagnostics_busy = true;
+            let revision = self.editor.session_revision;
             return Task::perform(
                 async move { service.lock().await.maintain(&root, buffers).await },
-                |_| Message::Editor(Event::LanguagesMaintained),
+                move |_| {
+                    Message::Editor(Event::SessionResult(
+                        revision,
+                        Box::new(Event::LanguagesMaintained),
+                    ))
+                },
             );
         };
         let (path, text) = (path.to_owned(), Arc::clone(text));

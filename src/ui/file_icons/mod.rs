@@ -10,9 +10,13 @@ use iced::{
 };
 use std::path::Path as FilePath;
 
+#[cfg(test)]
+mod tests;
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Kind {
     Python,
+    Php,
     JavaScript,
     TypeScript,
     React,
@@ -47,6 +51,7 @@ impl Kind {
     fn theme_key(self) -> &'static str {
         match self {
             Self::Python => "file-python",
+            Self::Php => "file-php",
             Self::JavaScript => "file-javascript",
             Self::TypeScript => "file-typescript",
             Self::React => "file-react",
@@ -96,6 +101,46 @@ pub(crate) fn extension<'a, Message: 'a>(value: &str, size: f32) -> Option<Eleme
             .height(size)
             .into()
     })
+}
+
+/// Draw a recognizable language or framework mark at the requested tile size.
+pub(crate) fn language_tile<'a, 'ext, Message: 'a>(
+    id: &str,
+    extensions: impl IntoIterator<Item = &'ext str>,
+    size: f32,
+) -> Element<'a, Message> {
+    use super::icons::{Icon, sized_icon};
+    use iced::widget::{container, text};
+
+    let letters = match id {
+        "angular" => Some(("A", theme::RED)),
+        "django" => Some(("dj", theme::GREEN)),
+        "laravel" => Some(("La", theme::ICON_ORANGE)),
+        "next" => Some(("N", theme::TEXT)),
+        _ => None,
+    };
+    let mark: Element<'a, Message> = if let Some((label, tone)) = letters {
+        text(label)
+            .size(size * 0.45)
+            .font(theme::semibold())
+            .style(tone.text())
+            .into()
+    } else {
+        let suffix = match id {
+            "python" => "py",
+            "typescript" => "ts",
+            "rust" => "rs",
+            "shellscript" => "sh",
+            "markdown" => "md",
+            _ => id,
+        };
+        extensions
+            .into_iter()
+            .find_map(|ext| extension(ext, size * 0.65))
+            .or_else(|| extension(suffix, size * 0.65))
+            .unwrap_or_else(|| sized_icon(Icon::Code, theme::BLUE, size * 0.6))
+    };
+    container(mark).center(size).style(theme::badge).into()
 }
 
 pub(crate) fn folder<'a, Message: 'a>(expanded: bool, package: bool) -> Element<'a, Message> {
@@ -153,6 +198,7 @@ fn kind(path: &FilePath) -> Kind {
 fn extension_kind(value: &str) -> Kind {
     match value.to_ascii_lowercase().as_str() {
         "py" | "pyi" | "pyw" => Kind::Python,
+        "php" | "phtml" => Kind::Php,
         "js" | "mjs" | "cjs" => Kind::JavaScript,
         "ts" | "mts" | "cts" => Kind::TypeScript,
         "jsx" | "tsx" => Kind::React,
@@ -502,6 +548,7 @@ impl Drawing {
             }
             other => {
                 let (text, color, size) = match other {
+                    Kind::Php => ("php", theme::PURPLE.resolve(theme), 8.5),
                     Kind::Rust => ("R", orange, 13.),
                     Kind::Cpp => ("C++", blue, 8.),
                     Kind::CSharp => ("C#", pink, 10.),

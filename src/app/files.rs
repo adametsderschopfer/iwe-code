@@ -293,7 +293,6 @@ impl App {
                         self.tree.entry(path).or_insert(entries);
                     }
                     self.search_everywhere.tree_changed();
-                    return self.refresh_pack_recommendations();
                 }
                 project_index::Event::Directory(path, result) => {
                     self.files.pending.remove(&path);
@@ -347,10 +346,7 @@ impl App {
                             self.files.errors.remove(&path);
                             self.tree.insert(path, entries);
                             self.search_everywhere.tree_changed();
-                            return Task::batch([
-                                self.scroll_to_opened_file(),
-                                self.refresh_pack_recommendations(),
-                            ]);
+                            return self.scroll_to_opened_file();
                         }
                         Err(error) if self.expanded.contains(&path) => {
                             if self

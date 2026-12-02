@@ -4311,6 +4311,71 @@
         "sources": [
           "src/app/windows.rs"
         ]
+      },
+      {
+        "id": "file-language-suggestions",
+        "category": "changed",
+        "text": {
+          "en": "Opening a file offers matching language packages. You can review a package or dismiss the suggestion for that tab.",
+          "ru": "При открытии файла редактор предлагает подходящие языковые пакеты. Можно посмотреть пакет или скрыть предложение для этой вкладки.",
+          "es": "Al abrir un archivo, el editor sugiere paquetes de idioma compatibles. Puedes consultar un paquete u ocultar la sugerencia para esa pestaña."
+        },
+        "sources": [
+          "src/app/editor/packs.rs",
+          "src/infrastructure/language_server/routing/detection.rs"
+        ]
+      },
+      {
+        "id": "language-server-settings-search",
+        "category": "changed",
+        "text": {
+          "en": "Search language servers by language, program or path. Open the relevant settings directly from a file that needs a server.",
+          "ru": "Ищите языковые серверы по языку, программе или пути. Если файлу нужен сервер, откройте его настройки прямо из редактора.",
+          "es": "Busca servidores por idioma, programa o ruta. Si un archivo necesita un servidor, abre sus ajustes desde el editor."
+        },
+        "sources": [
+          "src/ui/screens/settings.rs",
+          "src/ui/editor/language_support/mod.rs"
+        ]
+      },
+      {
+        "id": "php-file-icon",
+        "category": "fixed",
+        "text": {
+          "en": "PHP files now show the PHP icon in the project tree and editor tabs, including hidden files such as .section.php.",
+          "ru": "Файлы PHP получили свой значок в дереве проекта и во вкладках. Это касается и скрытых файлов, например .section.php.",
+          "es": "Los archivos PHP muestran su icono en el árbol y las pestañas, incluidos los archivos ocultos como .section.php."
+        },
+        "sources": [
+          "src/ui/file_icons/mod.rs"
+        ]
+      },
+      {
+        "id": "diagnostic-hover-text",
+        "category": "fixed",
+        "text": {
+          "en": "Hover over an underlined symbol to read the diagnostic. Long messages wrap inside the editor, including on the first line.",
+          "ru": "Наведите указатель на подчёркнутый символ, чтобы прочитать сообщение. Подсказка переносит длинный текст и помещается у края редактора.",
+          "es": "Sitúa el puntero sobre un símbolo subrayado para leer el diagnóstico. Los mensajes largos se ajustan al espacio del editor."
+        },
+        "sources": [
+          "src/ui/editor/diagnostics.rs"
+        ]
+      },
+      {
+        "id": "finder-language-server-runtime",
+        "category": "fixed",
+        "platforms": [
+          "macos"
+        ],
+        "text": {
+          "en": "Opening QIWE Code from Finder lets language servers use Homebrew's Node.js and the standard Go installation.",
+          "ru": "При запуске из Finder языковые серверы находят Node.js из Homebrew и стандартную установку Go.",
+          "es": "Al abrir QIWE Code desde Finder, los servidores encuentran Node.js de Homebrew y la instalación estándar de Go."
+        },
+        "sources": [
+          "src/infrastructure/language_server/discovery.rs"
+        ]
       }
     ]
   }

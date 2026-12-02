@@ -38,7 +38,14 @@ pub(crate) struct Session {
 
 impl Session {
     pub(crate) fn start(program: &Path, arguments: &[String], root: &Path) -> io::Result<Self> {
-        let mut child = Command::new(program)
+        let mut command = Command::new(program);
+        #[cfg(target_os = "macos")]
+        {
+            let paths = discovery::search_directories(std::env::var_os("PATH").as_deref());
+            let path = std::env::join_paths(paths).map_err(io::Error::other)?;
+            command.env("PATH", path);
+        }
+        let mut child = command
             .args(arguments)
             .current_dir(root)
             .stdin(Stdio::piped())

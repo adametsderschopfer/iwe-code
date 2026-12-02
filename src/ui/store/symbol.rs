@@ -9,10 +9,7 @@ use crate::{
         theme::{self, iced},
     },
 };
-use iced::{
-    Element,
-    widget::{container, text},
-};
+use iced::{Element, widget::container};
 
 pub(super) fn for_kind(kind: Kind) -> (Icon, theme::Tone) {
     match kind {
@@ -23,35 +20,15 @@ pub(super) fn for_kind(kind: Kind) -> (Icon, theme::Tone) {
 }
 
 pub(super) fn tile(item: &Package) -> Element<'_, Message> {
+    if item.kind == Kind::Language {
+        let extensions = item
+            .detect
+            .iter()
+            .flat_map(|d| d.extensions.iter().map(String::as_str));
+        return file_icons::language_tile(&item.id, extensions, 40.);
+    }
     let (symbol, tone) = for_kind(item.kind);
-    let language_mark = if item.kind == Kind::Language {
-        // Frameworks sharing their primary file extension need a distinct mark.
-        let mark = match item.id.as_str() {
-            "angular" => Some(("A", theme::RED)),
-            "django" => Some(("dj", theme::GREEN)),
-            "laravel" => Some(("La", theme::ICON_ORANGE)),
-            "next" => Some(("N", theme::TEXT)),
-            "php" => Some(("php", theme::PURPLE)),
-            _ => None,
-        };
-        mark.map(|(letters, tone)| {
-            text(letters)
-                .size(18)
-                .font(theme::semibold())
-                .style(tone.text())
-                .into()
-        })
-        .or_else(|| {
-            item.detect
-                .as_ref()?
-                .extensions
-                .iter()
-                .find_map(|ext| file_icons::extension(ext, 26.))
-        })
-    } else {
-        None
-    };
-    container(language_mark.unwrap_or_else(|| sized_icon(symbol, tone, 24.)))
+    container(sized_icon(symbol, tone, 24.))
         .center(40)
         .style(theme::badge)
         .into()

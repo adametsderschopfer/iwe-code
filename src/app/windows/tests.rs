@@ -6,6 +6,109 @@ use crate::{
 };
 use std::rc::Rc;
 
+fn render_language_servers(
+    app: &App,
+) -> iced_test::Simulator<'_, Message, crate::ui::theme::Theme> {
+    iced_test::Simulator::with_size(
+        Default::default(),
+        settings_settings().min_size.unwrap(),
+        app.view_window(app.windows.settings.unwrap()),
+    )
+}
+
+#[test]
+fn language_server_search_matches_programs_and_custom_paths_in_each_locale() {
+    for locale in [Language::English, Language::Russian, Language::Spanish] {
+        let mut app = App::new(Rc::new(I18n::new(locale)));
+        let _ = app.open_settings();
+        app.settings_tab = crate::app::SettingsTab::LanguageServers;
+        app.workspace
+            .preferences
+            .language_servers
+            .insert("go".into(), "/tools/work/gopls".into());
+        let _ = app.update(Message::SearchLanguageServers("  PYRIGHT  ".into()));
+        let mut ui = render_language_servers(&app);
+        assert!(ui.find("Python").is_ok());
+        assert!(ui.find("Go").is_err());
+        let _ = ui
+            .click(iced::widget::Id::new("language-server-custom-filter"))
+            .unwrap();
+        for message in ui.into_messages() {
+            let _ = app.update(message);
+        }
+        let mut ui = render_language_servers(&app);
+        assert!(ui.find(app.i18n.text(Key::LanguageServerNoMatches)).is_ok());
+        ui.click(app.i18n.text(Key::StoreResetFilters)).unwrap();
+        for message in ui.into_messages() {
+            let _ = app.update(message);
+        }
+        let mut ui = render_language_servers(&app);
+        assert!(ui.find("Go").is_ok() && ui.find("Python").is_ok());
+        drop(ui);
+        let _ = app.update(Message::FilterCustomServerPaths(true));
+        let _ = app.update(Message::SearchLanguageServers(" WORK Go ".into()));
+        let mut ui = render_language_servers(&app);
+        assert!(ui.find("Go").is_ok());
+        assert!(ui.find("Python").is_err());
+        ui.click(iced::widget::Id::new("language-server-path-go"))
+            .unwrap();
+        assert!(matches!(
+            ui.into_messages().next(),
+            Some(Message::ChooseLanguageServer(
+                crate::domain::language::Language::Go
+            ))
+        ));
+    }
+}
+
+#[test]
+fn language_server_diagnostic_opens_the_matching_program_even_after_filtering_custom_paths() {
+    let mut app = App::new(Rc::new(I18n::new(Language::English)));
+    let _ = app.update(Message::FilterCustomServerPaths(true));
+    let _ = app.update(Message::ShowLanguageServer("gopls".into()));
+    assert_eq!(app.settings_tab, crate::app::SettingsTab::LanguageServers);
+    let mut ui = render_language_servers(&app);
+    assert!(ui.find("Go").is_ok());
+    assert!(ui.find("Python").is_err());
+}
+
+#[test]
+fn language_server_interpreter_appears_for_python_projects_files_and_explicit_searches() {
+    use crate::domain::workspace::FileEntry;
+    let mut app = App::new(Rc::new(I18n::new(Language::English)));
+    let _ = app.open_settings();
+    app.settings_tab = crate::app::SettingsTab::LanguageServers;
+    let root = std::path::PathBuf::from("react-workspace");
+    app.workspace
+        .create_space("Work".into(), vec![root.clone()])
+        .unwrap();
+    let interpreter = || iced::widget::Id::new("language-server-path-project-interpreter");
+    assert!(render_language_servers(&app).find(interpreter()).is_err());
+    app.preview_mut().path = Some(root.join("component.jsx"));
+    assert!(render_language_servers(&app).find(interpreter()).is_err());
+    let _ = app.update(Message::SearchLanguageServers("python".into()));
+    assert!(render_language_servers(&app).find(interpreter()).is_ok());
+    let _ = app.update(Message::SearchLanguageServers(String::new()));
+    app.preview_mut().path = Some(root.join("settings.py"));
+    assert!(render_language_servers(&app).find(interpreter()).is_ok());
+    app.preview_mut().path = None;
+    app.tree.insert(
+        root.clone(),
+        vec![FileEntry {
+            path: root.join("pyproject.toml"),
+            name: "pyproject.toml".into(),
+            directory: false,
+        }],
+    );
+    assert!(render_language_servers(&app).find(interpreter()).is_ok());
+    app.tree.clear();
+    app.workspace
+        .preferences
+        .python_interpreters
+        .insert(root, "/tools/python".into());
+    assert!(render_language_servers(&app).find(interpreter()).is_ok());
+}
+
 #[test]
 fn language_server_actions_fit_in_each_language_and_target_their_row() {
     use crate::domain::language::Language as DocumentLanguage;
@@ -51,7 +154,8 @@ async fn language_server_detection_and_paths_stay_scoped_to_the_chosen_language(
     let file = tempfile::NamedTempFile::new().unwrap();
     let path = file.path().to_path_buf();
     let mut app = App::new(Rc::new(I18n::new(Language::English)));
-    let _ = app.update(Message::LanguageServerChosen(
+    app.save_blocked = true;
+    let check = app.update(Message::LanguageServerChosen(
         DocumentLanguage::Python,
         Some(path.clone()),
     ));
@@ -59,9 +163,9 @@ async fn language_server_detection_and_paths_stay_scoped_to_the_chosen_language(
         app.workspace.preferences.language_servers["python"],
         path.to_str().unwrap()
     );
-    let mut result =
-        task::into_stream(app.update(Message::DetectLanguageServer(DocumentLanguage::Python)))
-            .unwrap();
+    let duplicate = app.update(Message::DetectLanguageServer(DocumentLanguage::Python));
+    assert!(task::into_stream(duplicate).is_none());
+    let mut result = task::into_stream(check).unwrap();
     let Some(Action::Output(
         message @ Message::LanguageServerDetected(DocumentLanguage::Python, _, true),
     )) = result.next().await

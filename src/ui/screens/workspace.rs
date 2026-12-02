@@ -2344,58 +2344,10 @@ fn preview(app: &App) -> Element<'_, Message> {
         .iter()
         .any(|preview| !preview.title.is_empty());
     let content = super::text_search::file_panel(app, file_panes(app));
-    let mut suggestions = Row::new().spacing(6);
-    if let Some(catalog) = &app.store.catalog {
-        for id in &app.editor.recommended {
-            if let Some(package) = catalog.packages.iter().find(|package| &package.id == id) {
-                suggestions = suggestions.push(
-                    theme::compact_button(
-                        package.name.resolve(app.i18n.language().code()).to_owned(),
-                    )
-                    .on_press(Message::Editor(
-                        crate::app::editor::Event::OpenSuggested(id.clone()),
-                    )),
-                );
-            }
-        }
-    }
-    let banner: Element<'_, Message> = if app.editor.recommended.is_empty() {
-        space().height(0).into()
-    } else {
-        container(
-            column![
-                text(app.i18n.text(Key::RecommendedPacks)).size(12),
-                suggestions.wrap()
-            ]
-            .spacing(3),
-        )
-        .padding([4, 8])
-        .into()
-    };
-    let mut body = column![banner];
-    if app
-        .preview()
-        .path
-        .as_deref()
-        .is_some_and(|path| app.pack_handles(path))
-        && let Some((key, detail)) = app.language_status()
-    {
-        let mut status = row![text(app.i18n.text(key)).size(12)]
-            .spacing(6)
-            .align_y(iced::Alignment::Center);
-        if let Some(detail) = detail {
-            status = status.push(text(detail).size(12));
-        }
-        body = body.push(
-            container(status.push(
-                theme::compact_button(app.i18n.text(Key::LanguageServers)).on_press(
-                    Message::Editor(crate::app::editor::Event::OpenLanguageSettings),
-                ),
-            ))
-            .padding([2, 8]),
-        );
-    }
-    let content: Element<'_, Message> = body.push(content).height(Length::Fill).into();
+    // Keep the editor subtree in place when a recommendation or setup issue changes.
+    let content = column![crate::ui::editor::language_support::view(app), content]
+        .height(Length::Fill)
+        .into();
     let content = crate::modules::deployment::target_popup(
         &app.modules.deployment,
         &app.i18n,

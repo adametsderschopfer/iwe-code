@@ -88,11 +88,16 @@ fn disabling_an_installed_provider_blocks_its_legacy_fallback() {
         choose(&[])[0].key.source,
         Source::Legacy("typescript")
     ));
+    let configured = BTreeMap::from([("typescript".into(), "custom".into())]);
+    let legacy = choose(&[]);
+    assert!(!legacy[0].setup_requested(&BTreeMap::new()));
+    assert!(legacy[0].setup_requested(&configured));
     assert!(choose(std::slice::from_ref(&profile)).is_empty());
     profile.enabled = true;
     let routes = choose(&[profile]);
     assert_eq!(routes.len(), 1);
     assert!(matches!(routes[0].key.source, Source::Package(0, 0)));
+    assert!(routes[0].setup_requested(&BTreeMap::new()));
 }
 
 #[test]
@@ -170,33 +175,6 @@ fn external_tools_receive_project_sdk_and_interpreter_paths_in_native_form() {
 }
 
 #[test]
-fn recommendations_use_declared_dependencies_and_scanned_project_files() {
-    use crate::domain::store::Detection;
-    let temp = tempfile::tempdir().unwrap();
-    let file = temp.path().join("package.json");
-    fs::write(&file, r#"{"devDependencies":{"vue":"^3"}}"#).unwrap();
-    let selector = |package: &str| Detection {
-        root_files: vec!["package.json".into()],
-        extensions: vec![],
-        requires_packages: vec![package.into()],
-    };
-    let markers = Detection {
-        root_files: vec!["go.mod".into()],
-        extensions: vec!["go".into()],
-        requires_packages: vec![],
-    };
-    let ids = detection::recommendations(
-        vec![file, temp.path().join("service/main.go")],
-        vec![
-            ("vue".into(), selector("vue")),
-            ("react".into(), selector("react")),
-            ("go".into(), markers),
-        ],
-    );
-    assert_eq!(ids, ["vue", "go"]);
-}
-
-#[test]
 fn package_setup_reports_missing_dependencies_and_incompatible_tools() {
     let temp = tempfile::tempdir().unwrap();
     let workspace = temp.path();
@@ -247,4 +225,110 @@ fn package_setup_reports_missing_dependencies_and_incompatible_tools() {
     )
     .unwrap();
     assert!(launch().is_ok());
+}
+
+#[test]
+fn recommendations_match_only_the_open_file_and_nearest_project() {
+    use crate::domain::store::Detection;
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    fs::create_dir_all(root.join("web/src")).unwrap();
+    fs::create_dir(root.join("web/child")).unwrap();
+    fs::create_dir(root.join("backend")).unwrap();
+    fs::create_dir(root.join("web/service")).unwrap();
+    fs::write(root.join("web/service/go.mod"), "").unwrap();
+    fs::write(root.join("go.work"), "").unwrap();
+    fs::write(
+        root.join("web/package.json"),
+        r#"{"dependencies":{"react":"18","next":"15"}}"#,
+    )
+    .unwrap();
+    fs::write(root.join("web/child/package.json"), "{}").unwrap();
+    fs::write(root.join("backend/go.mod"), "").unwrap();
+    let rules = [
+        ("go", vec!["go.mod", "go.work"], vec!["go", "tmpl"], vec![]),
+        (
+            "react",
+            vec!["package.json"],
+            vec!["jsx", "tsx"],
+            vec!["react"],
+        ),
+        (
+            "next",
+            vec!["package.json"],
+            vec!["jsx", "tsx"],
+            vec!["next"],
+        ),
+        (
+            "svelte",
+            vec!["package.json"],
+            vec!["svelte"],
+            vec!["svelte"],
+        ),
+        (
+            "typescript",
+            vec!["tsconfig.json", "package.json"],
+            vec!["js", "jsx", "tsx"],
+            vec![],
+        ),
+        ("django", vec!["manage.py"], vec!["html", "py"], vec![]),
+        ("custom", vec![], vec!["other"], vec![]),
+    ]
+    .map(|(id, markers, extensions, deps)| {
+        (
+            id.into(),
+            Detection {
+                root_files: markers.into_iter().map(str::to_owned).collect(),
+                requires_packages: deps.into_iter().map(str::to_owned).collect(),
+                extensions: extensions.into_iter().map(str::to_owned).collect(),
+            },
+        )
+    });
+    let recommend = |file: &str, text: &str| {
+        detection::recommendations(root, &root.join(file), text, rules.to_vec())
+    };
+    for file in [
+        "web/docker-swarm.tmpl",
+        "web/src/readme.txt",
+        "web/package.json",
+        "web/app.json",
+        "web/src/index.html",
+    ] {
+        assert!(recommend(file, "").is_empty(), "{file}");
+    }
+    for text in [
+        "import React from 'react';",
+        "const C = () => <div/>",
+        "const jsx = require('react/jsx-runtime')",
+    ] {
+        assert_eq!(recommend("web/src/App.js", text), ["react", "typescript"]);
+        assert_eq!(recommend("web/child/App.js", text), ["typescript"]);
+    }
+    assert_eq!(
+        recommend("web/src/util.js", "export const PORT = 1"),
+        ["typescript"]
+    );
+    assert_eq!(
+        recommend("web/App.tsx", ""),
+        ["react", "next", "typescript"]
+    );
+    assert_eq!(
+        recommend("web/next.js", "import Link from 'next/link';"),
+        ["next", "typescript"]
+    );
+    assert_eq!(
+        recommend("web/service/App.js", "import React from 'react';"),
+        ["typescript"]
+    );
+    assert_eq!(recommend("backend/main.go", ""), ["go"]);
+    let deep = format!("web/{}App.js", "level/".repeat(30));
+    assert_eq!(
+        recommend(&deep, "import React from 'react'"),
+        ["react", "typescript"]
+    );
+    assert_eq!(recommend("backend/go.mod", ""), ["go"]);
+    assert_eq!(recommend("backend/page.tmpl", ""), ["go"]);
+    assert_eq!(recommend("web/child/standalone.go", ""), ["go"]);
+    assert_eq!(recommend("web/src/extra.other", ""), ["custom"]);
+    assert!(recommend("web/node_modules/other/app.jsx", "").is_empty());
 }

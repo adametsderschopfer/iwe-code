@@ -83,7 +83,7 @@ pub(crate) struct State {
     session_cancel: tokio_util::sync::CancellationToken,
     session_revision: u64,
     recommendation_request: u64,
-    recommendation_queued: bool,
+    recommendation_tab: Option<(u64, u64)>,
     pub recommended: Vec<String>,
     languages: Arc<tokio::sync::Mutex<crate::infrastructure::language_server::service::Service>>,
     pub pending: Option<Box<Message>>,
@@ -111,9 +111,10 @@ pub(crate) enum Event {
     Formatted(formatting::Report),
     CompletionFrame,
     LanguagesMaintained,
-    ScanPacks(u64),
     Recommended(u64, Vec<String>),
+    DismissLanguageRecommendation(u64),
     OpenSuggested(String),
+    OpenLanguageStore,
     OpenLanguageSettings,
     SessionResult(u64, Box<Event>),
 
@@ -492,7 +493,10 @@ impl App {
         }
         if matches!(
             &event,
-            Event::ScanPacks(_) | Event::Recommended(..) | Event::OpenSuggested(_)
+            Event::Recommended(..)
+                | Event::DismissLanguageRecommendation(_)
+                | Event::OpenSuggested(_)
+                | Event::OpenLanguageStore
         ) {
             return self.update_pack_recommendations(event);
         }
@@ -550,9 +554,10 @@ impl App {
                     )),
                 ]);
             }
-            Event::ScanPacks(_)
-            | Event::Recommended(..)
+            Event::Recommended(..)
+            | Event::DismissLanguageRecommendation(_)
             | Event::OpenSuggested(_)
+            | Event::OpenLanguageStore
             | Event::SessionResult(..) => {}
             Event::Color(event) => return self.update_editor_color(event),
             Event::Menu(event) => return self.update_editor_menu(event),
@@ -569,12 +574,7 @@ impl App {
             Event::RefreshDiagnostics => return self.refresh_diagnostics(),
             Event::Diagnostics(report) => {
                 self.editor.diagnostics_busy = false;
-                if report.generation == self.generation
-                    && report.tab == self.preview().id
-                    && self
-                        .editor_buffer()
-                        .is_some_and(|buffer| buffer.document.text == report.text)
-                {
+                if report.matches(self) {
                     self.editor.diagnostics = Some(report);
                 }
             }

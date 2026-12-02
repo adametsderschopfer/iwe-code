@@ -31,6 +31,10 @@ fn loading_keeps_line_endings_and_leaves_offscreen_lines_unshaped() {
     });
 }
 
+fn screen(app: &App) -> iced_test::Simulator<'_, Message, iced::Theme> {
+    iced_test::Simulator::with_size(iced::Settings::default(), (1600., 900.), app.view())
+}
+
 fn app() -> App {
     let mut app = App::new(Rc::new(I18n::new(Language::English)));
     app.workspace.create_space(
@@ -328,10 +332,6 @@ fn markdown_renders_a_typed_link_before_saving_and_returns_to_the_editor() {
     use iced::widget::Id;
     const DRAFT: &str = "[Unsaved link](https://example.org/draft)";
 
-    fn screen(app: &App) -> iced_test::Simulator<'_, Message, iced::Theme> {
-        iced_test::Simulator::with_size(iced::Settings::default(), (1600., 900.), app.view())
-    }
-
     let mut app = app();
     let _ = app.open_file(PathBuf::from("project/notes.md"));
     let id = app.preview().id;
@@ -421,32 +421,200 @@ fn installed_language_setup_errors_link_to_settings_in_each_locale() {
     use crate::infrastructure::language_server::routing::{Installed, SetupIssue};
     let profile = crate::domain::language::pack::parse(br#"{"schema":1,"id":"vue","version":"1.0.0","routes":[{"languages":{"vue":"vue"},"server":{"program":"vue-language-server"}}]}"#).unwrap();
     for language in [Language::English, Language::Russian, Language::Spanish] {
-        let mut app = app();
-        app.i18n = Rc::new(I18n::new(language));
-        app.editor.packs = Arc::new(vec![Installed {
-            profile: profile.clone(),
-            enabled: true,
-            executable: PathBuf::new(),
-        }]);
-        let _ = app.open_file("project/App.vue".into());
-        let tab = app.preview().id;
-        let _ = app.finish_preview(tab, Ok(Document::new("<template/>".into(), "vue")));
-        app.editor.diagnostics = Some(diagnostics::Report {
-            generation: app.generation,
-            tab,
-            text: app.editor_buffer().unwrap().document.text.clone(),
-            diagnostics: Vec::new(),
-            failed: true,
-            issue: Some(SetupIssue::Dependency("vue".into())),
-        });
-        let mut ui =
-            iced_test::Simulator::with_size(iced::Settings::default(), (1080., 720.), app.view());
-        assert!(ui.find(app.i18n.text(Key::PackDependencyMissing)).is_ok());
-        ui.click(app.i18n.text(Key::LanguageServers)).unwrap();
-        for message in ui.into_messages() {
-            let _ = app.update(message);
+        for (issue, status, action, query) in [
+            (
+                SetupIssue::Program("vue-language-server".into()),
+                Key::PackProgramMissing,
+                Key::EditorConfigureServer,
+                "vue-language-server",
+            ),
+            (
+                SetupIssue::Dependency("vue".into()),
+                Key::PackDependencyMissing,
+                Key::EditorReviewSetup,
+                "",
+            ),
+        ] {
+            let mut app = app();
+            app.i18n = Rc::new(I18n::new(language));
+            app.language_server_settings.query = "old filter".into();
+            app.language_server_settings.custom_only = true;
+            app.editor.packs = Arc::new(vec![Installed {
+                profile: profile.clone(),
+                enabled: true,
+                executable: PathBuf::new(),
+            }]);
+            let _ = app.open_file("project/App.vue".into());
+            let tab = app.preview().id;
+            let _ = app.finish_preview(tab, Ok(Document::new("<template/>".into(), "vue")));
+            app.editor.diagnostics = Some(diagnostics::Report {
+                generation: app.generation,
+                tab,
+                text: app.editor_buffer().unwrap().document.text.clone(),
+                diagnostics: Vec::new(),
+                failed: true,
+                issue: Some(issue),
+            });
+            let mut ui = iced_test::Simulator::with_size(
+                iced::Settings::default(),
+                (1080., 720.),
+                app.view(),
+            );
+            assert!(ui.find(app.i18n.text(status)).is_ok());
+            if let Some(output) = crate::infrastructure::paths::render_dir() {
+                ui.snapshot(&app.theme())
+                    .unwrap()
+                    .matches_image(
+                        PathBuf::from(output)
+                            .join(format!("editor-setup-{}-{action:?}", language.code())),
+                    )
+                    .unwrap();
+            }
+            ui.click(app.i18n.text(action)).unwrap();
+            for message in ui.into_messages() {
+                let _ = app.update(message);
+            }
+            assert_eq!(app.settings_tab, crate::app::SettingsTab::LanguageServers);
+            assert_eq!(app.language_server_settings.query, query);
+            assert!(!app.language_server_settings.custom_only);
         }
-        assert_eq!(app.settings_tab, crate::app::SettingsTab::LanguageServers);
+    }
+}
+
+#[test]
+fn dismissed_file_suggestions_stay_hidden_until_the_tab_is_reopened() {
+    use crate::domain::store::Catalog;
+    use crate::infrastructure::language_server::routing::SetupIssue;
+    use iced::widget::Id;
+    let mut app = app();
+    let package = serde_json::json!({
+        "id":"vue", "kind":"language", "name":{"en":"Vue"}, "description":{"en":"Vue templates"},
+        "author":"Example", "version":"1.0.0", "minAppVersion":"1.0.0", "platforms":["all"],
+        "dependencies":{}, "source":"https://github.com/example/tools", "license":"MIT",
+        "url":"https://github.com/example/tools/releases/download/v1/vue.qiwe-language","sha256":"0".repeat(64)
+    });
+    app.store.catalog = Catalog::parse(
+        &serde_json::to_vec(&serde_json::json!({"schemaVersion":1,"packages":[package]})).unwrap(),
+    );
+    let _ = app.open_file("project/App.vue".into());
+    let original = app.preview().id;
+    let _ = app.finish_preview(original, Ok(Document::new("<template/>".into(), "vue")));
+    app.editor.recommended = vec!["vue".into()];
+    app.editor.diagnostics = Some(diagnostics::Report {
+        generation: app.generation,
+        tab: original,
+        text: app.editor_buffer().unwrap().document.text.clone(),
+        diagnostics: Vec::new(),
+        failed: true,
+        issue: Some(SetupIssue::Dependency("vue".into())),
+    });
+    let mut ui = screen(&app);
+    ui.click(Id::new("editor-dismiss-language-suggestion"))
+        .unwrap();
+    for message in ui.into_messages() {
+        let _ = app.update(message);
+    }
+
+    // A later recommendation result must not undo this tab's dismissal.
+    app.editor.recommended = vec!["vue".into()];
+    let mut ui = screen(&app);
+    assert!(ui.find(Id::new("editor-view-package")).is_err());
+    assert!(ui.find(Id::new("editor-language-setup-action")).is_ok());
+    drop(ui);
+
+    let _ = app.open_file("project/Other.vue".into());
+    app.editor.recommended = vec!["vue".into()];
+    assert!(screen(&app).find(Id::new("editor-view-package")).is_ok());
+    let _ = app.select_tab(original);
+    app.editor.recommended = vec!["vue".into()];
+    assert!(screen(&app).find(Id::new("editor-view-package")).is_err());
+    let _ = app.update(Message::CloseTab(original));
+    let _ = app.update(Message::ReopenClosedTab);
+    assert_ne!(app.preview().id, original);
+    app.editor.recommended = vec!["vue".into()];
+    let _ = app.update(Message::Editor(Event::DismissLanguageRecommendation(
+        original,
+    )));
+    assert!(screen(&app).find(Id::new("editor-view-package")).is_ok());
+    let reopened = app.preview().id;
+    let mut ui = screen(&app);
+    ui.click(Id::from(format!("text-editor-{reopened}")))
+        .unwrap();
+    ui.tap_key(iced::keyboard::Key::Named(
+        iced::keyboard::key::Named::Escape,
+    ));
+    let messages: Vec<_> = ui.into_messages().collect();
+    assert!(messages.iter().any(|event|
+        matches!(event, Message::Editor(Event::DismissLanguageRecommendation(id)) if *id == reopened)
+    ));
+    for message in messages {
+        let _ = app.update(message);
+    }
+    assert!(screen(&app).find(Id::new("editor-view-package")).is_err());
+}
+
+#[test]
+fn project_dependency_action_opens_the_nearest_known_manifest() {
+    use crate::domain::workspace::FileEntry;
+    use crate::infrastructure::language_server::routing::SetupIssue;
+    let mut app = app();
+    let _ = app.open_file("project/site/src/App.vue".into());
+    let tab = app.preview().id;
+    let _ = app.finish_preview(tab, Ok(Document::new("<template/>".into(), "vue")));
+    app.editor.diagnostics = Some(diagnostics::Report {
+        generation: app.generation,
+        tab,
+        text: app.editor_buffer().unwrap().document.text.clone(),
+        diagnostics: Vec::new(),
+        failed: true,
+        issue: Some(SetupIssue::Dependency("vue".into())),
+    });
+    for directory in ["project", "project/site"] {
+        app.tree.insert(
+            directory.into(),
+            vec![FileEntry {
+                path: PathBuf::from(directory).join("package.json"),
+                name: "package.json".into(),
+                directory: false,
+            }],
+        );
+    }
+    let mut ui =
+        iced_test::Simulator::with_size(iced::Settings::default(), (650., 400.), app.view());
+    assert!(ui.find(app.i18n.text(Key::EditorOpenManifest)).is_err());
+    drop(ui);
+    app.tree.insert("project/site/src".into(), Vec::new());
+    let mut ui =
+        iced_test::Simulator::with_size(iced::Settings::default(), (650., 400.), app.view());
+    ui.click(app.i18n.text(Key::EditorOpenManifest)).unwrap();
+    for message in ui.into_messages() {
+        let _ = app.update(message);
+    }
+    assert_eq!(
+        app.preview().path.as_deref(),
+        Some(std::path::Path::new("project/site/package.json"))
+    );
+}
+
+#[test]
+fn language_package_actions_clear_stale_filters_and_open_the_matching_destination() {
+    use crate::domain::store::Kind;
+    let mut app = app();
+    for (event, expected) in [
+        (Event::OpenSuggested("vue".into()), Some("vue")),
+        (Event::OpenLanguageStore, None),
+    ] {
+        app.store.installed_only = true;
+        app.store.confirm_remove = true;
+        app.store.query = "old filter".into();
+        app.store.expanded = Some("other".into());
+        let _ = app.update(Message::Editor(event));
+        assert_eq!(app.settings_tab, crate::app::SettingsTab::Store);
+        assert_eq!(app.store.category, Some(Kind::Language));
+        assert!(!app.store.installed_only);
+        assert!(!app.store.confirm_remove);
+        assert_eq!(app.store.expanded.as_deref(), expected);
+        assert_eq!(app.store.query, expected.unwrap_or_default());
     }
 }
 
@@ -1578,6 +1746,136 @@ async fn file_move_waits_for_saved_edits_and_stops_on_external_conflicts() {
     }
 }
 
+#[tokio::test]
+async fn opening_switching_and_closing_files_selects_only_current_recommendations() {
+    use crate::domain::store::Catalog;
+    use iced::futures::StreamExt;
+    use iced_test::runtime::{Action, task};
+    async fn deliver(app: &mut App, initial: Task<Message>) {
+        let mut pending = vec![initial];
+        while let Some(next) = pending.pop() {
+            if let Some(mut actions) = task::into_stream(next) {
+                while let Some(action) = actions.next().await {
+                    if let Action::Output(message) = action {
+                        pending.push(app.update(message));
+                    }
+                }
+            }
+        }
+    }
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().canonicalize().unwrap();
+    let go = root.join("main.go");
+    let react = root.join("App.js");
+    for (path, text) in [(&go, "package main"), (&react, "import React from 'react'")] {
+        std::fs::write(path, text).unwrap();
+    }
+    std::fs::write(
+        root.join("package.json"),
+        r#"{"dependencies":{"react":"18"}}"#,
+    )
+    .unwrap();
+    let packages = [("go",vec!["go.mod"],vec!["go"],vec![]), ("react",vec!["package.json"],vec!["jsx"],vec!["react"])].map(|(id,roots,ext,deps)| serde_json::json!({
+        "id": id, "kind":"language", "name":{"en":id}, "description":{"en":id}, "author":"Test","version":"1.0.0","minAppVersion":"1.0.0","platforms":["all"],"dependencies":{},"source":"https://github.com/example/tools","license":"MIT","url":format!("https://github.com/example/tools/releases/download/v1/{id}.qiwe-language"),"sha256":"0".repeat(64),
+        "detect":{"rootFiles":roots,"extensions":ext,"requiresPackages":deps}
+    }));
+    let catalog = serde_json::json!({"schemaVersion":1,"packages":packages});
+    let mut app = App::new(Rc::new(I18n::new(Language::English)));
+    app.workspace.create_space("Work".into(), vec![root]);
+    app.loaded = true;
+    app.store.catalog = Catalog::parse(&serde_json::to_vec(&catalog).unwrap());
+    for (file, package) in [(&go, "go"), (&react, "react")] {
+        let open = app.update(Message::OpenFile(file.clone()));
+        deliver(&mut app, open).await;
+        assert_eq!(app.editor.recommended, [package]);
+    }
+    let react_tab = app.preview().id;
+    let go_tab = app
+        .tabs
+        .files
+        .iter()
+        .find(|tab| tab.path.as_ref() == Some(&go))
+        .unwrap()
+        .id;
+    let previous = app.editor.recommendation_request;
+    let switch = app.update(Message::SelectTab(go_tab));
+    assert!(app.editor.recommended.is_empty());
+    let _ = app.update(Message::Editor(Event::Recommended(
+        previous,
+        vec!["react".into()],
+    )));
+    assert!(app.editor.recommended.is_empty());
+    deliver(&mut app, switch).await;
+    assert_eq!(app.editor.recommended, ["go"]);
+    let close = app.update(Message::CloseTab(go_tab));
+    deliver(&mut app, close).await;
+    assert_eq!(app.editor.recommended, ["react"]);
+    let close = app.update(Message::CloseTab(react_tab));
+    deliver(&mut app, close).await;
+    assert!(app.editor.recommended.is_empty());
+}
+
+#[test]
+fn passive_language_status_requires_a_current_actionable_setup_failure() {
+    use crate::infrastructure::language_server::routing::SetupIssue;
+    let mut app = app();
+    let _ = app.open_file("project/App.js".into());
+    let tab = app.preview().id;
+    let _ = app.finish_preview(
+        tab,
+        Ok(Document::new("import React from 'react'".into(), "js")),
+    );
+    let mut report = diagnostics::Report {
+        generation: app.generation,
+        tab,
+        text: app.editor_buffer().unwrap().document.text.clone(),
+        diagnostics: vec![],
+        failed: false,
+        issue: None,
+    };
+    for failed in [false, true] {
+        report.failed = failed;
+        let _ = app.update_editor(Event::Diagnostics(report.clone()));
+        assert_eq!(app.language_status(), None);
+    }
+    report.issue = Some(SetupIssue::Program("typescript-language-server".into()));
+    let _ = app.update_editor(Event::Diagnostics(report.clone()));
+    let status = Some((Key::PackProgramMissing, Some("typescript-language-server")));
+    let _ = app.update(Message::LanguageServerDetected(
+        crate::domain::language::Language::Python,
+        None,
+        true,
+    ));
+    assert_eq!(app.language_status(), status);
+    assert!(!app.editor.diagnostics_busy);
+    let _ = app.update(Message::LanguageServerDetected(
+        crate::domain::language::Language::TypeScript,
+        None,
+        true,
+    ));
+    assert_eq!(app.language_status(), status);
+    assert!(app.editor.diagnostics_busy);
+    edit(&mut app, "export default {}");
+    assert_eq!(app.language_status(), None);
+    assert_eq!(
+        app.diagnostics_interval(),
+        Some(std::time::Duration::from_millis(800))
+    );
+    let session = app.editor.session_revision;
+    let _ = app.reset_project_languages();
+    app.editor.diagnostics_busy = true;
+    let _ = app.update_editor(Event::SessionResult(
+        session,
+        Box::new(Event::LanguagesMaintained),
+    ));
+    assert!(app.editor.diagnostics_busy);
+    let _ = app.update_editor(Event::SessionResult(
+        session,
+        Box::new(Event::Diagnostics(report)),
+    ));
+    assert!(app.editor.diagnostics.is_none());
+}
+
 #[test]
 fn failed_diagnostics_back_off_and_detecting_a_program_retries_promptly() {
     let mut app = app();
@@ -1593,6 +1891,12 @@ fn failed_diagnostics_back_off_and_detecting_a_program_retries_promptly() {
         issue: None,
     };
     let _ = app.update_editor(Event::Diagnostics(report));
+    assert_eq!(app.diagnostics_interval(), Some(Duration::from_secs(30)));
+    let _ = app.update(Message::LanguageServerDetected(
+        crate::domain::language::Language::Python,
+        None,
+        true,
+    ));
     assert_eq!(app.diagnostics_interval(), Some(Duration::from_secs(30)));
     let _ = app.update(Message::LanguageServerDetected(
         crate::domain::language::Language::Rust,

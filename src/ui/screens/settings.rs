@@ -1,3 +1,5 @@
+mod language_servers;
+
 use crate::ui::modal;
 use crate::ui::presentation::{divider, vertical_divider};
 use crate::ui::theme::iced;
@@ -244,7 +246,7 @@ fn view_for(app: &App, deployment: Option<bool>) -> Element<'_, Message> {
             ),
         ]
         .into(),
-        SettingsTab::LanguageServers => language_servers(app),
+        SettingsTab::LanguageServers => language_servers::view(app),
         SettingsTab::Store => crate::ui::store::view(app),
         SettingsTab::Modules => iced::widget::column![
             crate::ui::modules::settings(app),
@@ -385,7 +387,9 @@ fn view_for(app: &App, deployment: Option<bool>) -> Element<'_, Message> {
     .width(theme::SETTINGS_SIDEBAR_WIDTH)
     .height(Length::Fill)
     .style(theme::sidebar);
-    let body: Element<'_, Message> = if deployment.is_some() || selected == SettingsTab::Store {
+    let body: Element<'_, Message> = if deployment.is_some()
+        || matches!(selected, SettingsTab::Store | SettingsTab::LanguageServers)
+    {
         container(section)
             .id("settings-content")
             .height(Length::Fill)
@@ -466,145 +470,6 @@ fn view_for(app: &App, deployment: Option<bool>) -> Element<'_, Message> {
     } else {
         base
     }
-}
-
-fn language_servers(app: &App) -> Element<'_, Message> {
-    let t = |key| app.i18n.text(key);
-    let mut rows = column![
-        text(t(Key::LanguageServersDescription))
-            .size(13)
-            .style(theme::MUTED.text()),
-        divider(),
-    ];
-    if let Some(root) = app.workspace.directory() {
-        let mut controls = row![
-            text(t(Key::PythonInterpreter)).size(13).width(Length::Fill),
-            theme::compact_button(t(Key::LanguageServerChoosePath))
-                .on_press(Message::ChoosePythonInterpreter)
-        ]
-        .spacing(6);
-        if let Some(path) = app.workspace.preferences.python_interpreters.get(root) {
-            controls = controls
-                .push(text(path.display().to_string()).size(12))
-                .push(
-                    theme::compact_button(t(Key::LanguageServerAutomatic))
-                        .on_press(Message::ResetPythonInterpreter),
-                );
-        }
-        rows = rows.push(controls).push(divider());
-    }
-    if let Some((key, detail)) = app.language_status() {
-        let mut line = row![text(t(key)).size(12)].spacing(5);
-        if let Some(detail) = detail {
-            line = line.push(text(detail).size(12));
-        }
-        rows = rows.push(line).push(divider());
-    }
-    for (id, program) in app.installed_language_servers() {
-        let name = app
-            .store
-            .registry
-            .packages
-            .get(id)
-            .map(|record| record.package.name.resolve(app.i18n.language().code()))
-            .unwrap_or(id);
-        let path = app.workspace.preferences.language_servers.get(id);
-        let mut line = row![
-            column![
-                text(name).size(13),
-                text(path.map_or(program, String::as_str)).size(12)
-            ]
-            .width(Length::Fill),
-            theme::compact_button(t(Key::LanguageServerChoosePath))
-                .on_press(Message::ChoosePackServer(id.to_owned()))
-        ]
-        .spacing(6);
-        if path.is_some() {
-            line = line.push(
-                theme::compact_button(t(Key::LanguageServerAutomatic))
-                    .on_press(Message::ResetPackServer(id.to_owned())),
-            );
-        }
-        rows = rows.push(line).push(divider());
-    }
-    for profile in crate::domain::language::compatibility() {
-        let (Some(name), Some(program), Some(install)) =
-            (profile.name, profile.program, profile.guide)
-        else {
-            continue;
-        };
-        let language = profile.language;
-        let id = language.id();
-        let configured = app.workspace.preferences.language_servers.get(id);
-        let status = match app.editor.server_checks.get(id) {
-            Some(true) => Some(Key::LanguageServerFound),
-            Some(false) => Some(Key::LanguageServerMissing),
-            None => None,
-        };
-        let detail = configured.map_or(program, String::as_str);
-        let action = |key, message, name| {
-            container(
-                theme::compact_button(t(key))
-                    .on_press(message)
-                    .style(theme::action(false)),
-            )
-            .id(format!("language-server-{name}-{id}"))
-        };
-        let mut actions = row![
-            action(
-                Key::LanguageServerDetect,
-                Message::DetectLanguageServer(language),
-                "detect"
-            ),
-            action(
-                Key::LanguageServerChoosePath,
-                Message::ChooseLanguageServer(language),
-                "path"
-            ),
-            action(
-                Key::LanguageServerInstall,
-                Message::OpenUrl(install.to_owned()),
-                "install"
-            ),
-        ]
-        .spacing(4)
-        .align_y(Alignment::Center);
-        if configured.is_some() {
-            actions = actions.push(action(
-                Key::LanguageServerAutomatic,
-                Message::ResetLanguageServer(language),
-                "automatic",
-            ));
-        }
-        let mut description = column![
-            text(name).size(13).font(theme::semibold()),
-            container(
-                text(detail)
-                    .size(12)
-                    .style(theme::MUTED.text())
-                    .wrapping(text::Wrapping::None)
-            )
-            .width(Length::Fill)
-            .clip(true),
-        ]
-        .spacing(3)
-        .width(Length::Fill);
-        if let Some(status) = status {
-            description = description.push(text(t(status)).size(12).style(theme::MUTED.text()));
-        }
-        rows = rows
-            .push(
-                container(
-                    row![description, actions]
-                        .spacing(12)
-                        .align_y(Alignment::Center),
-                )
-                .padding([10, 0])
-                .width(Length::Fill),
-            )
-            .push(divider());
-    }
-    rows.into()
 }
 
 fn group_heading<'a>(title: String) -> Element<'a, Message> {

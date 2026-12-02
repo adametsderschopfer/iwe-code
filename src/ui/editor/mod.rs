@@ -6,6 +6,7 @@ mod completion;
 mod definition;
 mod diagnostics;
 mod gutter;
+pub(crate) mod language_support;
 mod link;
 mod menu;
 mod scrollbar;
@@ -121,6 +122,17 @@ pub(crate) fn view<'a>(app: &'a App, buffer: &'a Buffer) -> Element<'a, Message>
                 if let Some(event) = event {
                     return Some(Binding::Custom(Message::Editor(event)));
                 }
+            }
+            if key.key == iced::keyboard::Key::Named(iced::keyboard::key::Named::Escape)
+                && key.modifiers.is_empty()
+                && app.file_search().is_none()
+                && app.text_search.project.is_none()
+                && app.editor.definitions.is_empty()
+                && language_support::available(app).next().is_some()
+            {
+                return Some(Binding::Custom(Message::Editor(
+                    Event::DismissLanguageRecommendation(id),
+                )));
             }
             if let iced::keyboard::Key::Named(named) = &key.key {
                 use iced::keyboard::key::Named;
@@ -249,12 +261,7 @@ pub(crate) fn view<'a>(app: &'a App, buffer: &'a Buffer) -> Element<'a, Message>
         }) {
         iced::widget::stack![
             editor,
-            iced::widget::canvas(diagnostics::Underlines {
-                content: &buffer.content,
-                diagnostics: &report.diagnostics,
-            })
-            .width(Length::Fill)
-            .height(Length::Fill)
+            diagnostics::view(&buffer.content, &report.diagnostics)
         ]
         .into()
     } else {

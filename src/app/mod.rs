@@ -224,11 +224,28 @@ pub(crate) enum Panel {
     Workspace,
     Module(crate::modules::ModuleId),
 }
+#[derive(Default)]
+pub(crate) struct LanguageServerSettings {
+    pub query: String,
+    pub custom_only: bool,
+    pub checking: BTreeMap<String, Option<String>>,
+}
+
+impl LanguageServerSettings {
+    fn scroll_to_top() -> Task<Message> {
+        iced::widget::operation::scroll_to(
+            "language-server-results",
+            iced::widget::operation::AbsoluteOffset { x: 0., y: 0. },
+        )
+    }
+}
+
 pub(crate) struct App {
     pub i18n: Rc<I18n>,
     pub workspace: Workspace,
     pub navigation: Navigation,
     pub settings_tab: SettingsTab,
+    pub language_server_settings: LanguageServerSettings,
     pub(crate) themes: themes::State,
     pub(crate) store: store::State,
     window_zoom_preview: Option<u16>,
@@ -456,6 +473,9 @@ pub(crate) enum Message {
     Zoom(i16),
     WindowZoomFeedbackElapsed(windows::ZoomFeedback),
     WindowZoomFeedbackFrame,
+    SearchLanguageServers(String),
+    FilterCustomServerPaths(bool),
+    ShowLanguageServer(String),
     ChoosePythonInterpreter,
     ChoosePackServer(String),
     PackServerChosen(String, Option<PathBuf>),
@@ -511,6 +531,7 @@ impl App {
             workspace: Workspace::default(),
             navigation: Navigation::Projects,
             settings_tab: SettingsTab::default(),
+            language_server_settings: LanguageServerSettings::default(),
             themes: themes::State::default(),
             store: store::State::default(),
             window_zoom_preview: None,
@@ -615,7 +636,7 @@ impl App {
         );
         self.dismiss_stale_color_picker();
         self.dismiss_stale_definition_hover();
-        task
+        self.sync_file_recommendations(task)
     }
 
     fn handle_message(&mut self, message: Message) -> Task<Message> {
@@ -1226,6 +1247,10 @@ impl App {
                 return self.refresh_pipeline_overviews(false);
             }
             Message::SelectSettingsTab(tab) => {
+                if tab == SettingsTab::LanguageServers {
+                    self.language_server_settings.query.clear();
+                    self.language_server_settings.custom_only = false;
+                }
                 self.window_zoom_preview = None;
                 self.shortcuts = shortcuts::State::default();
                 if tab == SettingsTab::Store {
@@ -1935,6 +1960,21 @@ impl App {
                 self.workspace.preferences.code_size = size.clamp(10, 32);
                 return self.save();
             }
+            Message::SearchLanguageServers(query) => {
+                self.language_server_settings.query = query;
+                return LanguageServerSettings::scroll_to_top();
+            }
+            Message::FilterCustomServerPaths(custom_only) => {
+                self.language_server_settings.custom_only = custom_only;
+                return LanguageServerSettings::scroll_to_top();
+            }
+            Message::ShowLanguageServer(program) => {
+                return Task::batch([
+                    self.open_settings(),
+                    self.update(Message::SelectSettingsTab(SettingsTab::LanguageServers)),
+                    self.update(Message::SearchLanguageServers(program)),
+                ]);
+            }
             Message::ChoosePackServer(id) => {
                 let title = self.i18n.text(Key::LanguageServerChoosePath);
                 return Task::perform(
@@ -2038,6 +2078,11 @@ impl App {
                     .language_servers
                     .get(language.id())
                     .cloned();
+                let checking = &mut self.language_server_settings.checking;
+                if checking.get(language.id()) == Some(&configured) {
+                    return Task::none();
+                }
+                checking.insert(language.id().to_owned(), configured.clone());
                 let path = configured.clone();
                 return Task::perform(
                     async move {
@@ -2056,6 +2101,10 @@ impl App {
                 );
             }
             Message::LanguageServerDetected(language, configured, found) => {
+                let checking = &mut self.language_server_settings.checking;
+                if checking.get(language.id()) == Some(&configured) {
+                    checking.remove(language.id());
+                }
                 if configured.as_ref()
                     == self
                         .workspace
@@ -2066,14 +2115,8 @@ impl App {
                     self.editor
                         .server_checks
                         .insert(language.id().to_owned(), found);
-                    if found
-                        && self
-                            .editor
-                            .diagnostics
-                            .as_ref()
-                            .is_some_and(|report| report.failed)
-                    {
-                        self.editor.diagnostics = None;
+                    if found {
+                        return self.retry_diagnostics_for(language);
                     }
                 }
             }

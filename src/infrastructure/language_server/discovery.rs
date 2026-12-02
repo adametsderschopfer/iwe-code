@@ -75,6 +75,28 @@ pub(crate) fn discover_configured(
     )
 }
 
+/// Use the same search path to locate servers and their child runtimes on macOS.
+pub(super) fn search_directories(path: Option<&std::ffi::OsStr>) -> Vec<PathBuf> {
+    let directories = path
+        .into_iter()
+        .flat_map(std::env::split_paths)
+        .filter(|dir| dir.is_absolute())
+        .collect::<Vec<_>>();
+    #[cfg(target_os = "macos")]
+    let directories = {
+        let mut directories = directories;
+        for fallback in
+            ["/opt/homebrew/bin", "/usr/local/bin", "/usr/local/go/bin"].map(PathBuf::from)
+        {
+            if !directories.contains(&fallback) {
+                directories.push(fallback);
+            }
+        }
+        directories
+    };
+    directories
+}
+
 pub(super) fn discover(
     name: &str,
     arguments: &[&str],
@@ -82,14 +104,7 @@ pub(super) fn discover(
     managed: &[PathBuf],
     configured: Option<&str>,
 ) -> Option<Server> {
-    let mut directories: Vec<PathBuf> = std::env::var_os("PATH")
-        .map(|path| std::env::split_paths(&path).collect())
-        .unwrap_or_default();
-    #[cfg(target_os = "macos")]
-    directories.extend([
-        PathBuf::from("/opt/homebrew/bin"),
-        PathBuf::from("/usr/local/bin"),
-    ]);
+    let mut directories = search_directories(std::env::var_os("PATH").as_deref());
     for root in managed {
         directories.push(root.join("node_modules/.bin"));
         directories.push(root.join("bin"));
