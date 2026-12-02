@@ -23,9 +23,9 @@ top, left, right, or bottom.
 
 Require a valid package signature before installation. `manifest.sig` holds an Ed25519 signature
 over the exact manifest bytes, and the manifest digests bind every packaged file. The application
-embeds the matching public key, refuses unsigned or modified packages before unpacking, and checks
-each unpacked file against its digest. Distribution packages are signed with the maintainer's
-private key through the repository signing script.
+embeds the current and previous public keys and checks each unpacked file against its signed digest.
+Version 1.6.8 adds the current key. Older releases trust the previous key. Distribution packages are
+signed with the maintainer's private key through the repository signing script.
 
 Keep the local registry in `modules.json` next to `workspace.json`. Install module files under the
 application data directory at `modules/<id>/<version>`. Updates must increase the module version and

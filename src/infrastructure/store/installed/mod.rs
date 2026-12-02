@@ -303,14 +303,14 @@ pub(crate) fn install_data(items: Vec<(Package, super::Download)>) -> Result<Reg
     install_batch(
         &root().map_err(|_| Error::Storage)?,
         &files,
-        package::PACKAGE_KEY,
+        package::PACKAGE_KEYS,
     )
 }
 
 fn install_batch(
     root: &Path,
     files: &[(&Package, &Path)],
-    key: &[u8; 32],
+    keys: &[[u8; 32]],
 ) -> Result<Registry, Error> {
     let _lock = writer(root)?;
     let previous = Registry::load(root).map_err(|_| Error::Storage)?;
@@ -333,7 +333,7 @@ fn install_batch(
                     .get_or_insert_with(|| themes::imported_ids(&root.with_file_name("themes")));
                 themes::check_slot(&item.id, &registry.theme_ids(), ids).map_err(Error::Theme)?;
             }
-            let entry = stage_item(root, item, file, key)?;
+            let entry = stage_item(root, item, file, keys)?;
             published.push(directory(root, item));
             registry.packages.insert(
                 item.id.clone(),
@@ -392,7 +392,7 @@ fn stage_item(
     root: &Path,
     item: &Package,
     archive: &Path,
-    key: &[u8; 32],
+    keys: &[[u8; 32]],
 ) -> Result<Option<String>, Error> {
     if package::digest_file(archive).map_err(|_| Error::Storage)? != item.sha256 {
         return Err(Error::Integrity);
@@ -410,7 +410,7 @@ fn stage_item(
             }
             None
         }
-        Kind::Language => unpack_language(item, archive, temp.path(), key)?,
+        Kind::Language => unpack_language(item, archive, temp.path(), keys)?,
         Kind::Module => return Err(Error::Invalid),
     };
     if dest.exists() {
@@ -434,9 +434,9 @@ fn unpack_language(
     item: &Package,
     archive: &Path,
     stage: &Path,
-    key: &[u8; 32],
+    keys: &[[u8; 32]],
 ) -> Result<Option<String>, Error> {
-    let bytes = package::signed_manifest(archive, Some(key)).map_err(|_| Error::Integrity)?;
+    let bytes = package::signed_manifest(archive, Some(keys)).map_err(|_| Error::Integrity)?;
     let manifest: Manifest = serde_json::from_slice(&bytes).map_err(|_| Error::Invalid)?;
     if manifest.id != item.id
         || manifest.version != item.version

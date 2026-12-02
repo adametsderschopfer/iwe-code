@@ -210,7 +210,7 @@ async fn downloaded(
     }
     tokio::task::spawn_blocking(move || {
         let manifest = if item.kind == Kind::Module {
-            let m = package::manifest_with(&path, Some(package::PACKAGE_KEY))
+            let m = package::manifest_with(&path, Some(package::PACKAGE_KEYS))
                 .map_err(|_| Error::Integrity)?;
             if m.id != item.id || m.version != item.version {
                 return Err(Error::Invalid);

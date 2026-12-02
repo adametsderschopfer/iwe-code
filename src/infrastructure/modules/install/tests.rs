@@ -24,7 +24,7 @@ fn installs_package_and_persists_registry() {
         &ModuleRegistry::default(),
         &root,
         &registry_file,
-        Some(&key.verifying_key().to_bytes()),
+        Some(&[key.verifying_key().to_bytes()]),
     )
     .expect("install package");
     assert_eq!(installed_id, "sample");
@@ -52,37 +52,41 @@ fn unsigned_packages_are_rejected() {
         &ModuleRegistry::default(),
         &root,
         &registry_file,
-        Some(&key.verifying_key().to_bytes()),
+        Some(&[key.verifying_key().to_bytes()]),
     );
     assert_eq!(error, Err(Error::Unsigned));
 }
 
 #[test]
-fn update_replaces_previous_version() {
+fn installs_a_legacy_package_and_updates_it_with_the_release_key() {
     let (_guard, root, registry_file) = context("update");
     let packages = tempfile::tempdir().expect("packages");
     let first = packages.path().join("first.iwe-module");
-    let key = testing::build_signed_package(&first, "sample", "1.0.0", b"one");
+    let legacy = testing::build_signed_package(&first, "sample", "1.0.0", b"one");
     let second = packages.path().join("second.iwe-module");
-    testing::build_signed_package(&second, "sample", "1.1.0", b"two");
+    let current = ed25519_dalek::SigningKey::from_bytes(&[19; 32]);
+    testing::build_signed_package_with(
+        &second,
+        testing::test_manifest("sample", "1.1.0", "module-bin"),
+        b"two",
+        &current,
+    );
+    let trusted = [
+        current.verifying_key().to_bytes(),
+        legacy.verifying_key().to_bytes(),
+    ];
 
     let (mut registry, _) = install_into(
         &first,
         &ModuleRegistry::default(),
         &root,
         &registry_file,
-        Some(&key.verifying_key().to_bytes()),
+        Some(&trusted),
     )
     .expect("first");
     assert!(root.join("sample").join("1.0.0").is_dir());
-    (registry, _) = install_into(
-        &second,
-        &registry,
-        &root,
-        &registry_file,
-        Some(&key.verifying_key().to_bytes()),
-    )
-    .expect("second");
+    (registry, _) =
+        install_into(&second, &registry, &root, &registry_file, Some(&trusted)).expect("second");
     assert!(root.join("sample").join("1.1.0").is_dir());
     assert!(!root.join("sample").join("1.0.0").exists());
     assert_eq!(registry.modules.len(), 1);
@@ -103,7 +107,7 @@ fn rejects_same_or_older_version() {
         &ModuleRegistry::default(),
         &root,
         &registry_file,
-        Some(&key.verifying_key().to_bytes()),
+        Some(&[key.verifying_key().to_bytes()]),
     )
     .expect("first");
     let error = install_into(
@@ -111,7 +115,7 @@ fn rejects_same_or_older_version() {
         &registry,
         &root,
         &registry_file,
-        Some(&key.verifying_key().to_bytes()),
+        Some(&[key.verifying_key().to_bytes()]),
     );
     assert_eq!(error, Err(Error::OlderVersion));
 }
@@ -127,7 +131,7 @@ fn uninstall_removes_files_and_record() {
         &ModuleRegistry::default(),
         &root,
         &registry_file,
-        Some(&key.verifying_key().to_bytes()),
+        Some(&[key.verifying_key().to_bytes()]),
     )
     .expect("install");
     let registry = uninstall_from("sample", &registry, &root, &registry_file).expect("uninstall");
@@ -150,14 +154,14 @@ fn failed_registry_write_keeps_the_previous_release_and_allows_retry() {
         &ModuleRegistry::default(),
         &root,
         &registry_file,
-        Some(&public),
+        Some(&[public]),
     )
     .unwrap();
     assert_eq!(
-        install_into(&second, &current, &root, &root, Some(&public)),
+        install_into(&second, &current, &root, &root, Some(&[public])),
         Err(Error::Storage)
     );
     assert!(root.join("sample/1.0.0").is_dir());
     assert!(!root.join("sample/1.1.0").exists());
-    assert!(install_into(&second, &current, &root, &registry_file, Some(&public)).is_ok());
+    assert!(install_into(&second, &current, &root, &registry_file, Some(&[public])).is_ok());
 }

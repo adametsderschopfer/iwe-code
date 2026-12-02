@@ -42,7 +42,9 @@ to retry a package download.
 The store reads a versioned catalog from GitHub Pages. Each record identifies a GitHub repository,
 an exact release asset, a SHA-256 digest and compatible platforms. IWE checks the downloaded bytes
 before using the asset. Theme validation checks the ID and contents. Executable packages also
-require an Ed25519 signature from IWE.
+require an Ed25519 signature from IWE. Version 1.6.8 verifies signatures from the current and
+previous package signing keys. Authors signing a package with the current key set its minimum
+application version to 1.6.8 or later.
 
 The store keeps its catalog and installation registry under `store/` beside `workspace.json`. It
 stages store themes and language packs in version-specific directories under `store/packages/<id>/`.

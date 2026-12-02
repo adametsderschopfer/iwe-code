@@ -161,11 +161,16 @@ protocol version, minimum application version, entry names, permissions, panel p
 SHA-256 digest per packaged file. The signature covers the manifest bytes and, through the digests,
 every packaged file. Package files are limited to 128 MiB. Updates must increase the module version.
 
-IWE Code accepts only packages signed with its embedded module signing key. Unsigned or tampered
-packages fail installation with an explanation before anything is unpacked or run. Distribution
-packages are signed with `.github/scripts/sign-module.py` and the maintainer's private key.
-Development builds can skip signature enforcement with the `IWE_ALLOW_UNSIGNED_MODULES` environment
-variable; the application tests use their own fixture keys.
+IWE Code 1.6.8 trusts the current and previous Ed25519 package signing keys. The editor verifies the
+signature before installation and checks every staged file against its digest. Earlier editors
+accept packages signed with the previous key. New packages signed with the current key require IWE
+Code 1.6.8 or later.
+
+Maintainers sign distribution packages with `.github/scripts/sign-module.py`. The script checks that
+the private key matches `assets/module-release-public-key.bin`. The editor retains
+`assets/module-public-key.bin` for previous packages. For local development,
+`IWE_ALLOW_UNSIGNED_MODULES` permits unsigned modules installed from a file. Store installations
+always require a trusted signature for modules and language packages.
 
 **Settings → Modules → Install from file…** reads the package, verifies the signature, shows the
 requested access, and asks for confirmation. Installation stores files under

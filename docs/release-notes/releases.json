@@ -4090,11 +4090,13 @@
     ]
   },
   {
-    "version": "unreleased",
-    "status": "prepared",
-    "publishedAt": null,
-    "tags": [],
-    "source": null,
+    "version": "1.6.8",
+    "status": "released",
+    "publishedAt": "2026-12-02T11:51:13Z",
+    "tags": [
+      "v1.6.8"
+    ],
+    "source": "a75c0cb05a125d11aecdbbb2ca231a21933e7484",
     "items": [
       {
         "id": "organization-transfer",
@@ -4162,18 +4164,6 @@
         ]
       },
       {
-        "id": "window-zoom-feedback",
-        "category": "added",
-        "text": {
-          "en": "When you change the zoom, the new percentage appears in the center of the window and fades out.",
-          "ru": "При изменении масштаба новый процент появляется по центру окна и плавно исчезает.",
-          "es": "Al cambiar la escala, el nuevo porcentaje aparece en el centro de la ventana y se desvanece."
-        },
-        "sources": [
-          "src/app/windows.rs"
-        ]
-      },
-      {
         "id": "windows-language-tool-paths",
         "category": "fixed",
         "platforms": [
@@ -4201,6 +4191,57 @@
           "docs/release-notes/releases.json",
           ".github/workflows/bump-version.yml",
           "docs/website.md"
+        ]
+      },
+      {
+        "id": "package-signing-key-rotation",
+        "category": "maintenance",
+        "text": {
+          "en": "IWE verifies new modules and language packages with the current signing key. Packages signed with the previous key remain compatible.",
+          "ru": "IWE проверяет новые модули и языковые пакеты новым ключом. Пакеты с подписью прежнего ключа остаются совместимыми.",
+          "es": "IWE verifica los módulos y paquetes de idiomas nuevos con la clave actual. Los paquetes firmados con la clave anterior siguen siendo compatibles."
+        },
+        "sources": [
+          "src/infrastructure/modules/package.rs",
+          "src/infrastructure/store/installed/mod.rs",
+          ".github/scripts/sign-module.py"
+        ]
+      },
+      {
+        "id": "windows-installer-test-profile-cleanup",
+        "category": "maintenance",
+        "platforms": [
+          "windows"
+        ],
+        "text": {
+          "en": "Windows installer checks retry temporary profile cleanup when Windows reports a nonempty directory. Persistent errors list the remaining files.",
+          "ru": "Проверка установщика в Windows повторяет удаление временного профиля, если папка ещё не пуста. При повторяющейся ошибке показывает оставшиеся файлы.",
+          "es": "La prueba del instalador de Windows reintenta eliminar el perfil temporal si quedan archivos. Si el error persiste, muestra los archivos restantes."
+        },
+        "sources": [
+          ".github/scripts/test-windows-installer.ps1",
+          ".github/scripts/remove-installer-test-profile.ps1"
+        ]
+      }
+    ]
+  },
+  {
+    "version": "unreleased",
+    "status": "prepared",
+    "publishedAt": null,
+    "tags": [],
+    "source": null,
+    "items": [
+      {
+        "id": "window-zoom-feedback",
+        "category": "added",
+        "text": {
+          "en": "When you change the zoom, the new percentage appears in the center of the window and fades out.",
+          "ru": "При изменении масштаба новый процент появляется по центру окна и плавно исчезает.",
+          "es": "Al cambiar la escala, el nuevo porcentaje aparece en el centro de la ventana y se desvanece."
+        },
+        "sources": [
+          "src/app/windows.rs"
         ]
       }
     ]

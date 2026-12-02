@@ -103,7 +103,10 @@ and dark pages. They support English, Russian, and Spanish. Installation uses th
 Programs directory without administrator access. The installer creates a Start menu shortcut and
 offers a desktop shortcut. Uninstalling preserves workspace data. CI checks silent installation,
 registration, first window startup, second launch forwarding, and removal on both Windows
-architectures. The startup check uses the CPU renderer and an isolated data directory.
+architectures. The startup check uses the CPU renderer and an isolated data directory. The Windows
+test checks uninstallation before deleting its temporary profile. If Windows reports a nonempty
+directory, cleanup retries ten times in total. A persistent error fails the test and lists remaining
+entries.
 
 Windows packaging uses PowerShell and the system's `tar.exe` for update archives.
 

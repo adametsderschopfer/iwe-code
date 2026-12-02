@@ -208,6 +208,10 @@ jobs:
         if: runner.os != 'Windows'
         shell: bash
         run: bash .github/scripts/package-release.sh
+      - name: Test temporary profile cleanup on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./.github/scripts/tests/test-installer-profile-cleanup.ps1
       - name: Package and verify Windows installer
         if: runner.os == 'Windows'
         shell: pwsh
