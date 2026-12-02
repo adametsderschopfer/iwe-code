@@ -4227,10 +4227,12 @@
   },
   {
     "version": "1.6.9",
-    "status": "prepared",
-    "publishedAt": null,
-    "tags": [],
-    "source": null,
+    "status": "released",
+    "publishedAt": "2026-12-02T16:46:23Z",
+    "tags": [
+      "v1.6.9"
+    ],
+    "source": "8df78f4a80173ac85e621be5a737be56762c4a6d",
     "items": [
       {
         "id": "native-package-store-browsing",
