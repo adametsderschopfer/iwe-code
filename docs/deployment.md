@@ -23,7 +23,7 @@ beside the selector to add a key. The dialog asks for a name and file. Saving se
 for the connection. Use the settings button beside the selector to edit or delete saved keys. The
 key manager preserves the connection's authentication choice. Cancel returns without adding a key.
 SFTP supports passwords, private key files, and the system SSH agent. Windows builds use bundled
-OpenSSL for Ed25519 host and user keys. The shared key list stores names and file paths. IWE Code
+OpenSSL for Ed25519 host and user keys. The shared key list stores names and file paths. QIWE Code
 does not copy private key files. Entering a password replaces the saved password or key passphrase.
 Leaving the field untouched preserves the existing secret. Passwords and passphrases use
 [private local files](authentication.md#credential-storage). Workspace metadata never stores
@@ -39,7 +39,7 @@ value from the file. Password and SSH key modes use the credentials you specify 
 **OpenSSH config and SSH agent** always reads the file. This mode uses the configured private keys
 and the SSH agent. Use the agent for passphrase-protected keys. With `IdentitiesOnly yes`, keep each
 key's companion `.pub` file beside it. Use an absolute path or start the path with `~/` for each key
-file. Reading the file requires an OpenSSH client. IWE Code still asks you to verify new server
+file. Reading the file requires an OpenSSH client. QIWE Code still asks you to verify new server
 fingerprints.
 
 The workspace shows file operation progress and results outside deployment settings.
@@ -137,7 +137,7 @@ shows the operation, server, and transferred bytes. Click the activity indicator
 completed-file counts, and queued-operation counts. These details provide cancellation, explicit
 retry, server-key confirmation, and overwrite confirmation. Errors expand the details automatically.
 Completed statuses disappear after five seconds when their details remain closed. Opening details
-keeps them visible until dismissed. IWE stops progress polling while completed or failed operations
+keeps them visible until dismissed. QIWE stops progress polling while completed or failed operations
 show their details. Saving settings also resets the temporary status. Closing the details preserves
 active transfers. Cancel stops subsequent transfer work. An active network call can continue until
 its timeout. Files already uploaded can remain changed after cancellation or failure. Uploads write
@@ -186,7 +186,7 @@ it.
 The existing feature follows the relevant PhpStorm workflows. This comparison covers implemented
 file operations, connection forms, server selection, mappings, and remote browsing.
 
-| Workflow                | IWE Code behavior                                                                               |
+| Workflow                | QIWE Code behavior                                                                              |
 | ----------------------- | ----------------------------------------------------------------------------------------------- |
 | Connections and servers | Shared connections, separate project servers, left list, right form, three server tabs          |
 | Server selection        | Browsing does not change the default transfer target; missing defaults prompt for a target      |

@@ -175,7 +175,7 @@ fn wait_for_helper(child: &mut Child, directory: &Path, timeout: Duration) -> Re
 pub(crate) fn startup() -> Option<ExitCode> {
     let mut args = std::env::args_os().skip(1);
     let action = args.next()?;
-    if action == "--iwe-install-update" {
+    if action == "--qiwe-install-update" || action == "--iwe-install-update" {
         let directory = args.next().map(PathBuf::from)?;
         let result = helper(&directory);
         return Some(if result.is_ok() {
@@ -184,7 +184,7 @@ pub(crate) fn startup() -> Option<ExitCode> {
             ExitCode::FAILURE
         });
     }
-    if action == "--iwe-update-cleanup"
+    if (action == "--qiwe-update-cleanup" || action == "--iwe-update-cleanup")
         && let Some(directory) = args.next().map(PathBuf::from)
     {
         // A restarted launcher and its renderer may both attempt this cleanup.
@@ -354,7 +354,12 @@ fn retry_busy(
 
 fn restart(target: &Path, directory: &Path, failed: bool) -> Result<(), Error> {
     let executable = if cfg!(target_os = "macos") {
-        target.join("Contents/MacOS/iwe")
+        let canonical = target.join("Contents/MacOS/qiwe");
+        if canonical.is_file() {
+            canonical
+        } else {
+            target.join("Contents/MacOS/iwe")
+        }
     } else {
         target.to_owned()
     };

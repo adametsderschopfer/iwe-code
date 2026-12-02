@@ -56,6 +56,9 @@ fn all_catalogs_have_the_complete_key_set_and_resolve_without_errors() {
         for &key in Key::ALL {
             let mut args = FluentArgs::new();
             match key {
+                Key::StoreCount => args.set("count", 3),
+                Key::StoreRemovePrompt | Key::StoreWorkingPackage => args.set("name", "Vue"),
+                Key::StoreInstalledVersion => args.set("version", "1.0.0"),
                 Key::DockerProjectGraph => args.set("project", "demo-stack"),
                 Key::DockerProgress => {
                     args.set("operation", "Docker");

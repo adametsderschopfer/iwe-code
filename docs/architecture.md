@@ -299,7 +299,7 @@ original configuration before migration.
 `infrastructure/project_clone/` validates remote URLs, reserves new folders, and runs bounded Git
 clones. Only successful results enter saved projects or space drafts. The interface maps typed
 errors to localized messages. Space folders determine the suggested parent when one parent is most
-common. An ambiguous or empty list uses the home directory's `IWE Code` folder. Workspace startup
+common. An ambiguous or empty list uses the home directory's `QIWE Code` folder. Workspace startup
 creates that folder. Isolated data directories contain their own fallback folder.
 
 Clipboard writes precede confirmation for footer paths and commit hashes. Each control tracks its
@@ -509,7 +509,7 @@ renders a File, View, Deployment, and Help bar at the left of the workspace head
 shared anchored context menus. Opening a menu closes anchored menus, and any message other than
 opening one closes it. Linux retains its sidebar controls.
 
-The display name is IWE Code. Embedded PNG pixels supply Windows and X11 window icons. Windows
+The display name is QIWE Code. Embedded PNG pixels supply Windows and X11 window icons. Windows
 builds embed an ICO resource through `winresource`. macOS bundles include the ICNS icon. Linux
 packages include the PNG icon and desktop entry. The repository keeps the generated source artwork
 in `assets/`. The `png` crate decodes the embedded window icon without filesystem access.
@@ -557,7 +557,7 @@ The default dark theme uses an opaque charcoal background (`#212121`) and naviga
 (`#181818`). The optional light theme uses `#fafafa` and `#f0f0f0`. Headers, settings, and panel
 gaps share the workspace background. Desktop colors never show through these surfaces.
 
-The executable bundles Iwe and Islands. Settings persist the theme ID and appearance in workspace
+The executable bundles QIWE and Islands. Settings persist the theme ID and appearance in workspace
 metadata. The theme adapter validates files and copies them into the configuration directory. The
 Iced theme carries resolved colors, fonts, metrics, and icon shapes to the interface. Source
 highlighting retains semantic roles. Theme changes preserve document state and invalidate cached
@@ -667,9 +667,9 @@ and the revisit criteria are recorded in [ADR 0004](adr/0004-accessibility.md).
 The executable embeds shared English, Russian, and Spanish catalogs from root `locales/`. Each
 bundled module owns its translations under `modules/<name>/locales/`. The shared localizer combines
 the resources and rejects duplicate message identifiers. The interface uses the saved language and
-defaults to English. Command-line output uses `IWE_LANG` and defaults to English. Missing messages
-fall back to English, then to localized fallback text. The interface never displays translation keys
-or technical diagnostics.
+defaults to English. Command-line output uses `QIWE_LANG` (formerly `IWE_LANG`) and defaults to
+English. Missing messages fall back to English, then to localized fallback text. The interface never
+displays translation keys or technical diagnostics.
 
 Platform-only typed keys compile only for their target platform and catalog tests. The key macro
 applies platform conditions to variants, lookup arms, and the test registry. Tests retain every
@@ -718,9 +718,9 @@ keeps its selection separately from the editor and clears it when the source sna
 
 `app/tabs.rs` records project-relative local tab paths, comparison mode, and the active tab in
 workspace metadata. It reopens the remembered tabs when their project becomes active. Normal exit
-flushes pending editor writes, then waits for workspace metadata to save. On macOS, Iwe fades out
-the workspace window with a 240-millisecond AppKit animation. Iwe skips the fade when Reduce Motion
-is enabled. Iwe releases the local endpoint and exits directly to bypass AppKit window teardown.
+flushes pending editor writes, then waits for workspace metadata to save. On macOS, QIWE fades out
+the workspace window with a 240-millisecond AppKit animation. QIWE skips the fade when Reduce Motion
+is enabled. QIWE releases the local endpoint and exits directly to bypass AppKit window teardown.
 Window teardown can block on a WindowServer permission check. Secondary window closure keeps the
 workspace running.
 

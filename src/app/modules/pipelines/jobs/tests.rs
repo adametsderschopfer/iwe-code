@@ -368,7 +368,7 @@ fn pipeline_rows_show_commits_and_open_the_provider_page() {
             let mut ui = iced_test::Simulator::with_size(settings(), (1080., 720.), app.view());
             assert!(ui.find("12345678").unwrap().visible_bounds().is_some());
             assert!(ui.find(Id::new("pipeline-commit-501")).is_err());
-            if let Some(output) = std::env::var_os("IWE_RENDER_DIR").map(PathBuf::from) {
+            if let Some(output) = crate::infrastructure::paths::render_dir().map(PathBuf::from) {
                 ui.snapshot(&visual_theme)
                     .unwrap()
                     .matches_image(output.join(format!("pipeline-commits-{provider:?}-{suffix}")))
@@ -422,7 +422,7 @@ fn pipeline_jobs_interface_supports_selection_stages_actions_and_three_languages
                 assert!(bounds.width > 10. && bounds.height > 10.);
                 assert!(bounds.x + bounds.width <= width && bounds.y + bounds.height <= height);
             }
-            if let Some(output) = std::env::var_os("IWE_RENDER_DIR").map(PathBuf::from) {
+            if let Some(output) = crate::infrastructure::paths::render_dir().map(PathBuf::from) {
                 ui.snapshot(&Theme::Dark)
                     .unwrap()
                     .matches_image(output.join(format!("jobs-{suffix}-{width}")))
@@ -586,7 +586,8 @@ fn pipeline_stage_popovers_support_both_providers_themes_and_languages() {
                     provider == Provider::GitLab
                 );
                 assert!(ui.find(Id::new("pipeline-popup-job-2")).is_err());
-                if let Some(output) = std::env::var_os("IWE_RENDER_DIR").map(PathBuf::from) {
+                if let Some(output) = crate::infrastructure::paths::render_dir().map(PathBuf::from)
+                {
                     ui.snapshot(&visual_theme)
                         .unwrap()
                         .matches_image(output.join(format!(

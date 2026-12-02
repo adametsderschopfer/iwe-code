@@ -101,7 +101,7 @@ fn appearance_switch_applies_immediately_in_every_language() {
                     Appearance::Dark => iced::theme::Mode::Dark,
                 }
             );
-            if let Some(output) = std::env::var_os("IWE_RENDER_DIR").map(PathBuf::from) {
+            if let Some(output) = crate::infrastructure::paths::render_dir().map(PathBuf::from) {
                 let mut ui =
                     iced_test::Simulator::with_size(ui_settings(), (1080., 720.), app.view());
                 ui.snapshot(&app.theme())
@@ -180,7 +180,7 @@ fn settings_tabs_switch_sections_without_changing_preferences() {
                 }
                 assert!(ui.find(app.i18n.text(Key::ShortcutTabs)).is_ok());
             }
-            if let Some(output) = std::env::var_os("IWE_RENDER_DIR").map(PathBuf::from) {
+            if let Some(output) = crate::infrastructure::paths::render_dir().map(PathBuf::from) {
                 ui.snapshot(&Theme::Dark)
                     .unwrap()
                     .matches_image(output.join(format!("settings-{id}-{suffix}")))
@@ -281,7 +281,7 @@ fn commit_history_starts_with_author_and_time_on_the_first_row() {
         assert!(date.height <= theme::COMMIT_METADATA_SIZE * 1.3 + 0.1);
         assert!(date.x + date.width <= width);
         if width == 1080.
-            && let Some(output) = std::env::var_os("IWE_RENDER_DIR").map(PathBuf::from)
+            && let Some(output) = crate::infrastructure::paths::render_dir().map(PathBuf::from)
         {
             ui.snapshot(&Theme::Dark)
                 .unwrap()
@@ -318,7 +318,7 @@ fn commit_history_starts_with_author_and_time_on_the_first_row() {
 fn closing_commit_files_clears_selection_and_rejects_pending_changes() {
     let mut app = history_state(3, false);
     let capture = |app: &App, name: &str| {
-        if let Some(output) = std::env::var_os("IWE_RENDER_DIR").map(PathBuf::from) {
+        if let Some(output) = crate::infrastructure::paths::render_dir().map(PathBuf::from) {
             iced_test::Simulator::with_size(ui_settings(), (1440., 920.), app.view())
                 .snapshot(&Theme::Dark)
                 .unwrap()
@@ -427,7 +427,7 @@ fn pipeline_badges_match_full_commits_and_refresh_without_flicker() {
         ui.find(iced::widget::Id::from(format!("commit-pipeline-{commit}")))
             .is_ok()
     );
-    if let Some(output) = std::env::var_os("IWE_RENDER_DIR").map(PathBuf::from) {
+    if let Some(output) = crate::infrastructure::paths::render_dir().map(PathBuf::from) {
         ui.snapshot(&Theme::Dark)
             .unwrap()
             .matches_image(output.join("pipeline-in-history"))
@@ -752,7 +752,7 @@ fn selecting_projects_immediately_opens_the_file_panel_without_reloading_on_repe
         assert_eq!(first.center_x(), second.center_x());
         assert_eq!(first.center_x(), (theme::SIDEBAR_WIDTH + 1. + panel.x) / 2.);
         if language == Language::Russian
-            && let Some(output) = std::env::var_os("IWE_RENDER_DIR").map(PathBuf::from)
+            && let Some(output) = crate::infrastructure::paths::render_dir().map(PathBuf::from)
         {
             for (theme, suffix) in [(Theme::Dark, "dark"), (Theme::Light, "light")] {
                 ui.snapshot(&theme)
@@ -808,7 +808,7 @@ fn shortcuts_are_visible_in_settings_in_every_language() {
         ] {
             assert!(ui.find(label).unwrap().visible_bounds().is_some());
         }
-        if let Some(output) = std::env::var_os("IWE_RENDER_DIR").map(PathBuf::from) {
+        if let Some(output) = crate::infrastructure::paths::render_dir().map(PathBuf::from) {
             ui.snapshot(&Theme::Dark)
                 .unwrap()
                 .matches_image(output.join(format!("shortcuts-{suffix}")))
@@ -998,7 +998,8 @@ fn file_panel_resize_saves_on_release_and_preserves_source_room_and_header_align
                 if language == Language::Russian
                     && width == 1440.
                     && requested == 400.
-                    && let Some(output) = std::env::var_os("IWE_RENDER_DIR").map(PathBuf::from)
+                    && let Some(output) =
+                        crate::infrastructure::paths::render_dir().map(PathBuf::from)
                 {
                     for (theme, suffix) in [(Theme::Dark, "dark"), (Theme::Light, "light")] {
                         ui.snapshot(&theme)
@@ -1089,7 +1090,7 @@ fn checkout_precedes_main_master_and_alphabetical_branches() {
         ui.find(Id::new("branch-refs/heads/feature/another"))
             .is_err()
     );
-    if let Some(output) = std::env::var_os("IWE_RENDER_DIR").map(PathBuf::from) {
+    if let Some(output) = crate::infrastructure::paths::render_dir().map(PathBuf::from) {
         ui.snapshot(&Theme::Dark)
             .unwrap()
             .matches_image(output.join("branch-order"))
@@ -1729,7 +1730,7 @@ async fn check_code_scrolling(line_count: usize) {
         "last={last:?}, viewport={bounds:?}, scroll={}",
         state.preview().scroll_y
     );
-    if let Some(output) = std::env::var_os("IWE_RENDER_DIR").map(PathBuf::from) {
+    if let Some(output) = crate::infrastructure::paths::render_dir().map(PathBuf::from) {
         let mut capture = iced_test::Simulator::with_size(ui_settings(), window, state.view());
         capture.point_at(bounds.center());
         capture.simulate([Event::Mouse(mouse::Event::WheelScrolled {
@@ -1974,7 +1975,8 @@ fn commit_search_remains_above_history_when_columns_and_window_resize() {
                     if ratio == 0.22
                         && with_files
                         && !loading
-                        && let Some(output) = std::env::var_os("IWE_RENDER_DIR").map(PathBuf::from)
+                        && let Some(output) =
+                            crate::infrastructure::paths::render_dir().map(PathBuf::from)
                     {
                         ui.snapshot(&Theme::Dark)
                             .unwrap()
@@ -2142,7 +2144,7 @@ fn commit_history_scroll_reaches_the_oldest_row_and_requests_more() {
             ui.find("Commit 1000").is_err(),
             "Distant rows must not become widgets"
         );
-        if let Some(output) = std::env::var_os("IWE_RENDER_DIR").map(PathBuf::from) {
+        if let Some(output) = crate::infrastructure::paths::render_dir().map(PathBuf::from) {
             ui.point_at((0., 0.));
             ui.snapshot(&Theme::Dark)
                 .unwrap()
@@ -2245,7 +2247,7 @@ fn commit_titles_follow_the_graph_in_each_row() {
                 );
             }
         }
-        if let Some(output) = std::env::var_os("IWE_RENDER_DIR").map(PathBuf::from) {
+        if let Some(output) = crate::infrastructure::paths::render_dir().map(PathBuf::from) {
             let mut capture = iced_test::Simulator::with_size(ui_settings(), size, state.view());
             capture
                 .snapshot(&Theme::Dark)
@@ -2715,7 +2717,7 @@ fn translated_authentication_dialogs_fit_the_minimum_window() {
 
 #[tokio::test]
 async fn render_for_visual_review_when_requested() {
-    let Some(output) = std::env::var_os("IWE_RENDER_DIR").map(PathBuf::from) else {
+    let Some(output) = crate::infrastructure::paths::render_dir().map(PathBuf::from) else {
         return;
     };
     let mut state = App::new(Rc::new(I18n::new(Language::Russian)));
@@ -3070,7 +3072,7 @@ fn empty_preview_offers_project_files_only_when_that_panel_is_not_visible() {
                 show_action
             );
             if panel == FilePanel::Project
-                && let Some(output) = std::env::var_os("IWE_RENDER_DIR").map(PathBuf::from)
+                && let Some(output) = crate::infrastructure::paths::render_dir().map(PathBuf::from)
             {
                 for (theme, suffix) in [(Theme::Dark, "dark"), (Theme::Light, "light")] {
                     ui.snapshot(&theme)
@@ -3261,7 +3263,7 @@ fn render_website_screenshots_when_requested() {
         infrastructure::text_search::Hit,
     };
     use std::collections::BTreeMap;
-    let Some(output) = std::env::var_os("IWE_RENDER_DIR").map(PathBuf::from) else {
+    let Some(output) = crate::infrastructure::paths::render_dir().map(PathBuf::from) else {
         return;
     };
     let mut app = history_state(12, false);
@@ -3589,7 +3591,7 @@ fn copied_commit_feedback_ignores_old_timers_and_resets_after_two_seconds() {
         app.modules.git.copied_commit.as_deref(),
         Some(first_id.as_str())
     );
-    if let Some(output) = std::env::var_os("IWE_RENDER_DIR").map(PathBuf::from) {
+    if let Some(output) = crate::infrastructure::paths::render_dir().map(PathBuf::from) {
         use iced::{Event, mouse, widget::Id};
         app.i18n = Rc::new(I18n::new(Language::Russian));
         let mut ui =

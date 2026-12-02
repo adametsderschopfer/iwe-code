@@ -15,6 +15,8 @@ pub(crate) enum Icon {
     Docker,
     Kubernetes,
     Cube,
+    Palette,
+    Code,
     Network,
     Relationships,
     Volume,
@@ -75,6 +77,8 @@ impl Icon {
             Self::Docker => "docker",
             Self::Kubernetes => "kubernetes",
             Self::Cube => "cube",
+            Self::Palette => "palette",
+            Self::Code => "code",
             Self::Network => "network",
             Self::Relationships => "relationships",
             Self::Volume => "volume",
@@ -306,6 +310,42 @@ impl Drawing {
                 line(&[(3., 10.), (17., 10.)]);
                 line(&[(6., 6.), (8., 6.)]);
                 line(&[(6., 13.), (8., 13.)]);
+            }
+            Icon::Code => {
+                line(&[(6., 5.), (2., 10.), (6., 15.)]);
+                line(&[(14., 5.), (18., 10.), (14., 15.)]);
+                line(&[(12., 3.), (8., 17.)]);
+            }
+            Icon::Palette => {
+                let outline = Path::new(|p| {
+                    p.move_to(Point::new(11., 18.));
+                    p.bezier_curve_to(
+                        Point::new(5., 18.),
+                        Point::new(2., 14.),
+                        Point::new(2., 10.),
+                    );
+                    p.bezier_curve_to(Point::new(2., 4.), Point::new(6., 2.), Point::new(10., 2.));
+                    p.bezier_curve_to(
+                        Point::new(15., 2.),
+                        Point::new(18., 5.),
+                        Point::new(18., 9.),
+                    );
+                    p.bezier_curve_to(
+                        Point::new(18., 13.),
+                        Point::new(12., 11.),
+                        Point::new(12., 14.),
+                    );
+                    p.bezier_curve_to(
+                        Point::new(12., 15.),
+                        Point::new(15., 18.),
+                        Point::new(11., 18.),
+                    );
+                    p.close();
+                });
+                frame.stroke(&outline, stroke);
+                for (x, y) in [(6., 9.), (8., 6.), (12., 5.5), (15., 8.)] {
+                    frame.fill(&Path::circle(Point::new(x, y), 1.), color);
+                }
             }
             Icon::Cube => {
                 line(&[

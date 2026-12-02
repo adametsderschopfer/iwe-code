@@ -6,6 +6,7 @@ mod completion;
 mod definition;
 mod diagnostics;
 mod gutter;
+mod link;
 mod menu;
 mod scrollbar;
 mod search;
@@ -264,6 +265,18 @@ pub(crate) fn view<'a>(app: &'a App, buffer: &'a Buffer) -> Element<'a, Message>
         iced::widget::canvas(color::Markers {
             content: &buffer.content,
             tab: id,
+        })
+        .width(Length::Fill)
+        .height(Length::Fill)
+    ];
+    let editor = iced::widget::stack![
+        editor,
+        iced::widget::canvas(link::Link {
+            buffer,
+            tab: id,
+            enabled: !blocked && app.editor.definitions.is_empty(),
+            command: app.project_modifiers == iced::keyboard::Modifiers::COMMAND,
+            resolved: app.definition_link(),
         })
         .width(Length::Fill)
         .height(Length::Fill)

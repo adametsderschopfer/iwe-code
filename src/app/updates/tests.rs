@@ -328,7 +328,7 @@ fn installed_version_notes_use_the_saved_language_and_open_the_exact_release_pag
         let mut messages = ui.into_messages();
         assert!(matches!(
             messages.next(),
-            Some(Message::OpenUrl(url)) if url == "https://iwe-code.ru/docs/release-notes/2.0.0/"
+            Some(Message::OpenUrl(url)) if url == "https://qiwe-code.ru/docs/release-notes/2.0.0/"
         ));
         for message in messages {
             let _ = app.update(message);
@@ -364,7 +364,7 @@ fn development_build_shows_unreleased_notes_and_its_actual_version() {
     assert_eq!(notes.version, "1.2.4-dev.1");
     assert_eq!(
         notes.url(),
-        "https://iwe-code.ru/docs/release-notes/unreleased/"
+        "https://qiwe-code.ru/docs/release-notes/unreleased/"
     );
     assert_eq!(
         notes.notes(Language::English, "macos").collect::<Vec<_>>(),

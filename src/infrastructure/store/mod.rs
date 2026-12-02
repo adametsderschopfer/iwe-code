@@ -22,7 +22,7 @@ use std::{
     time::Duration,
 };
 
-const CATALOG_URL: &str = "https://iwe-code.github.io/iwe-code-store/catalog.json";
+const CATALOG_URL: &str = "https://qiwe-code.github.io/qiwe-code-store/catalog.json";
 const CATALOG_LIMIT: usize = 4 * 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -83,7 +83,7 @@ fn read(path: &Path, limit: usize) -> io::Result<Vec<u8>> {
 fn client() -> Result<reqwest::Client, Error> {
     reqwest::Client::builder()
         .https_only(true)
-        .user_agent(concat!("IWE-Code/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("QIWE-Code/", env!("CARGO_PKG_VERSION")))
         .timeout(Duration::from_secs(120))
         .connect_timeout(Duration::from_secs(12))
         .build()

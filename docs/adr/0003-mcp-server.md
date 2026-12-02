@@ -4,14 +4,14 @@ Status: accepted.
 
 ## Context
 
-AI assistants need structured access to the IWE Code workspace. The Model Context Protocol (MCP) is
+AI assistants need structured access to the QIWE Code workspace. The Model Context Protocol (MCP) is
 the established standard for this access. Clients such as Claude Code, Claude Desktop, and Cursor
 spawn a server process and exchange JSON-RPC messages over its standard streams. The workspace
 metadata, file reads, Git reads, and conflict-checked writes already exist in the application crate.
 
 ## Decision
 
-Embed the MCP server in the main `iwe` binary behind the `--mcp` flag. The flag runs before every
+Embed the MCP server in the main `qiwe` binary behind the `--mcp` flag. The flag runs before every
 other startup step, including the command line and update handling. The server speaks JSON-RPC 2.0
 over standard input and output, one message per line, and implements the MCP stdio transport with
 the tools capability only. The implementation follows the line protocol pattern of the external

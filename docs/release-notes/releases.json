@@ -4231,6 +4231,48 @@
     "publishedAt": null,
     "tags": [],
     "source": null,
-    "items": []
+    "items": [
+      {
+        "id": "native-package-store-browsing",
+        "category": "changed",
+        "text": {
+          "en": "Browse packages with recognizable icons and filter installed packages. Expand a package to manage it or review its dependencies.",
+          "ru": "Находите пакеты по значкам и фильтруйте установленные пакеты. Раскройте карточку для управления пакетом и просмотра зависимостей.",
+          "es": "Busca paquetes por sus iconos y filtra los instalados. Abre los detalles para administrar un paquete y consultar sus dependencias."
+        },
+        "sources": [
+          "src/ui/store/mod.rs",
+          "docs/package-store.md"
+        ]
+      },
+      {
+        "id": "modifier-click-definition-links",
+        "category": "added",
+        "text": {
+          "en": "Hold Command on macOS or Control on Windows and Linux to underline a symbol with a definition. Click it to open the definition.",
+          "ru": "Удерживайте Command в macOS или Control в Windows и Linux. Редактор подчеркнёт символ с доступным определением. Нажмите на символ, чтобы открыть определение.",
+          "es": "Mantén pulsado Comando en macOS o Control en Windows y Linux. El editor subraya los símbolos con una definición disponible. Haz clic para abrirla."
+        },
+        "sources": [
+          "src/ui/editor/link.rs",
+          "src/app/editor/definition.rs"
+        ]
+      },
+      {
+        "id": "qiwe-code-identity",
+        "category": "changed",
+        "text": {
+          "en": "IWE Code is now QIWE Code. Look for the orange kiwi icon on your desktop and in installers. Find downloads and guides at qiwe-code.ru.",
+          "ru": "Редактор IWE Code сменил название на QIWE Code. Новый значок на рабочем столе и в установщике изображает оранжевую птицу киви. Загрузки и руководства доступны на qiwe-code.ru.",
+          "es": "IWE Code ahora se llama QIWE Code. Busca el icono del kiwi naranja en el escritorio y en los instaladores. Encuentra las descargas y las guías en qiwe-code.ru."
+        },
+        "sources": [
+          "Cargo.toml",
+          "docs/website.md",
+          "assets/icon.png",
+          ".github/scripts/package-release.sh"
+        ]
+      }
+    ]
   }
 ]

@@ -40,11 +40,13 @@ fn belongs_to_interface(first: &OsStr) -> bool {
         return true;
     }
     let text = first.to_string_lossy();
-    text.starts_with("--iwe-") || Link::parse(&text).is_some()
+    text.starts_with("--qiwe-") || text.starts_with("--iwe-") || Link::parse(&text).is_some()
 }
 
 fn execute() -> ExitCode {
-    let locale = std::env::var("IWE_LANG").ok();
+    let locale = std::env::var("QIWE_LANG")
+        .or_else(|_| std::env::var("IWE_LANG"))
+        .ok();
     let i18n = I18n::new(Language::select(locale.as_deref()));
     match args::parse(&i18n) {
         Ok(invocation) => dispatch(&i18n, invocation),

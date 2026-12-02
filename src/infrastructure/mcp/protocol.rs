@@ -134,8 +134,8 @@ pub(crate) fn initialize(id: Value, requested_version: Option<&str>) -> Response
         json!({
             "protocolVersion": negotiate_version(requested_version),
             "capabilities": { "tools": {} },
-            "serverInfo": { "name": "iwe", "version": env!("CARGO_PKG_VERSION") },
-            "instructions": "IWE Code exposes the projects of its workspace. Browse and read project files, search file names, and read Git status and history. write_file replaces existing text files and requires the revision token returned by read_file.",
+            "serverInfo": { "name": "qiwe", "version": env!("CARGO_PKG_VERSION") },
+            "instructions": "QIWE Code exposes the projects of its workspace. Browse and read project files, search file names, and read Git status and history. write_file replaces existing text files and requires the revision token returned by read_file.",
         }),
     )
 }

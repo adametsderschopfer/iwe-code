@@ -119,7 +119,8 @@ async fn hover_hints_remain_inside_the_window_at_its_edges() {
 
 #[test]
 fn tooltip_snapshot() {
-    let Some(output) = std::env::var_os("IWE_RENDER_DIR").map(std::path::PathBuf::from) else {
+    let Some(output) = crate::infrastructure::paths::render_dir().map(std::path::PathBuf::from)
+    else {
         return;
     };
     let element: Element<'_, ()> = container(view(

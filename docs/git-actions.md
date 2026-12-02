@@ -25,7 +25,7 @@ while the tree scrolls. The scrollbar reaches the panel's right edge without cov
 
 Updating an inactive branch keeps the current checkout unchanged. Updating a remote reference
 fetches its remote. Updates reject branches checked out in another worktree. Diverged histories
-require resolution outside IWE Code. Checkout and current-branch updates require clean working
+require resolution outside QIWE Code. Checkout and current-branch updates require clean working
 files. Creating a branch without switching can preserve existing working changes.
 
 Creation and renaming validate branch names before changing references. Checkout does not overwrite
@@ -70,12 +70,12 @@ a localized error notification and preserve any open dialog. Obsolete or duplica
 produce new notifications.
 
 Git uses existing repository configuration and SSH agents. Pipeline account sign-in does not
-configure Git authentication. IWE Code disables interactive terminal prompts.
+configure Git authentication. QIWE Code disables interactive terminal prompts.
 
-On macOS, Git actions in IWE Code disable configured credential helpers and password prompts. They
+On macOS, Git actions in QIWE Code disable configured credential helpers and password prompts. They
 use system OpenSSH with Keychain access disabled. SSH keys and agents still work when they can
 authenticate without prompting. An HTTPS remote that relies on a credential helper needs another
-authentication method. These settings apply to Git actions launched by IWE Code.
+authentication method. These settings apply to Git actions launched by QIWE Code.
 
 Automated tests use temporary repositories and local bare remotes. They cover branch operations,
 dirty files, conflicting histories, linked worktrees, dialogs, and stale results. These tests never

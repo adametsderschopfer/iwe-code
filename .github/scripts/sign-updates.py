@@ -28,7 +28,7 @@ def main():
             digest = hashlib.file_digest(source, "sha256").hexdigest()
         assets.append({"name": name, "size": path.stat().st_size, "sha256": digest})
     manifest = Path("dist/updates.json")
-    manifest.write_text(json.dumps({"version": version, "assets": assets}, separators=(",", ":")) + "\n", encoding="utf-8")
+    manifest.write_text(json.dumps({"application": "qiwe-code", "version": version, "assets": assets}, separators=(",", ":")) + "\n", encoding="utf-8")
     with tempfile.TemporaryDirectory() as directory:
         key = Path(directory) / "private.pem"
         key.touch(mode=0o600)

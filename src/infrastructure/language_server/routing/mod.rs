@@ -218,8 +218,7 @@ impl Provider {
         workspace: &Path,
         python: Option<&Path>,
     ) -> io::Result<Launch> {
-        let base = directories::BaseDirs::new().ok_or(io::ErrorKind::NotFound)?;
-        let managed = base.data_dir().join("iwe/language-servers");
+        let managed = discovery::managed_directories().ok_or(io::ErrorKind::NotFound)?;
         let Source::Package(p, r) = self.key.source else {
             let language = self.legacy.ok_or(io::ErrorKind::Unsupported)?;
             let server = discovery::discover_configured(

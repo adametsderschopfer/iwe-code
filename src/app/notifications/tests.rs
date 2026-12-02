@@ -161,7 +161,7 @@ fn notification_cards_fit_all_languages_and_preserve_workspace_interactions() {
                     .unwrap();
                 assert!(bounds.contains(label.center()));
             }
-            if let Some(output) = std::env::var_os("IWE_RENDER_DIR").map(PathBuf::from) {
+            if let Some(output) = crate::infrastructure::paths::render_dir().map(PathBuf::from) {
                 ui.snapshot(&visual_theme)
                     .unwrap()
                     .matches_image(output.join(format!("notifications-{suffix}-{appearance}")))

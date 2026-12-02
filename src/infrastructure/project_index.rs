@@ -279,10 +279,10 @@ fn valid_directory(root: &Path, path: &Path) -> bool {
 }
 
 fn cache_path(root: &Path) -> Result<PathBuf, Failure> {
-    let directory = if let Some(directory) = std::env::var_os("IWE_DATA_DIR") {
-        PathBuf::from(directory).join("cache")
+    let directory = if let Some(directory) = super::paths::override_dir() {
+        directory.join("cache")
     } else {
-        directories::ProjectDirs::from("", "", "iwe")
+        super::paths::project_dirs()
             .ok_or(Failure::Storage)?
             .cache_dir()
             .to_path_buf()

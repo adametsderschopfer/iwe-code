@@ -129,7 +129,7 @@ fn initialize_reports_capabilities_and_identity() {
             .is_some()
     );
     let info = value.get("serverInfo").expect("server info");
-    assert_eq!(info.get("name"), Some(&json!("iwe")));
+    assert_eq!(info.get("name"), Some(&json!("qiwe")));
     assert_eq!(info.get("version"), Some(&json!(env!("CARGO_PKG_VERSION"))));
 }
 

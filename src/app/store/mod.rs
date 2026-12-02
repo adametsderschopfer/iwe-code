@@ -6,7 +6,7 @@ use crate::{
     i18n::Key,
     infrastructure::store::{self, Change, Download, Error, Registry, Snapshot},
 };
-use iced::Task;
+use iced::{Task, widget::operation};
 
 #[derive(Default)]
 pub(crate) struct State {
@@ -14,7 +14,11 @@ pub(crate) struct State {
     pub registry: Registry,
     pub query: String,
     pub category: Option<Kind>,
+    pub installed_only: bool,
+    pub expanded: Option<String>,
+    pub confirm_remove: bool,
     pub busy: bool,
+    pub install_target: Option<String>,
     refresh_after_cache: bool,
     pub error: Option<Key>,
     pub pending: Vec<(Package, Download)>,
@@ -31,9 +35,15 @@ pub(crate) struct InstalledChange {
 pub(crate) enum Event {
     Open,
     Refresh,
+    Retry,
     Loaded(Box<Result<Snapshot, Error>>),
     Query(String),
     Category(Option<Kind>),
+    InstalledOnly,
+    ResetFilters,
+    Details(String),
+    AskRemove(String),
+    ConfirmRemove(String),
     Install(String),
     Downloaded(Box<Result<Vec<(Package, Download)>, Error>>),
     Confirm,
@@ -56,6 +66,12 @@ fn error_key(e: Error) -> Key {
 }
 
 impl App {
+    fn reset_store_results(&mut self) -> Task<Message> {
+        self.store.expanded = None;
+        self.store.confirm_remove = false;
+        operation::scroll_to("store-results", operation::AbsoluteOffset { x: 0., y: 0. })
+    }
+
     pub(super) fn update_store(&mut self, event: Event) -> Task<Message> {
         match event {
             Event::Open if !self.store.busy && self.store.catalog.is_none() => {
@@ -66,7 +82,16 @@ impl App {
                 });
             }
             Event::Open if !self.store.busy => return self.update_store(Event::Refresh),
+            Event::Retry if !self.store.busy => {
+                let retry = self
+                    .store
+                    .install_target
+                    .clone()
+                    .map_or(Event::Refresh, Event::Install);
+                return self.update_store(retry);
+            }
             Event::Refresh if !self.store.busy => {
+                self.store.install_target = None;
                 self.store.busy = true;
                 self.store.error = None;
                 return Task::perform(store::snapshot(true), |r| {
@@ -95,8 +120,48 @@ impl App {
                     }
                 }
             }
-            Event::Query(value) => self.store.query = value,
-            Event::Category(kind) => self.store.category = kind,
+            Event::Query(value) => {
+                self.store.query = value;
+                return self.reset_store_results();
+            }
+            Event::InstalledOnly => {
+                self.store.installed_only = !self.store.installed_only;
+                return self.reset_store_results();
+            }
+            Event::ResetFilters => {
+                self.store.query.clear();
+                self.store.category = None;
+                self.store.installed_only = false;
+                return self.reset_store_results();
+            }
+            Event::Details(id) => {
+                let closing =
+                    self.store.expanded.as_ref() == Some(&id) && !self.store.confirm_remove;
+                self.store.expanded = (!closing).then_some(id);
+                self.store.confirm_remove = false;
+            }
+            Event::AskRemove(id) if self.store.expanded.as_ref() == Some(&id) => {
+                self.store.confirm_remove = true;
+            }
+            Event::ConfirmRemove(id)
+                if self.store.confirm_remove
+                    && self.store.expanded.as_ref() == Some(&id)
+                    && !self.store.busy
+                    && !self.modules.external.installing =>
+            {
+                self.store.confirm_remove = false;
+                self.store.expanded = None;
+                if self.store.registry.packages.contains_key(&id) {
+                    return self.update_store(Event::Change(id, Change::Remove));
+                }
+                if self.modules.external.registry.get(&id).is_some() {
+                    return self.update(external::message(external::Event::Remove(id)));
+                }
+            }
+            Event::Category(kind) => {
+                self.store.category = kind;
+                return self.reset_store_results();
+            }
             Event::Install(id)
                 if !self.store.busy
                     && self.store.pending.is_empty()
@@ -108,6 +173,7 @@ impl App {
                 let Some(item) = catalog.packages.iter().find(|p| p.id == id) else {
                     return Task::none();
                 };
+                self.store.install_target = Some(id);
                 let items = match store::plan(
                     &self.store.registry,
                     &self.modules.external.registry,
@@ -147,7 +213,10 @@ impl App {
                     Err(e) => self.store.error = Some(error_key(e)),
                 }
             }
-            Event::Cancel => self.store.pending.clear(),
+            Event::Cancel => {
+                self.store.pending.clear();
+                self.store.install_target = None;
+            }
             Event::Confirm if !self.store.busy => {
                 let mut files = std::mem::take(&mut self.store.pending);
                 let Some((item, _)) = files.first() else {
@@ -190,6 +259,7 @@ impl App {
                 );
             }
             Event::Change(id, change) if !self.store.busy => {
+                self.store.install_target = None;
                 let Some(record) = self.store.registry.packages.get(&id) else {
                     return Task::none();
                 };
@@ -219,6 +289,7 @@ impl App {
                         kind,
                         activate,
                     }) => {
+                        self.store.install_target = None;
                         let previous = std::mem::replace(&mut self.store.registry, registry);
                         if kind == Kind::Language {
                             return self.refresh_language_packs();

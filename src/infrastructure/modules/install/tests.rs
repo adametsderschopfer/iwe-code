@@ -63,7 +63,7 @@ fn installs_a_legacy_package_and_updates_it_with_the_release_key() {
     let packages = tempfile::tempdir().expect("packages");
     let first = packages.path().join("first.iwe-module");
     let legacy = testing::build_signed_package(&first, "sample", "1.0.0", b"one");
-    let second = packages.path().join("second.iwe-module");
+    let second = packages.path().join("second.qiwe-module");
     let current = ed25519_dalek::SigningKey::from_bytes(&[19; 32]);
     testing::build_signed_package_with(
         &second,

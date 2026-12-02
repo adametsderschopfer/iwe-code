@@ -9,11 +9,8 @@ use std::{
 };
 
 pub(super) fn path() -> Result<PathBuf, Error> {
-    if let Some(path) = std::env::var_os("IWE_DATA_DIR") {
-        return Ok(PathBuf::from(path).join("modules.json"));
-    }
-    directories::ProjectDirs::from("", "", "iwe")
-        .map(|dirs| dirs.config_dir().join("modules.json"))
+    crate::infrastructure::paths::config_dir()
+        .map(|dir| dir.join("modules.json"))
         .ok_or(Error::Storage)
 }
 

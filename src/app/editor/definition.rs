@@ -15,8 +15,149 @@ pub(crate) struct Definition {
     pub position: Position,
 }
 
+/// Byte range in one shaped editor line.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Symbol {
+    pub line: usize,
+    pub bytes: std::ops::Range<usize>,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) enum Origin {
+    Caret(text_editor::Position),
+    Hover(u64),
+    Click(u64),
+}
+
+pub(super) struct Hover {
+    tab: u64,
+    generation: u64,
+    session: u64,
+    snapshot: Arc<String>,
+    symbol: Symbol,
+    revision: u64,
+    cancel: tokio_util::sync::CancellationToken,
+    targets: Option<Vec<Definition>>,
+}
+
+impl Drop for Hover {
+    fn drop(&mut self) {
+        self.cancel.cancel();
+    }
+}
+
 impl App {
+    pub(crate) fn definition_link(&self) -> Option<&Symbol> {
+        let hover = self.editor.definition_hover.as_ref()?;
+        hover.targets.as_ref().filter(|list| !list.is_empty())?;
+        Some(&hover.symbol)
+    }
+
+    pub(in crate::app) fn clear_definition_hover(&mut self) {
+        self.editor.definition_hover = None;
+    }
+
+    pub(in crate::app) fn dismiss_stale_definition_hover(&mut self) {
+        if self
+            .editor
+            .definition_click
+            .is_some_and(|(tab, _)| self.preview().id != tab)
+        {
+            self.editor.definition_click = None;
+        }
+        if let Some(hover) = &self.editor.definition_hover
+            && (hover.generation != self.generation
+                || hover.session != self.editor.session_revision
+                || hover.tab != self.preview().id
+                || self.navigation == crate::app::Navigation::Settings
+                || self
+                    .editor_buffer()
+                    .is_none_or(|buffer| !Arc::ptr_eq(&buffer.document.text, &hover.snapshot)))
+        {
+            self.editor.definition_hover = None;
+        }
+    }
+
+    pub(super) fn point_at_definition(
+        &mut self,
+        tab: u64,
+        symbol: Option<Symbol>,
+        click: bool,
+    ) -> Task<Message> {
+        if tab != self.preview().id {
+            return Task::none();
+        }
+        let Some(symbol) = symbol else {
+            self.editor.definition_hover = None;
+            return Task::none();
+        };
+        self.dismiss_stale_definition_hover();
+        if let Some(hover) = &self.editor.definition_hover
+            && hover.symbol == symbol
+        {
+            if !click {
+                return Task::none();
+            }
+            if let Some(targets) = &hover.targets {
+                return self.follow_definitions(targets.clone());
+            }
+        }
+        self.editor.definition_hover = None;
+        let Some(buffer) = self.editor_buffer() else {
+            return Task::none();
+        };
+        if !matches!(buffer.target, Target::Local(_)) {
+            return Task::none();
+        }
+        let Some(line) = buffer.content.line(symbol.line) else {
+            return Task::none();
+        };
+        let Some(name) = line.text.get(symbol.bytes.clone()) else {
+            return Task::none();
+        };
+        // Ask inside the name, past identifier prefixes such as the dollar sign in $PORT.
+        let column = symbol.bytes.start + name.char_indices().nth(1).map_or(0, |(index, _)| index);
+        let cursor = text_editor::Position {
+            line: symbol.line,
+            column,
+        };
+        let snapshot = buffer.document.text.clone();
+        self.editor.definition_revision += 1;
+        let revision = self.editor.definition_revision;
+        if click {
+            self.editor.definition_click = Some((tab, revision));
+            return self.request_locations_at(cursor, false, Origin::Click(revision), None);
+        }
+        let cancel = tokio_util::sync::CancellationToken::new();
+        self.editor.definition_hover = Some(Hover {
+            tab,
+            generation: self.generation,
+            session: self.editor.session_revision,
+            snapshot,
+            symbol,
+            revision,
+            cancel: cancel.clone(),
+            targets: None,
+        });
+        self.request_locations_at(cursor, false, Origin::Hover(revision), Some(cancel))
+    }
+
     pub(super) fn request_locations(&mut self, references: bool) -> Task<Message> {
+        let Some(buffer) = self.editor_buffer() else {
+            return Task::none();
+        };
+        let cursor = buffer.content.cursor().position;
+        self.request_locations_at(cursor, references, Origin::Caret(cursor), None)
+    }
+
+    fn request_locations_at(
+        &self,
+        cursor: text_editor::Position,
+        references: bool,
+        origin: Origin,
+        cancel: Option<tokio_util::sync::CancellationToken>,
+    ) -> Task<Message> {
+        use crate::infrastructure::language_server::service::Query;
         let Some(buffer) = self.editor_buffer() else {
             return Task::none();
         };
@@ -27,18 +168,16 @@ impl App {
             return Task::none();
         };
         let tab = self.preview().id;
-        let cursor = buffer.content.cursor().position;
         let text = buffer.document.text.clone();
-        let character = text
-            .split('\n')
-            .nth(cursor.line)
-            .and_then(|line| line.get(..cursor.column))
-            .unwrap_or_default()
-            .encode_utf16()
-            .count();
+        let Some(line) = buffer.content.line(cursor.line) else {
+            return Task::none();
+        };
+        let Some(prefix) = line.text.get(..cursor.column) else {
+            return Task::none();
+        };
         let position = Position {
             line: cursor.line as u32,
-            character: character as u32,
+            character: prefix.encode_utf16().count() as u32,
         };
         let path = path.clone();
         let root = root.to_owned();
@@ -47,35 +186,119 @@ impl App {
         let session_revision = self.editor.session_revision;
         let configured = self.workspace.preferences.language_servers.clone();
         let buffers = self.language_buffers();
-        Task::perform(
-            async move {
-                let mut service = service.lock().await;
-                service.configure(&configured);
-                service.maintain(&root, buffers).await;
-                let method = if references {
-                    "textDocument/references"
-                } else {
-                    "textDocument/definition"
-                };
-                let result = service.request(&root, &path, &text, position, method).await;
-                let definitions = result
-                    .map(|value| parse(value, &root))
-                    .map_err(|_| crate::i18n::Key::EditorLanguageUnavailable);
-                (generation, tab, text, cursor, definitions)
-            },
-            move |(generation, tab, text, cursor, definitions)| {
-                Message::Editor(Event::SessionResult(
-                    session_revision,
-                    Box::new(Event::Definitions(
-                        generation,
-                        tab,
-                        text,
-                        cursor,
-                        definitions,
-                    )),
-                ))
-            },
-        )
+        Task::future(async move {
+            let method = if references {
+                "textDocument/references"
+            } else {
+                "textDocument/definition"
+            };
+            let query = if let Some(token) = cancel {
+                tokio::select! {
+                    () = token.cancelled() => return None,
+                    () = tokio::time::sleep(std::time::Duration::from_millis(100)) => {}
+                }
+                Query::Cancellable(method, token)
+            } else {
+                Query::Method(method)
+            };
+            let mut service = service.lock().await;
+            if matches!(&query, Query::Cancellable(_, token) if token.is_cancelled()) {
+                return None;
+            }
+            service.configure(&configured);
+            service.maintain(&root, buffers).await;
+            let result = service.request(&root, &path, &text, position, query).await;
+            drop(service);
+            let mut definitions = result
+                .map(|value| parse(value, &root))
+                .map_err(|_| crate::i18n::Key::EditorLanguageUnavailable);
+            if !matches!(origin, Origin::Caret(_))
+                && let Ok(targets) = &mut definitions
+            {
+                let mut existing = Vec::new();
+                for target in targets.drain(..) {
+                    if tokio::fs::metadata(&target.path)
+                        .await
+                        .is_ok_and(|file| file.is_file())
+                    {
+                        existing.push(target);
+                    }
+                }
+                *targets = existing;
+            }
+            Some(Event::Definitions(
+                generation,
+                tab,
+                text,
+                origin,
+                definitions,
+            ))
+        })
+        .and_then(move |event| {
+            Task::done(Message::Editor(Event::SessionResult(
+                session_revision,
+                Box::new(event),
+            )))
+        })
+    }
+
+    pub(super) fn receive_definitions(
+        &mut self,
+        generation: u64,
+        tab: u64,
+        text: Arc<String>,
+        origin: Origin,
+        definitions: Result<Vec<Definition>, crate::i18n::Key>,
+    ) -> Task<Message> {
+        if generation != self.generation
+            || self.preview().id != tab
+            || self
+                .editor_buffer()
+                .is_none_or(|buffer| !Arc::ptr_eq(&buffer.document.text, &text))
+        {
+            return Task::none();
+        }
+        match origin {
+            Origin::Hover(revision) => {
+                if let Some(hover) = &mut self.editor.definition_hover
+                    && hover.revision == revision
+                {
+                    hover.targets = Some(definitions.unwrap_or_default());
+                }
+            }
+            Origin::Click(revision) if self.editor.definition_click == Some((tab, revision)) => {
+                self.editor.definition_click = None;
+                return self.follow_definitions(definitions.unwrap_or_default());
+            }
+            Origin::Caret(cursor)
+                if self
+                    .editor_buffer()
+                    .is_some_and(|b| b.content.cursor().position == cursor) =>
+            {
+                match definitions {
+                    Err(key) => self.notifications.error(key, None),
+                    Ok(found) if found.is_empty() => self
+                        .notifications
+                        .success(crate::i18n::Key::EditorNoLocations, None),
+                    Ok(found) => return self.follow_definitions(found),
+                }
+            }
+            _ => {}
+        }
+        Task::none()
+    }
+
+    fn follow_definitions(&mut self, targets: Vec<Definition>) -> Task<Message> {
+        if targets.is_empty() {
+            return Task::none();
+        }
+        self.editor.definition_hover = None;
+        self.editor.definition_click = None;
+        self.editor.definitions = targets;
+        if self.editor.definitions.len() == 1 {
+            return self.open_definition(0);
+        }
+        Task::none()
     }
 
     pub(super) fn open_definition(&mut self, index: usize) -> Task<Message> {

@@ -5,7 +5,7 @@ Follow these rules when [AGENTS.md](../../AGENTS.md) directs you here. Read
 
 Source previews and Git history reads do not modify repositories. Explicit Git actions may change
 branches, working files, or remotes. Editor saves and explicit file operations may change working
-files. Keep validation and execution in infrastructure. IWE Code stores workspace metadata and
+files. Keep validation and execution in infrastructure. QIWE Code stores workspace metadata and
 derived directory caches separately. Store credentials in private local files separate from
 workspace metadata. Never store credentials in workspace metadata.
 
@@ -123,7 +123,7 @@ Apply vault-format and whole-vault backup rules when a managed vault exists.
 
 - Version the vault format explicitly. Reject unsupported versions without changing user documents.
 - Preserve data during upgrades. Verify conversions before switching the active store.
-- Close IWE Code before whole-vault backups, restores, or external merges.
+- Close QIWE Code before whole-vault backups, restores, or external merges.
 - Include hidden graph metadata and pending journals in backups.
 - Keep GitHub synchronization separate. Define merge, conflict, and deletion rules before
   implementing synchronization.

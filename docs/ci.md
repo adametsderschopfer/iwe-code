@@ -67,14 +67,14 @@ settings. Package verification and release builds share cached dependencies for 
 
 ## Release packages
 
-| Platform | Architecture         | Rust target              | Runner         | Package                     |
-| -------- | -------------------- | ------------------------ | -------------- | --------------------------- |
-| macOS    | Apple Silicon, ARM64 | aarch64-apple-darwin     | macos-15       | DMG containing IWE Code.app |
-| macOS    | Intel, 64-bit        | x86_64-apple-darwin      | macos-15-intel | DMG containing IWE Code.app |
-| Windows  | x64, 64-bit          | x86_64-pc-windows-msvc   | windows-2022   | Setup EXE and portable ZIP  |
-| Windows  | x86, 32-bit          | i686-pc-windows-msvc     | windows-2022   | Setup EXE and portable ZIP  |
-| Linux    | x64, 64-bit          | x86_64-unknown-linux-gnu | ubuntu-22.04   | tar.gz, deb, and AppImage   |
-| Linux    | x86, 32-bit          | i686-unknown-linux-gnu   | ubuntu-22.04   | tar.gz and deb              |
+| Platform | Architecture         | Rust target              | Runner         | Package                      |
+| -------- | -------------------- | ------------------------ | -------------- | ---------------------------- |
+| macOS    | Apple Silicon, ARM64 | aarch64-apple-darwin     | macos-15       | DMG containing QIWE Code.app |
+| macOS    | Intel, 64-bit        | x86_64-apple-darwin      | macos-15-intel | DMG containing QIWE Code.app |
+| Windows  | x64, 64-bit          | x86_64-pc-windows-msvc   | windows-2022   | Setup EXE and portable ZIP   |
+| Windows  | x86, 32-bit          | i686-pc-windows-msvc     | windows-2022   | Setup EXE and portable ZIP   |
+| Linux    | x64, 64-bit          | x86_64-unknown-linux-gnu | ubuntu-22.04   | tar.gz, deb, and AppImage    |
+| Linux    | x86, 32-bit          | i686-unknown-linux-gnu   | ubuntu-22.04   | tar.gz and deb               |
 
 Windows x86 builds use the MSVC target on a 64-bit runner. Windows release binaries link the C
 runtime statically. Linux x86 builds install multilib compilers and i386 development libraries.
@@ -88,13 +88,14 @@ session and a supported graphics driver. 32-bit Linux binaries require matching 
 libraries and graphics drivers. Windows packages require Windows 10 or newer and a supported
 graphics driver. Git remains an external dependency on every platform.
 
-Every package uses the IWE Code display name and generated application icon. macOS bundles include
+Every package uses the QIWE Code display name and generated application icon. macOS bundles include
 an ICNS resource. Windows executables embed an ICO resource during compilation. Linux archives
-include `iwe.desktop` and `iwe.png`. Install the executable on PATH, the desktop entry under
-`~/.local/share/applications`, and the icon under `~/.local/share/icons`. The deb package installs
-those locations system-wide as `/usr/bin/iwe` and refreshes the desktop database. The AppImage
-packages the launcher as a single executable file and ships for x86_64 only; the 32-bit builds use
-the tar.gz and deb packages.
+include `qiwe.desktop` and `qiwe.png`. Linux also installs the former identifiers for existing
+shortcuts. Install the executable on PATH, the desktop entry under `~/.local/share/applications`,
+and the icon under `~/.local/share/icons`. The deb package installs those locations system-wide as
+`/usr/bin/qiwe` with the `iwe` alias and refreshes the desktop database. The AppImage packages the
+launcher as a single executable file and ships for x86_64 only; the 32-bit builds use the tar.gz and
+deb packages.
 
 macOS bundles use ad-hoc signatures by default. Optional Developer ID signing with the hardened
 runtime and Apple notarization of the disk image activate when an owner configures them. See
@@ -141,7 +142,7 @@ The version workflow checks out the prepared commit for each build and publicati
 token pushes the version commit without triggering another Code Checks run. Only version preparation
 and release publication receive contents write permission.
 
-The [website repository](https://github.com/iwe-code/iwe-code-website) runs its own **Website**
+The [website repository](https://github.com/qiwe-code/qiwe-code-website) runs its own **Website**
 workflow. It checks the public editor ledger and GitHub releases hourly and supports manual runs.
 The editor release requires no website deployment permissions or cross-repository secrets. See
 [website synchronization](website.md).
@@ -184,7 +185,8 @@ security repositories, and signature checks.
 
 ## Naming compatibility
 
-Public downloads use the `iwe-code-` prefix. Executables retain `iwe` or `iwe.exe`. The macOS bundle
-identifier and existing workspace paths remain unchanged. Update archives retain the `iwe-` prefix
-and their previous payload roots, including `IWE.app`. Existing updater versions require those
-names. The GitHub repository redirect preserves their previous update URLs.
+New installers use the `qiwe-code-` prefix. Published installers keep their original names. New
+packages provide the `qiwe` command and the previous `iwe` command. The macOS bundle identifier and
+existing workspace paths remain unchanged. Update archives retain the `iwe-` prefix and their
+previous payload roots, including `IWE.app`. Existing updater versions require those names. The
+GitHub repository redirect preserves their previous update URLs.

@@ -17,6 +17,7 @@ pub(crate) mod modules;
 #[cfg(target_os = "macos")]
 pub(crate) mod native_menu;
 pub(crate) use crate::modules::pipelines::transport as pipelines;
+pub(crate) mod paths;
 pub(crate) mod process;
 pub(crate) mod project_clone;
 pub(crate) mod project_index;

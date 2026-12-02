@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=QIWE Code
+Comment=Projects, source code, Git history, and pipelines
+Exec=qiwe %u
+Icon=qiwe
+Terminal=false
+Categories=Development;IDE;
+MimeType=x-scheme-handler/qiwe;x-scheme-handler/iwe;
+StartupWMClass=qiwe

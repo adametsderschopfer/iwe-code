@@ -36,12 +36,7 @@ pub(crate) fn modules_root() -> Result<PathBuf, Error> {
 }
 
 fn data_root() -> Option<PathBuf> {
-    std::env::var_os("IWE_DATA_DIR")
-        .map(PathBuf::from)
-        .or_else(|| {
-            directories::ProjectDirs::from("", "", "iwe")
-                .map(|dirs| dirs.data_local_dir().to_owned())
-        })
+    crate::infrastructure::paths::data_dir()
 }
 
 /// Installation directory for one module version.

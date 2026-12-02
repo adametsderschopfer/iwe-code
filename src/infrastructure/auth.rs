@@ -105,11 +105,20 @@ fn now() -> u64 {
 }
 
 fn client_id(provider: Provider) -> Result<String, Failure> {
-    let (name, bundled) = match provider {
-        Provider::GitHub => ("IWE_GITHUB_CLIENT_ID", option_env!("IWE_GITHUB_CLIENT_ID")),
-        Provider::GitLab => ("IWE_GITLAB_CLIENT_ID", option_env!("IWE_GITLAB_CLIENT_ID")),
+    let (name, legacy, bundled) = match provider {
+        Provider::GitHub => (
+            "QIWE_GITHUB_CLIENT_ID",
+            "IWE_GITHUB_CLIENT_ID",
+            option_env!("QIWE_GITHUB_CLIENT_ID").or(option_env!("IWE_GITHUB_CLIENT_ID")),
+        ),
+        Provider::GitLab => (
+            "QIWE_GITLAB_CLIENT_ID",
+            "IWE_GITLAB_CLIENT_ID",
+            option_env!("QIWE_GITLAB_CLIENT_ID").or(option_env!("IWE_GITLAB_CLIENT_ID")),
+        ),
     };
     std::env::var(name)
+        .or_else(|_| std::env::var(legacy))
         .ok()
         .or_else(|| bundled.map(str::to_owned))
         .filter(|value| {

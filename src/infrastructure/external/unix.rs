@@ -19,10 +19,7 @@ fn endpoint_path() -> Option<PathBuf> {
 
 /// The directory that holds the local endpoint, shared with saved settings.
 fn storage_directory() -> Option<PathBuf> {
-    if let Some(directory) = std::env::var_os("IWE_DATA_DIR") {
-        return Some(PathBuf::from(directory));
-    }
-    directories::ProjectDirs::from("", "", "iwe").map(|dirs| dirs.config_dir().to_path_buf())
+    crate::infrastructure::paths::config_dir()
 }
 
 /// Prepare the endpoint parent directory, restricted to the current user.

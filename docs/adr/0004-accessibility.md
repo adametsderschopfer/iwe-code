@@ -5,7 +5,7 @@ Status: accepted.
 ## Context
 
 A desktop editor serves users who rely on screen readers, magnifiers, and other assistive
-technology. IWE Code already provides strong keyboard access: every action works through remappable
+technology. QIWE Code already provides strong keyboard access: every action works through remappable
 shortcuts, search and navigation surfaces respond to the keyboard, modals and popups handle Escape
 and keyboard selection, and focus stays visible.
 
@@ -15,8 +15,8 @@ screen reader needs an accessibility tree that the framework exposes on its own.
 
 Iced carried an experimental AccessKit integration in 0.12 that did not ship in the 0.13 and 0.14
 releases and is not part of the pinned version. Re-landing it is upstream work that other projects
-drive (iced issue #552). Reimplementing the bridge inside IWE Code would mean vendoring `iced_core`,
-`iced_runtime`, and `iced_winit` and maintaining that fork indefinitely.
+drive (iced issue #552). Reimplementing the bridge inside QIWE Code would mean vendoring
+`iced_core`, `iced_runtime`, and `iced_winit` and maintaining that fork indefinitely.
 
 ## Decision
 

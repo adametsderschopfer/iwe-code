@@ -99,7 +99,9 @@ fn compact_folders_show_localized_counts_and_open_the_correct_file_without_badge
         let mut args = FluentArgs::new();
         args.set("count", 2);
         assert!(ui.find(i18n.format(Key::FileCount, &args).as_str()).is_ok());
-        if let Some(output) = std::env::var_os("IWE_RENDER_DIR").map(std::path::PathBuf::from) {
+        if let Some(output) =
+            crate::infrastructure::paths::render_dir().map(std::path::PathBuf::from)
+        {
             ui.snapshot(&iced::Theme::Dark)
                 .unwrap()
                 .matches_image(output.join(format!("changed-tree-{suffix}")))

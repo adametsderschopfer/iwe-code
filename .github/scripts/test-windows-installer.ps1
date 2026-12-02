@@ -6,15 +6,15 @@ $directory = Join-Path $env:RUNNER_TEMP ('iwe-install-test-' + [guid]::NewGuid()
 $log = "$directory.log"
 $process = Start-Process $Installer -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/LANG=english', "/DIR=`"$directory`"", "/LOG=`"$log`"") -Wait -PassThru
 if ($process.ExitCode -ne 0) { throw "Installer failed: $($process.ExitCode). See $log" }
-if (-not (Test-Path "$directory/iwe.exe")) { throw 'Installed executable is missing.' }
+if (-not (Test-Path "$directory/qiwe.exe") -or -not (Test-Path "$directory/iwe.exe")) { throw 'Installed executable is missing.' }
 $entries = @(Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall', 'HKCU:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall' -ErrorAction SilentlyContinue |
-    Get-ItemProperty | Where-Object { $_.DisplayName -eq 'IWE Code' -and $_.InstallLocation.TrimEnd('\') -eq $directory })
+    Get-ItemProperty | Where-Object { $_.DisplayName -eq 'QIWE Code' -and $_.InstallLocation.TrimEnd('\') -eq $directory })
 if ($entries.Count -ne 1) { throw 'Installer registration is missing or duplicated.' }
 
 $data = "$directory-data"
-$start = [System.Diagnostics.ProcessStartInfo]::new("$directory/iwe.exe")
+$start = [System.Diagnostics.ProcessStartInfo]::new("$directory/qiwe.exe")
 $start.UseShellExecute = $false
-$start.Environment['IWE_DATA_DIR'] = $data
+$start.Environment['QIWE_DATA_DIR'] = $data
 # Exercise the installed window process with the CPU renderer on the CI runner.
 $start.Environment['IWE_GRAPHICS_CHILD'] = '1'
 $start.Environment['ICED_BACKEND'] = 'tiny-skia'

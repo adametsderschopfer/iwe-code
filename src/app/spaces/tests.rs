@@ -127,7 +127,7 @@ fn project_context_menu_pins_above_spaces_and_persists_without_duplicates() {
             .visible_bounds()
             .unwrap();
         assert!(pinned.y < group.y);
-        if let Some(output) = std::env::var_os("IWE_RENDER_DIR").map(PathBuf::from) {
+        if let Some(output) = crate::infrastructure::paths::render_dir().map(PathBuf::from) {
             ui.snapshot(&iced::Theme::Dark)
                 .unwrap()
                 .matches_image(output.join(format!("pinned-projects-{suffix}")))
@@ -340,7 +340,7 @@ fn spaces_collapse_independently_without_changing_the_open_project() {
     assert!(ui.find(iced::widget::Id::new("space-project-1-0")).is_ok());
     assert!(ui.find(iced::widget::Id::new("edit-space-0")).is_ok());
     assert_eq!(app.workspace.directory(), Some(&PathBuf::from("frontend")));
-    if let Some(output) = std::env::var_os("IWE_RENDER_DIR").map(PathBuf::from) {
+    if let Some(output) = crate::infrastructure::paths::render_dir().map(PathBuf::from) {
         ui.snapshot(&iced::Theme::Dark)
             .unwrap()
             .matches_image(output.join("spaces-collapsed"))
@@ -460,7 +460,7 @@ fn edit_space_controls_and_translations_fit() {
                 .visible_bounds()
                 .is_none()
         );
-        if let Some(output) = std::env::var_os("IWE_RENDER_DIR").map(PathBuf::from) {
+        if let Some(output) = crate::infrastructure::paths::render_dir().map(PathBuf::from) {
             ui.snapshot(&iced::Theme::Dark)
                 .unwrap()
                 .matches_image(output.join(format!("edit-space-{suffix}")))
@@ -568,7 +568,7 @@ fn space_headings_do_not_open_projects() {
         ui.into_messages().collect::<Vec<_>>().as_slice(),
         [AppMessage::SelectProject(0, 1)]
     ));
-    if let Some(output) = std::env::var_os("IWE_RENDER_DIR").map(PathBuf::from) {
+    if let Some(output) = crate::infrastructure::paths::render_dir().map(PathBuf::from) {
         let mut ui = iced_test::Simulator::with_size(settings(), (1080., 720.), app.view());
         ui.snapshot(&iced::Theme::Dark)
             .unwrap()
@@ -619,7 +619,7 @@ fn translated_space_forms_fit_and_block_the_background() {
             ui.into_messages().collect::<Vec<_>>().as_slice(),
             [AppMessage::Space(Message::Create)]
         ));
-        if let Some(output) = std::env::var_os("IWE_RENDER_DIR").map(PathBuf::from) {
+        if let Some(output) = crate::infrastructure::paths::render_dir().map(PathBuf::from) {
             let mut ui = iced_test::Simulator::with_size(settings(), (1080., 720.), app.view());
             ui.snapshot(&iced::Theme::Dark)
                 .unwrap()

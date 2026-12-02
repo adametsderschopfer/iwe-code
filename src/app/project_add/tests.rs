@@ -150,7 +150,7 @@ fn translated_dialogs_fit_and_block_background_actions() {
                 AppMessage::ProjectAdd(Message::Remote)
             ]
         ));
-        if let Some(output) = std::env::var_os("IWE_RENDER_DIR").map(PathBuf::from) {
+        if let Some(output) = crate::infrastructure::paths::render_dir().map(PathBuf::from) {
             let mut ui = iced_test::Simulator::with_size(
                 iced::Settings::default(),
                 (1080., 720.),
@@ -166,7 +166,7 @@ fn translated_dialogs_fit_and_block_background_actions() {
             "https://example.com/team/repository.git".into(),
         ));
         app.project_add.as_mut().unwrap().error = Some(Error::Failed);
-        if let Some(output) = std::env::var_os("IWE_RENDER_DIR").map(PathBuf::from) {
+        if let Some(output) = crate::infrastructure::paths::render_dir().map(PathBuf::from) {
             for (theme, appearance) in [(iced::Theme::Dark, "dark"), (iced::Theme::Light, "light")]
             {
                 let mut ui = iced_test::Simulator::with_size(

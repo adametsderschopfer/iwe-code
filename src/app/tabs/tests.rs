@@ -265,7 +265,7 @@ fn appearance_switch_preserves_prepared_files_and_diff_positions() {
             assert_eq!(app.preview().diff_scroll_y, 42.);
             let mut ui =
                 iced_test::Simulator::with_size(diff_settings(), (1440., 920.), app.view());
-            if let Some(output) = std::env::var_os("IWE_RENDER_DIR").map(PathBuf::from) {
+            if let Some(output) = crate::infrastructure::paths::render_dir().map(PathBuf::from) {
                 ui.snapshot(&app.theme())
                     .unwrap()
                     .matches_image(output.join(format!("appearance-{view:?}-{appearance:?}")))
@@ -309,7 +309,7 @@ fn diff_toolbar_switches_both_views_in_all_languages_and_window_sizes() {
             }
             if language == Language::Russian
                 && width == 1440.
-                && let Some(output) = std::env::var_os("IWE_RENDER_DIR").map(PathBuf::from)
+                && let Some(output) = crate::infrastructure::paths::render_dir().map(PathBuf::from)
             {
                 ui.snapshot(&iced::Theme::Dark)
                     .unwrap()
@@ -347,7 +347,7 @@ fn diff_toolbar_switches_both_views_in_all_languages_and_window_sizes() {
             assert!(ui.find("−").is_err());
             if language == Language::Russian
                 && width == 1440.
-                && let Some(output) = std::env::var_os("IWE_RENDER_DIR").map(PathBuf::from)
+                && let Some(output) = crate::infrastructure::paths::render_dir().map(PathBuf::from)
             {
                 ui.snapshot(&iced::Theme::Dark)
                     .unwrap()
@@ -446,7 +446,7 @@ fn unified_folds_expand_and_line_number_setting_hides_both_columns() {
     let _ = app.update(Message::ToggleUnchanged(id));
     let mut ui = iced_test::Simulator::with_size(diff_settings(), (1440., 920.), app.view());
     assert!(ui.find(Id::new("unified-number-0-0")).is_err());
-    if let Some(output) = std::env::var_os("IWE_RENDER_DIR").map(PathBuf::from) {
+    if let Some(output) = crate::infrastructure::paths::render_dir().map(PathBuf::from) {
         ui.snapshot(&iced::Theme::Dark)
             .unwrap()
             .matches_image(output.join("unified-fold-separators"))
@@ -549,7 +549,8 @@ fn change_overviews_leave_scrollbar_dragging_and_wheel_scrolling_available() {
                 assert!(marks.y + marks.height <= pane.y + pane.height);
                 if width == 1440.
                     && source != "source-after"
-                    && let Some(output) = std::env::var_os("IWE_RENDER_DIR").map(PathBuf::from)
+                    && let Some(output) =
+                        crate::infrastructure::paths::render_dir().map(PathBuf::from)
                 {
                     ui.snapshot(&iced::Theme::Dark)
                         .unwrap()
@@ -763,7 +764,7 @@ async fn opening_changes_displays_text_before_highlighting_and_comparison() {
                     .visible_bounds()
                     .is_some()
             );
-            if let Some(output) = std::env::var_os("IWE_RENDER_DIR").map(PathBuf::from) {
+            if let Some(output) = crate::infrastructure::paths::render_dir().map(PathBuf::from) {
                 ui.snapshot(&iced::Theme::Dark)
                     .unwrap()
                     .matches_image(output.join("file-loading-progress"))
@@ -862,7 +863,7 @@ fn expanded_ranges_remain_specific_to_each_tab_under_the_shared_mode() {
         assert_eq!(app.preview().folding.row(0), Row::Fold(0..1));
         let mut ui =
             iced_test::Simulator::with_size(iced::Settings::default(), (1080., 720.), app.view());
-        if let Some(output) = std::env::var_os("IWE_RENDER_DIR").map(PathBuf::from) {
+        if let Some(output) = crate::infrastructure::paths::render_dir().map(PathBuf::from) {
             ui.snapshot(&iced::Theme::Dark)
                 .unwrap()
                 .matches_image(output.join(format!("folded-code-{suffix}")))
@@ -2493,7 +2494,7 @@ fn server_target_popup_stays_inside_the_active_file() {
             ui.find(app.i18n.text(crate::i18n::Key::DeploymentCancel))
                 .is_err()
         );
-        if let Some(output) = std::env::var_os("IWE_RENDER_DIR").map(PathBuf::from) {
+        if let Some(output) = crate::infrastructure::paths::render_dir().map(PathBuf::from) {
             std::fs::create_dir_all(&output).unwrap();
             ui.snapshot(&app.theme())
                 .unwrap()

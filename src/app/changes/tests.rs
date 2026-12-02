@@ -189,7 +189,7 @@ fn uncommitted_files_are_visible_in_the_side_panel_and_open_from_the_tree() {
     assert_eq!(browser.x, panel.x);
     assert_eq!(browser.width, panel.width);
     assert!(ui.find("file49.py").unwrap().visible_bounds().is_none());
-    if let Some(output) = std::env::var_os("IWE_RENDER_DIR").map(PathBuf::from) {
+    if let Some(output) = crate::infrastructure::paths::render_dir().map(PathBuf::from) {
         ui.snapshot(&iced::Theme::Dark)
             .unwrap()
             .matches_image(output.join("uncommitted-panel"))

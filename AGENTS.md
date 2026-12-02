@@ -1,4 +1,4 @@
-# Development rules for iwe
+# Development rules for QIWE Code
 
 Build a native Rust workspace with Iced.
 

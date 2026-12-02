@@ -1,4 +1,4 @@
-"""Sign an external module package for IWE Code.
+"""Sign an external module package for QIWE Code.
 
 Usage: python3 .github/scripts/sign-module.py PACKAGE [--out OUTPUT]
 

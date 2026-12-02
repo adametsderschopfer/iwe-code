@@ -17,12 +17,16 @@ fn gate_yields_directories_files_links_and_internal_flags() {
     let file = directory.path().join("notes.txt");
     fs::write(&file, "text").unwrap();
     assert!(belongs_to_interface(file.as_os_str()));
+    assert!(belongs_to_interface(OsStr::new("--qiwe-update-cleanup")));
     assert!(belongs_to_interface(OsStr::new("--iwe-update-cleanup")));
     // A path prefix that stays absolute on every platform.
     #[cfg(windows)]
     const ROOT: &str = "C:/tmp";
     #[cfg(not(windows))]
     const ROOT: &str = "/tmp";
+    assert!(belongs_to_interface(OsStr::new(&format!(
+        "qiwe://open?path={ROOT}/notes.md"
+    ))));
     assert!(belongs_to_interface(OsStr::new(&format!(
         "iwe://open?path={ROOT}/notes.md"
     ))));
@@ -40,13 +44,13 @@ fn gate_yields_directories_files_links_and_internal_flags() {
 #[test]
 fn parse_recognizes_open_with_and_without_a_directory() {
     let i18n = english();
-    match args::parse_from(&i18n, &["iwe", "open", "/tmp/project"]) {
+    match args::parse_from(&i18n, &["qiwe", "open", "/tmp/project"]) {
         Ok(args::Invocation::Open(Some(directory))) => {
             assert_eq!(directory, PathBuf::from("/tmp/project"));
         }
         _ => panic!("open must carry its directory"),
     }
-    match args::parse_from(&i18n, &["iwe", "open"]) {
+    match args::parse_from(&i18n, &["qiwe", "open"]) {
         Ok(args::Invocation::Open(None)) => {}
         _ => panic!("open without a directory must stay optional"),
     }
@@ -55,18 +59,18 @@ fn parse_recognizes_open_with_and_without_a_directory() {
 #[test]
 fn parse_recognizes_workspace_commands_and_flags() {
     let i18n = english();
-    match args::parse_from(&i18n, &["iwe", "workspace", "list", "--json"]) {
+    match args::parse_from(&i18n, &["qiwe", "workspace", "list", "--json"]) {
         Ok(args::Invocation::List { json }) => assert!(json),
         _ => panic!("list must accept --json"),
     }
-    match args::parse_from(&i18n, &["iwe", "workspace", "list"]) {
+    match args::parse_from(&i18n, &["qiwe", "workspace", "list"]) {
         Ok(args::Invocation::List { json }) => assert!(!json),
         _ => panic!("list must parse without flags"),
     }
     match args::parse_from(
         &i18n,
         &[
-            "iwe",
+            "qiwe",
             "workspace",
             "add-project",
             "/tmp/repo",
@@ -86,7 +90,7 @@ fn parse_recognizes_workspace_commands_and_flags() {
         }
         _ => panic!("add-project must carry directory, space, and json"),
     }
-    match args::parse_from(&i18n, &["iwe", "workspace", "remove-project", "web"]) {
+    match args::parse_from(&i18n, &["qiwe", "workspace", "remove-project", "web"]) {
         Ok(args::Invocation::RemoveProject { target, json }) => {
             assert_eq!(target, "web");
             assert!(!json);
@@ -99,18 +103,18 @@ fn parse_recognizes_workspace_commands_and_flags() {
 fn parse_rejects_unknown_commands_options_and_missing_values() {
     let i18n = english();
     for (arguments, kind) in [
-        (vec!["iwe", "nonsense"], ErrorKind::InvalidSubcommand),
-        (vec!["iwe", "--bogus"], ErrorKind::UnknownArgument),
+        (vec!["qiwe", "nonsense"], ErrorKind::InvalidSubcommand),
+        (vec!["qiwe", "--bogus"], ErrorKind::UnknownArgument),
         (
-            vec!["iwe", "workspace", "add-project"],
+            vec!["qiwe", "workspace", "add-project"],
             ErrorKind::MissingRequiredArgument,
         ),
         (
-            vec!["iwe", "workspace"],
+            vec!["qiwe", "workspace"],
             ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand,
         ),
-        (vec!["iwe", "--help"], ErrorKind::DisplayHelp),
-        (vec!["iwe", "--version"], ErrorKind::DisplayVersion),
+        (vec!["qiwe", "--help"], ErrorKind::DisplayHelp),
+        (vec!["qiwe", "--version"], ErrorKind::DisplayVersion),
     ] {
         let error = args::parse_from(&i18n, &arguments).unwrap_err();
         assert_eq!(error.kind(), kind);
@@ -120,15 +124,15 @@ fn parse_rejects_unknown_commands_options_and_missing_values() {
 #[test]
 fn report_turns_parse_failures_into_exit_codes() {
     let i18n = english();
-    let help = args::parse_from(&i18n, &["iwe", "--help"]).unwrap_err();
+    let help = args::parse_from(&i18n, &["qiwe", "--help"]).unwrap_err();
     assert_eq!(args::report(&i18n, &help), ExitCode::SUCCESS);
-    let version = args::parse_from(&i18n, &["iwe", "--version"]).unwrap_err();
+    let version = args::parse_from(&i18n, &["qiwe", "--version"]).unwrap_err();
     assert_eq!(args::report(&i18n, &version), ExitCode::SUCCESS);
-    let unknown = args::parse_from(&i18n, &["iwe", "nonsense"]).unwrap_err();
+    let unknown = args::parse_from(&i18n, &["qiwe", "nonsense"]).unwrap_err();
     assert_eq!(args::report(&i18n, &unknown), ExitCode::from(2));
-    let missing = args::parse_from(&i18n, &["iwe", "workspace", "add-project"]).unwrap_err();
+    let missing = args::parse_from(&i18n, &["qiwe", "workspace", "add-project"]).unwrap_err();
     assert_eq!(args::report(&i18n, &missing), ExitCode::from(2));
-    let bare = args::parse_from(&i18n, &["iwe", "workspace"]).unwrap_err();
+    let bare = args::parse_from(&i18n, &["qiwe", "workspace"]).unwrap_err();
     assert_eq!(args::report(&i18n, &bare), ExitCode::from(2));
 }
 
@@ -149,14 +153,14 @@ fn workspace_view_serializes_spaces_projects_and_pin_state() {
 #[test]
 fn parse_recognizes_deployment_configuration_commands() {
     let i18n = english();
-    match args::parse_from(&i18n, &["iwe", "deployment", "list", "--json"]) {
+    match args::parse_from(&i18n, &["qiwe", "deployment", "list", "--json"]) {
         Ok(args::Invocation::Deployment(args::Deployment::List { json })) => assert!(json),
         _ => panic!("deployment list must accept --json"),
     }
     match args::parse_from(
         &i18n,
         &[
-            "iwe",
+            "qiwe",
             "deployment",
             "connection",
             "add",
@@ -190,7 +194,7 @@ fn parse_recognizes_deployment_configuration_commands() {
     match args::parse_from(
         &i18n,
         &[
-            "iwe",
+            "qiwe",
             "deployment",
             "connection",
             "set",
@@ -209,7 +213,14 @@ fn parse_recognizes_deployment_configuration_commands() {
     }
     match args::parse_from(
         &i18n,
-        &["iwe", "deployment", "connection", "remove", "web", "--json"],
+        &[
+            "qiwe",
+            "deployment",
+            "connection",
+            "remove",
+            "web",
+            "--json",
+        ],
     ) {
         Ok(args::Invocation::Deployment(args::Deployment::ConnectionRemove { name, json })) => {
             assert_eq!(name, "web");
@@ -220,7 +231,7 @@ fn parse_recognizes_deployment_configuration_commands() {
     match args::parse_from(
         &i18n,
         &[
-            "iwe",
+            "qiwe",
             "deployment",
             "key",
             "add",
@@ -235,7 +246,7 @@ fn parse_recognizes_deployment_configuration_commands() {
         }
         _ => panic!("key add must carry its name and path"),
     }
-    match args::parse_from(&i18n, &["iwe", "deployment", "key", "remove", "staging"]) {
+    match args::parse_from(&i18n, &["qiwe", "deployment", "key", "remove", "staging"]) {
         Ok(args::Invocation::Deployment(args::Deployment::KeyRemove { name, json })) => {
             assert_eq!(name, "staging");
             assert!(!json);
@@ -250,7 +261,7 @@ fn parse_recognizes_deployment_profile_commands() {
     match args::parse_from(
         &i18n,
         &[
-            "iwe",
+            "qiwe",
             "deployment",
             "profile",
             "add",
@@ -289,7 +300,7 @@ fn parse_recognizes_deployment_profile_commands() {
     match args::parse_from(
         &i18n,
         &[
-            "iwe",
+            "qiwe",
             "deployment",
             "profile",
             "add",
@@ -313,7 +324,7 @@ fn parse_recognizes_deployment_profile_commands() {
     match args::parse_from(
         &i18n,
         &[
-            "iwe",
+            "qiwe",
             "deployment",
             "profile",
             "set",
@@ -337,7 +348,7 @@ fn parse_recognizes_deployment_profile_commands() {
     match args::parse_from(
         &i18n,
         &[
-            "iwe",
+            "qiwe",
             "deployment",
             "profile",
             "remove",
@@ -362,7 +373,7 @@ fn parse_recognizes_deployment_transfer_commands() {
     match args::parse_from(
         &i18n,
         &[
-            "iwe",
+            "qiwe",
             "deployment",
             "test",
             "production",
@@ -387,7 +398,7 @@ fn parse_recognizes_deployment_transfer_commands() {
     match args::parse_from(
         &i18n,
         &[
-            "iwe",
+            "qiwe",
             "deployment",
             "upload",
             "production",
@@ -414,7 +425,7 @@ fn parse_recognizes_deployment_transfer_commands() {
     match args::parse_from(
         &i18n,
         &[
-            "iwe",
+            "qiwe",
             "deployment",
             "download",
             "production",
@@ -440,7 +451,7 @@ fn parse_recognizes_deployment_transfer_commands() {
     }
     match args::parse_from(
         &i18n,
-        &["iwe", "deployment", "list-remote", "production", "assets"],
+        &["qiwe", "deployment", "list-remote", "production", "assets"],
     ) {
         Ok(args::Invocation::Deployment(args::Deployment::ListRemote {
             profile,
@@ -460,10 +471,10 @@ fn parse_recognizes_deployment_transfer_commands() {
 fn parse_rejects_bare_deployment_groups() {
     let i18n = english();
     for arguments in [
-        vec!["iwe", "deployment"],
-        vec!["iwe", "deployment", "connection"],
-        vec!["iwe", "deployment", "key"],
-        vec!["iwe", "deployment", "profile"],
+        vec!["qiwe", "deployment"],
+        vec!["qiwe", "deployment", "connection"],
+        vec!["qiwe", "deployment", "key"],
+        vec!["qiwe", "deployment", "profile"],
     ] {
         let error = args::parse_from(&i18n, &arguments).unwrap_err();
         assert_eq!(
@@ -472,8 +483,8 @@ fn parse_rejects_bare_deployment_groups() {
         );
     }
     for arguments in [
-        vec!["iwe", "deployment", "connection", "add", "web"],
-        vec!["iwe", "deployment", "upload", "production"],
+        vec!["qiwe", "deployment", "connection", "add", "web"],
+        vec!["qiwe", "deployment", "upload", "production"],
     ] {
         let error = args::parse_from(&i18n, &arguments).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::MissingRequiredArgument);

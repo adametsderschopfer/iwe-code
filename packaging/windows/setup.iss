@@ -15,7 +15,7 @@
   #error AppArchitecture must be provided
 #endif
 
-#define AppName "IWE Code"
+#define AppName "QIWE Code"
 #define AppId "adametsderschopfer.iwe-code"
 
 [Setup]
@@ -23,10 +23,10 @@ AppId={#AppId}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppPublisher={#AppName}
-AppPublisherURL=https://github.com/iwe-code/iwe-code
-AppSupportURL=https://github.com/iwe-code/iwe-code/issues
-AppUpdatesURL=https://github.com/iwe-code/iwe-code/releases
-DefaultDirName={localappdata}\Programs\IWE Code
+AppPublisherURL=https://github.com/qiwe-code/qiwe-code
+AppSupportURL=https://github.com/qiwe-code/qiwe-code/issues
+AppUpdatesURL=https://github.com/qiwe-code/qiwe-code/releases
+DefaultDirName={localappdata}\Programs\QIWE Code
 DefaultGroupName={#AppName}
 PrivilegesRequired=lowest
 MinVersion=10.0
@@ -49,10 +49,10 @@ WizardSmallImageFile={#PayloadDirectory}\icon.png
 WizardSmallImageFileDynamicDark={#PayloadDirectory}\icon.png
 WizardImageBackColor=$181818
 WizardImageBackColorDynamicDark=$181818
-UninstallDisplayIcon={app}\iwe.exe
+UninstallDisplayIcon={app}\qiwe.exe
 UninstallDisplayName={#AppName}
 OutputDir={#OutputDirectory}
-OutputBaseFilename=iwe-code-{#AppVersion}-windows-{#AppArchitecture}-setup
+OutputBaseFilename=qiwe-code-{#AppVersion}-windows-{#AppArchitecture}-setup
 VersionInfoVersion={#FileVersion}
 VersionInfoProductName={#AppName}
 VersionInfoDescription={#AppName} Setup
@@ -78,20 +78,31 @@ Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
+Source: "{#PayloadDirectory}\qiwe.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#PayloadDirectory}\iwe.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#PayloadDirectory}\README.md"; DestDir: "{app}"; Flags: ignoreversion
 
 [Registry]
-Root: HKCU; Subkey: "Software\Classes\iwe"; ValueType: string; ValueData: "URL:IWE Code"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\qiwe"; ValueType: string; ValueData: "URL:QIWE Code"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\qiwe"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\qiwe\DefaultIcon"; ValueType: string; ValueData: "{app}\qiwe.exe,0"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\qiwe\shell\open\command"; ValueType: string; ValueData: """{app}\qiwe.exe"" ""%1"""; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\Applications\qiwe.exe"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "{#AppName}"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\Applications\qiwe.exe\shell\open\command"; ValueType: string; ValueData: """{app}\qiwe.exe"" ""%1"""; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\iwe"; ValueType: string; ValueData: "URL:QIWE Code"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\iwe"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""; Flags: uninsdeletekey
-Root: HKCU; Subkey: "Software\Classes\iwe\DefaultIcon"; ValueType: string; ValueData: "{app}\iwe.exe,0"; Flags: uninsdeletekey
-Root: HKCU; Subkey: "Software\Classes\iwe\shell\open\command"; ValueType: string; ValueData: """{app}\iwe.exe"" ""%1"""; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\iwe\DefaultIcon"; ValueType: string; ValueData: "{app}\qiwe.exe,0"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\iwe\shell\open\command"; ValueType: string; ValueData: """{app}\qiwe.exe"" ""%1"""; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\Applications\iwe.exe"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "{#AppName}"; Flags: uninsdeletekey
-Root: HKCU; Subkey: "Software\Classes\Applications\iwe.exe\shell\open\command"; ValueType: string; ValueData: """{app}\iwe.exe"" ""%1"""; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\Applications\iwe.exe\shell\open\command"; ValueType: string; ValueData: """{app}\qiwe.exe"" ""%1"""; Flags: uninsdeletekey
+
+[InstallDelete]
+Type: files; Name: "{userprograms}\IWE Code.lnk"
+Type: files; Name: "{userdesktop}\IWE Code.lnk"
 
 [Icons]
-Name: "{userprograms}\{#AppName}"; Filename: "{app}\iwe.exe"; WorkingDir: "{app}"
-Name: "{userdesktop}\{#AppName}"; Filename: "{app}\iwe.exe"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{userprograms}\{#AppName}"; Filename: "{app}\qiwe.exe"; WorkingDir: "{app}"
+Name: "{userdesktop}\{#AppName}"; Filename: "{app}\qiwe.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\iwe.exe"; WorkingDir: "{app}"; Description: "{cm:LaunchProgram}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\qiwe.exe"; WorkingDir: "{app}"; Description: "{cm:LaunchProgram}"; Flags: nowait postinstall skipifsilent

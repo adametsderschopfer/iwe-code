@@ -87,6 +87,17 @@ pub(crate) fn file<'a, Message: 'a>(path: &FilePath) -> Element<'a, Message> {
     draw(kind(path))
 }
 
+/// Draw the file type declared by a language package at its catalog display size.
+pub(crate) fn extension<'a, Message: 'a>(value: &str, size: f32) -> Option<Element<'a, Message>> {
+    let kind = extension_kind(value);
+    (kind != Kind::Text).then(|| {
+        canvas::Canvas::new(Drawing(kind))
+            .width(size)
+            .height(size)
+            .into()
+    })
+}
+
 pub(crate) fn folder<'a, Message: 'a>(expanded: bool, package: bool) -> Element<'a, Message> {
     draw(Kind::Folder(expanded, package))
 }
@@ -132,13 +143,15 @@ fn kind(path: &FilePath) -> Kind {
     if path.extension().and_then(|value| value.to_str()) == Some("C") {
         return Kind::Cpp;
     }
-    match path
-        .extension()
-        .and_then(|value| value.to_str())
-        .unwrap_or("")
-        .to_ascii_lowercase()
-        .as_str()
-    {
+    extension_kind(
+        path.extension()
+            .and_then(|value| value.to_str())
+            .unwrap_or(""),
+    )
+}
+
+fn extension_kind(value: &str) -> Kind {
+    match value.to_ascii_lowercase().as_str() {
         "py" | "pyi" | "pyw" => Kind::Python,
         "js" | "mjs" | "cjs" => Kind::JavaScript,
         "ts" | "mts" | "cts" => Kind::TypeScript,
@@ -232,6 +245,10 @@ impl Drawing {
         let gray = theme::ICON_GRAY.resolve(theme);
         if super::icons::paint_theme_icon(frame, theme, self.0.theme_key(), gray) {
             return;
+        }
+        let size = frame.size();
+        if size.width == size.height {
+            frame.scale(size.width / 16.);
         }
         let blue = theme::ICON_BLUE.resolve(theme);
         let yellow = theme::ICON_YELLOW.resolve(theme);

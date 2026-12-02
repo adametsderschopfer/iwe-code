@@ -158,6 +158,169 @@ async fn definition_shortcut_opens_component_from_vue_template() {
         text_editor::Position { line: 0, column: 0 }
     );
     assert!(app.editor.definition_target.is_none());
+
+    // Point at the Vue template component with the caret on a different line.
+    let _ = app.select_tab(tab);
+    let buffer = app
+        .preview_for_request(tab)
+        .unwrap()
+        .editor
+        .as_mut()
+        .unwrap();
+    let first = text_editor::Position { line: 0, column: 0 };
+    buffer.content.move_to(text_editor::Cursor {
+        position: first,
+        selection: None,
+    });
+    let start = buffer
+        .content
+        .line(line)
+        .unwrap()
+        .text
+        .find("<UserCard")
+        .unwrap()
+        + 1;
+    let symbol = definition::Symbol {
+        line,
+        bytes: start..start + "UserCard".len(),
+    };
+    let gesture = |app: &App, click: bool| {
+        let mut ui =
+            iced_test::Simulator::with_size(iced::Settings::default(), (1140., 720.), app.view());
+        let bounds = ui
+            .find(iced::widget::Id::from(format!("text-editor-{tab}")))
+            .unwrap()
+            .bounds();
+        let buffer = app.editor_buffer().unwrap();
+        let point = buffer.content.with_editor(|editor| {
+            let run = editor
+                .buffer()
+                .layout_runs()
+                .find(|run| run.line_i == line)
+                .unwrap();
+            let glyph = run
+                .glyphs
+                .iter()
+                .find(|glyph| glyph.start == start + 2)
+                .unwrap();
+            iced::Point::new(
+                bounds.x + 12. + glyph.x + glyph.w / 2.,
+                bounds.y + 12. + run.line_top + run.line_height / 2.,
+            )
+        });
+        ui.point_at(point);
+        ui.simulate([iced::Event::Keyboard(
+            iced::keyboard::Event::ModifiersChanged(Modifiers::COMMAND),
+        )]);
+        if click {
+            ui.simulate(iced_test::simulator::click());
+        }
+        ui.into_messages().collect::<Vec<_>>()
+    };
+    let messages = gesture(&app, false);
+    assert!(messages.iter().any(|message| matches!(message, Message::Editor(Event::PointAtDefinition(_, Some(hit))) if hit == &symbol)));
+    for message in messages {
+        if let Some(mut actions) = iced_test::runtime::task::into_stream(app.update(message)) {
+            while let Some(action) = iced::futures::StreamExt::next(&mut actions).await {
+                if let iced_test::runtime::Action::Output(message) = action {
+                    let _ = app.update(message);
+                }
+            }
+        }
+    }
+    assert_eq!(app.definition_link(), Some(&symbol));
+    assert_eq!(app.preview().id, tab);
+    assert_eq!(
+        app.editor_buffer().unwrap().content.cursor().position,
+        first
+    );
+    let messages = gesture(&app, true);
+    assert!(messages.iter().any(|message| matches!(message, Message::Editor(Event::ClickDefinition(_, hit)) if hit == &symbol)));
+    for message in messages {
+        let _ = app.update(message);
+    }
+    assert!(matches!(&app.editor_buffer().unwrap().target, Target::Local(path) if path == &target));
+    assert!(app.definition_link().is_none());
+}
+
+#[tokio::test]
+async fn environment_definition_hover_requires_a_real_target() {
+    let project = tempfile::tempdir().unwrap();
+    let root = project.path().canonicalize().unwrap();
+    let target = root.join(".env.example");
+    let source = root.join(".env");
+    std::fs::write(&target, "PORT=8080\n").unwrap();
+    let text = "URL=$PORT\nURL2=$ABSENT";
+    std::fs::write(&source, text).unwrap();
+    let mut app = App::new(Rc::new(I18n::new(Language::English)));
+    app.workspace.create_space("Work".into(), vec![root]);
+    app.loaded = true;
+    let _ = app.open_file(source);
+    let tab = app.preview().id;
+    let _ = app.finish_preview(tab, Ok(Document::new(text.into(), "env")));
+    for (line, bytes, expected) in [(0, 4..9, true), (1, 5..12, false)] {
+        let symbol = definition::Symbol { line, bytes };
+        let task = app.update(Message::Editor(Event::PointAtDefinition(
+            tab,
+            Some(symbol.clone()),
+        )));
+        let mut actions = iced_test::runtime::task::into_stream(task).unwrap();
+        while let Some(action) = iced::futures::StreamExt::next(&mut actions).await {
+            if let iced_test::runtime::Action::Output(message) = action {
+                let _ = app.update(message);
+            }
+        }
+        assert_eq!(app.definition_link(), expected.then_some(&symbol));
+        assert_eq!(app.preview().id, tab);
+    }
+}
+
+#[test]
+fn definition_hover_discards_replies_after_leaving_editing_or_switching_tabs() {
+    use definition::{Definition, Origin, Symbol};
+    let mut app = app();
+    let tab = app.preview().id;
+    let symbol = Symbol {
+        line: 0,
+        bytes: 0..8,
+    };
+    let point = Message::Editor(Event::PointAtDefinition(tab, Some(symbol.clone())));
+    let _ = app.update(point.clone());
+    let initial = app.editor.definition_revision;
+    let stale = |revision, app: &App| {
+        Message::Editor(Event::SessionResult(
+            app.editor.session_revision,
+            Box::new(Event::Definitions(
+                app.generation,
+                tab,
+                app.editor_buffer().unwrap().document.text.clone(),
+                Origin::Hover(revision),
+                Ok(vec![Definition {
+                    path: PathBuf::from("project/other.txt"),
+                    position: crate::domain::language::Position {
+                        line: 0,
+                        character: 0,
+                    },
+                }]),
+            )),
+        ))
+    };
+    let reply = stale(initial, &app);
+    let _ = app.update(Message::Editor(Event::PointAtDefinition(tab, None)));
+    let _ = app.update(point.clone());
+    let _ = app.update(reply);
+    assert!(app.definition_link().is_none());
+    let _ = app.update(stale(app.editor.definition_revision, &app));
+    assert_eq!(app.definition_link(), Some(&symbol));
+    let _ = app.update(Message::Editor(Event::Replace(tab, "different".into())));
+    assert!(app.definition_link().is_none());
+    let _ = app.update(point);
+    let reply = stale(app.editor.definition_revision, &app);
+    let _ = app.open_file(PathBuf::from("project/second.ts"));
+    app.dismiss_stale_definition_hover();
+    let _ = app.select_tab(tab);
+    let _ = app.update(reply);
+    assert!(app.definition_link().is_none());
 }
 
 #[test]
@@ -677,7 +840,7 @@ fn completion_popup_fits_and_insertion_is_one_undo_step() {
             .unwrap();
         assert!(bounds.x >= 0. && bounds.x + bounds.width <= 1080.);
         assert!(bounds.y >= 0. && bounds.y + bounds.height <= 720.);
-        if let Some(output) = std::env::var_os("IWE_RENDER_DIR") {
+        if let Some(output) = crate::infrastructure::paths::render_dir() {
             ui.snapshot(&app.theme())
                 .unwrap()
                 .matches_image(
@@ -866,7 +1029,7 @@ fn editor_keyboard_input_and_save_work_with_russian_physical_keys() {
         assert!(app.editor_buffer().unwrap().document.dirty());
         let token = app.editor_buffer().unwrap().token;
         let _ = app.update_editor(Event::Saved(token, Err(Key::EditorSaveFailed)));
-        if let Some(output) = std::env::var_os("IWE_RENDER_DIR") {
+        if let Some(output) = crate::infrastructure::paths::render_dir() {
             let mut ui = iced_test::Simulator::with_size(
                 iced::Settings::default(),
                 (1080., 720.),
@@ -887,7 +1050,7 @@ fn editor_keyboard_input_and_save_work_with_russian_physical_keys() {
                 .is_some()
         );
         ui.click(app.i18n.text(Key::Cancel)).unwrap();
-        if let Some(output) = std::env::var_os("IWE_RENDER_DIR") {
+        if let Some(output) = crate::infrastructure::paths::render_dir() {
             ui.snapshot(&iced::Theme::Dark)
                 .unwrap()
                 .matches_image(PathBuf::from(output).join(format!("editor-{language:?}")))
@@ -1207,7 +1370,7 @@ fn editor_line_numbers_follow_scroll_and_settings_without_a_save_toolbar() {
         );
         assert!(ui.find(app.i18n.text(Key::EditorSave)).is_err());
         let snapshot = ui.snapshot(&Theme::Dark).unwrap();
-        if let Some(output) = std::env::var_os("IWE_RENDER_DIR") {
+        if let Some(output) = crate::infrastructure::paths::render_dir() {
             snapshot
                 .matches_image(PathBuf::from(output).join(format!("autosave-lines-{scrolled}")))
                 .unwrap();

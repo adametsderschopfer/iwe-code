@@ -68,9 +68,9 @@ pub(crate) fn startup() -> Task<Event> {
     )
 }
 
-async fn pick_package() -> Option<PathBuf> {
+async fn pick_package(label: String) -> Option<PathBuf> {
     rfd::AsyncFileDialog::new()
-        .add_filter("IWE module", &["iwe-module"])
+        .add_filter(label, crate::domain::store::Kind::Module.extensions())
         .pick_file()
         .await
         .map(|handle| handle.path().to_owned())
@@ -129,7 +129,9 @@ impl crate::app::App {
             }
             Event::Pick => {
                 self.modules.external.installing = true;
-                return Task::perform(pick_package(), |path| message(Event::Picked(path)));
+                return Task::perform(pick_package(self.i18n.text(Key::Modules)), |path| {
+                    message(Event::Picked(path))
+                });
             }
             Event::Picked(Some(path)) => {
                 return Task::perform(read_manifest(path), |result| {

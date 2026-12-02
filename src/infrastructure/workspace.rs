@@ -20,11 +20,8 @@ pub(crate) const PREVIEW_LIMIT: u64 = 512 * 1024;
 const FORMAT_VERSION: u8 = 2;
 
 pub(crate) fn config_path() -> Result<PathBuf, Failure> {
-    if let Some(path) = std::env::var_os("IWE_DATA_DIR") {
-        return Ok(PathBuf::from(path).join("workspace.json"));
-    }
-    directories::ProjectDirs::from("", "", "iwe")
-        .map(|dirs| dirs.config_dir().join("workspace.json"))
+    super::paths::config_dir()
+        .map(|dir| dir.join("workspace.json"))
         .ok_or(Failure::Storage)
 }
 
