@@ -4091,10 +4091,12 @@
   },
   {
     "version": "1.6.8",
-    "status": "prepared",
-    "publishedAt": null,
-    "tags": [],
-    "source": null,
+    "status": "released",
+    "publishedAt": "2026-12-02T11:51:13Z",
+    "tags": [
+      "v1.6.8"
+    ],
+    "source": "a75c0cb05a125d11aecdbbb2ca231a21933e7484",
     "items": [
       {
         "id": "organization-transfer",
