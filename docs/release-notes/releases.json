@@ -4226,7 +4226,7 @@
     ]
   },
   {
-    "version": "unreleased",
+    "version": "1.6.9",
     "status": "prepared",
     "publishedAt": null,
     "tags": [],
@@ -4290,5 +4290,13 @@
         ]
       }
     ]
+  },
+  {
+    "version": "unreleased",
+    "status": "prepared",
+    "publishedAt": null,
+    "tags": [],
+    "source": null,
+    "items": []
   }
 ]
