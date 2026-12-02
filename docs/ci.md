@@ -97,8 +97,10 @@ and the icon under `~/.local/share/icons`. The deb package installs those locati
 launcher as a single executable file and ships for x86_64 only; the 32-bit builds use the tar.gz and
 deb packages.
 
-macOS bundles use ad-hoc signatures by default. Optional Developer ID signing with the hardened
-runtime and Apple notarization of the disk image activate when an owner configures them. See
+The macOS packager signs both command-line executables before it signs the enclosing bundle. It
+verifies the legacy launcher and the finished bundle before archiving them. macOS bundles use ad-hoc
+signatures by default. Optional Developer ID signing with the hardened runtime and Apple
+notarization of the disk image activate when an owner configures them. See
 [macOS signing setup](macos-signing.md). Windows installers use Inno Setup 7.1.1 with modern light
 and dark pages. They support English, Russian, and Spanish. Installation uses the current user's
 Programs directory without administrator access. The installer creates a Start menu shortcut and

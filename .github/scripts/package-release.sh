@@ -133,16 +133,7 @@ case "$RUNNER_OS" in
 </dict></plist>
 PLIST
     plutil -lint "$bundle/Info.plist"
-    if [ "${IWE_MACOS_SIGNING_ENABLED:-}" = "true" ]; then
-      : "${IWE_MACOS_SIGNING_IDENTITY:?}"
-      codesign --force --options runtime --timestamp --sign "$IWE_MACOS_SIGNING_IDENTITY" "$bundle/MacOS/iwe"
-      codesign --force --options runtime --timestamp \
-        --entitlements packaging/macos/entitlements.plist \
-        --sign "$IWE_MACOS_SIGNING_IDENTITY" "$stage/IWE.app"
-    else
-      codesign --force --sign - "$stage/IWE.app"
-    fi
-    codesign --verify --strict "$stage/IWE.app"
+    bash "$(dirname "$0")/sign-macos.sh" "$stage/IWE.app"
     COPYFILE_DISABLE=1 tar -czf "$output/$update" -C "$stage" IWE.app
     mv "$stage/IWE.app" "$stage/QIWE Code.app"
     ln -s /Applications "$stage/Applications"

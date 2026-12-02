@@ -4272,6 +4272,22 @@
           "assets/icon.png",
           ".github/scripts/package-release.sh"
         ]
+      },
+      {
+        "id": "verify-both-macos-launchers",
+        "category": "maintenance",
+        "platforms": [
+          "macos"
+        ],
+        "text": {
+          "en": "The macOS release checks the signatures of both the new and previous commands inside the application.",
+          "ru": "При подготовке выпуска для macOS сборка проверяет подписи новой и прежней команд внутри приложения.",
+          "es": "La publicación para macOS comprueba las firmas de los comandos nuevo y anterior dentro de la aplicación."
+        },
+        "sources": [
+          ".github/scripts/sign-macos.sh",
+          ".github/scripts/tests/test_macos_signing.py"
+        ]
       }
     ]
   }
