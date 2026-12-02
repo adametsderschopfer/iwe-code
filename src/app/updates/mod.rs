@@ -286,7 +286,7 @@ struct Note {
 impl WhatsNew {
     pub(super) fn current() -> Self {
         let version = env!("CARGO_PKG_VERSION");
-        let ledger = include_str!("../../../website/app/release-notes/releases.json");
+        let ledger = include_str!("../../../docs/release-notes/releases.json");
         Self::from_ledger(version, ledger)
     }
 

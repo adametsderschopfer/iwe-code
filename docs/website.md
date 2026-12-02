@@ -1,234 +1,32 @@
 # Website
 
-The public website introduces IWE Code and links to GitHub releases. The footer credits
-[vamez.ru](https://vamez.ru) as the developer.
+The public website lives at [iwe-code.ru](https://iwe-code.ru/). Develop and publish it from the
+[website repository](https://github.com/iwe-code/iwe-code-website). Its README covers local
+development, content, checks, and deployment.
 
-Source files live in `website/`, independently from the Rust application. The website uses Nuxt with
-Vue and TypeScript. Nuxt generates static HTML for GitHub Pages. This website-specific toolchain
-does not change the native application toolchain.
+## Deliver an editor release
 
-The public address is [iwe-code.ru](https://iwe-code.ru/). The sitemap and canonical page links use
-this address. The robots file points search engines to the sitemap. The deployment reads the base
-path from GitHub Pages and verifies generated pages and assets before publishing.
+1. Prepare the editor's [release notes](release-notes/releases.json).
+2. Publish the signed application through the [editor release workflow](ci.md#publish-a-version).
+3. The website reads stable releases and their installer links from GitHub. It reads the authored
+   notes from the editor repository. The website checks for updated data every hour.
+4. For an immediate refresh, run **Website** on `main` in the
+   [website repository](https://github.com/iwe-code/iwe-code-website/actions/workflows/website.yml).
+   Check the published download links and the version page at `/docs/release-notes/VERSION/`.
 
-## Local development
+## Deliver a website change
 
-Use Node.js 24.15.0 or newer within the 24.x release line. The website keeps its dependencies in
-`website/package-lock.json`.
+Open a pull request in the website repository. Review its formatting, lint, type, dependency,
+generation, and browser checks. Merging into `main` starts the website build and publishes the
+verified output to GitHub Pages. A failed build leaves the previous deployment available.
 
-Run these commands from `website/`:
+## Deliver a store package
 
-```sh
-npm ci
-npm run dev
-```
+Publish the versioned asset in the author's repository. Submit its catalog entry to the store. The
+store workflow publishes accepted entries for IWE. The
+[author guide](https://github.com/iwe-code/iwe-code-store/blob/main/docs/author-guide.md) covers
+modules, themes, and language support. A
+[Russian edition](https://github.com/iwe-code/iwe-code-store/blob/main/docs/author-guide.ru.md)
+covers the same steps.
 
-Nuxt prints the local preview address.
-
-The website uses Prettier for its files. The root dprint configuration excludes `website/` to keep
-one formatter responsible for each file.
-
-Run these checks after changes:
-
-```sh
-npm run format:check
-npm run lint
-npm run typecheck
-npm audit --audit-level=moderate
-npm run generate
-npm test
-npx playwright install chromium
-npm run test:browser
-```
-
-Generation writes static files to `website/.output/public`. The generated-page tests require that
-output. Set `NUXT_APP_BASE_URL=/iwe-code/` to check the repository path. Set `NUXT_APP_BASE_URL=/`
-to check a custom domain at the root. Use the same value for generation and generated-page tests.
-
-Run root `make check` and `make build` before committing or pushing repository changes.
-
-## Content and assets
-
-Keep English website text in `website/app/i18n/en.json`. Each public page has an English URL and
-canonical metadata. The error page redirects recognized former localized addresses to their English
-pages. Use current application screenshots without credentials or private project content.
-
-The screenshots come from existing Iced rendering tests with fictional fixture projects. They show
-the actual application interface in English. Regenerate the screenshots when the illustrated
-interface changes.
-
-The landing page presents IWE Code as a native code editor and project workspace. The introduction
-and workflow cover local editing, autosave, project organization, and Git review. Six feature cards
-cover editing, spaces, Git, the terminal, pipelines, and deployment. Deployment has no separate
-promotional section. The gallery starts with the editor and follows with project search, Git
-history, file comparison, and editor settings. The workspace section explains optional modules. The
-gallery shows the current interface with fictional sample data.
-
-`app::tests::render_website_screenshots_when_requested` renders the five website views from
-fictional English fixtures. Set `IWE_RENDER_DIR` to a new temporary directory and run that exact
-rendering target when authorized. Convert its PNG outputs to the five `public/images/*-en.webp`
-files with lossless `cwebp` encoding. Keep the current image dimensions and inspect every capture
-before replacing website assets. This rendering target does not read project files, contact
-providers, or authenticate accounts. Respect explicit user restrictions on compiling or running
-tests before invoking it.
-
-The screenshot fixture disables the pipelines and deployment modules. The gallery preserves each
-complete screenshot at every viewport width. Its buttons scroll horizontally on small screens.
-
-All website bitmap images use lossless WebP, including the product icon. Generated-page tests reject
-other bitmap formats in the published files.
-
-The download section uses the latest stable release and its verified asset links. See
-[Current download version](#current-download-version) for build requirements.
-
-The download cards use Apple, Windows, and Tux SVG paths from
-[Bootstrap Icons v1.13.1](https://github.com/twbs/icons/tree/v1.13.1). The website embeds these
-paths locally and uses the card text color. The MIT license remains in
-`website/licenses/bootstrap-icons.txt`.
-
-The macOS and Windows cards share the top row and have equal heights. Linux spans the full row below
-them. On narrow screens, each card fits its content and the cards stack vertically.
-
-The download section detects desktop systems in the browser after the page loads. It moves the
-Windows card first on Windows and highlights the detected system. Explicit browser architecture
-hints select a matching package. The website does not infer a Mac processor from the browser's Intel
-identification. Without reliable architecture hints, macOS prioritizes Apple Silicon and keeps Intel
-available. Mobile devices keep all desktop downloads available without a detected-system badge. ARM
-devices without a matching package receive a compatibility note. Detection never starts a download.
-
-Selected sections appear once when they enter the viewport. Feature cards and workflow steps appear
-in sequence. The comparison screenshot opens from the center toward both edges. The workspace
-diagram reveals its connection and rows in order. `IntersectionObserver` starts these effects.
-
-The gallery fades in and grows to full size as you scroll. On desktop, its frame also tilts forward
-into place. Browsers without CSS scroll timelines use a one-time entrance. The website honors
-reduced-motion preferences and immediately reveals keyboard-focused content. Content remains
-available without JavaScript or observer support. Browser tests cover scroll progress, section
-entrances, reduced motion, keyboard focus, and screenshot selection.
-
-## Roadmap
-
-The landing page previews two planned features and one highlight from the latest published release.
-The full roadmap lives at `/roadmap/`. It lists all planned features and sorts published releases by
-date. Each release links to its full notes. The roadmap shows up to three highlights per release and
-prioritizes new features.
-
-Update the planned features in the English catalog. The roadmap assigns no release dates to planned
-features and excludes unpublished versions from the release history.
-
-## Documentation section
-
-The website keeps every product guide in one documentation section. The overview lives at `/docs/`.
-Each page belongs to a sidebar group: Start, Workspace, Tools, Modules, Automation, and Releases.
-The sidebar lists every page and highlights the current one. A collapsible disclosure replaces the
-sidebar on small screens.
-
-The Start group covers installation, settings, provider accounts, and updates. Workspace guides
-cover projects and editing. Tools covers Git, pipelines, the terminal, and deployment. The Modules
-group covers installed modules and package development. Automation covers CLI, MCP, and deep links.
-Release notes stay in the same sidebar.
-
-Use the [documentation index](README.md) for repository references. Add a public page to
-`app/docs.ts`, the English catalog, and the sitemap. Nuxt prerenders the listed routes.
-
-The page structure and the sidebar live in `app/docs.ts`. All page texts live in the `docs` catalog
-block in `app/i18n/`. `DocsLayout.vue` renders the shell with the sidebar. `DocsPage.vue` renders a
-generic article from catalog sections. Use the stacked layout for command lists. It places each
-explanation below its command. `DocsOverviewPage.vue` renders the overview. `ReleaseNotesPage.vue`
-uses the same shell.
-
-Old addresses that moved into the section (`/cli/`, `/mcp/`, `/modules/`, `/external/`,
-`/releases/`, and old release version pages) are unknown routes. The error page recognizes them and
-redirects the browser to the matching documentation page.
-
-## Release notes
-
-The footer and documentation sidebar link to `/docs/release-notes/`. Each version has its own page
-beneath that route. Unknown versions return the error page. Nuxt prerenders published versions for
-GitHub Pages.
-
-`app/release-notes/releases.json` contains authored changes, translations, and inspected source
-references. The website uses the English text. The application uses the same notes in its selected
-language. The index lists published versions. Historical development records stay in the ledger. The
-`unreleased` page marks current drafts as unpublished. Source references remain authoring metadata,
-outside the displayed change text. Numbered prepared notes appear only when GitHub lists a matching
-stable release. The build uses its publication date and release link. A tag alone does not create a
-public notes page. Historical platform releases share one version page.
-
-Follow [release-note rules](rules/release-notes.md) on every commit and version request. Commit
-preparation collects items under `unreleased`. Version preparation moves reviewed items into the
-matching version record. CI validates that record before release builds. GitHub publication uses the
-same authored notes instead of generated commit titles.
-
-## License
-
-The footer links to `/license/`. `LicensePage.vue` imports the root `LICENSE` as raw text. Nuxt
-prerenders the page for GitHub Pages. Main pushes also check changes to the root `LICENSE`.
-
-## Dependency security
-
-The lockfile uses patched `minimatch` and `glob` versions through scoped npm overrides. Their
-upstream consumers still request affected versions. Keep the overrides until upstream dependencies
-adopt patched versions. Run all website checks and generation after changing these overrides.
-
-The December 2026 lockfile updates resolve advisories affecting wildcard matching, process creation,
-networking, and build tools. The repository transfer check found no remaining npm advisories in the
-updated lockfile. CI audits the complete dependency tree and rejects moderate, high, and critical
-advisories.
-
-## Automatic deployment
-
-[Code Checks](../.github/workflows/ci.yml) validates the website on main pushes.
-[Release New Version](../.github/workflows/bump-version.yml) builds and publishes GitHub Pages after
-application publication. Configure GitHub Pages to use GitHub Actions as its deployment source.
-
-## Repository configuration
-
-A repository administrator must enable GitHub Pages before the first deployment. In repository
-settings, select **Pages**, then choose **GitHub Actions** under **Build and deployment**. The
-repository uses `iwe-code.ru` as its GitHub Pages custom domain. No deployment secret is required.
-
-For API setup, an administrator can create the Pages configuration:
-
-```sh
-gh api --method POST repos/iwe-code/iwe-code/pages -f build_type=workflow
-```
-
-Use `PUT` instead of `POST` when updating an existing Pages configuration. Fine-grained credentials
-require Pages write permission and Administration write permission for this setup. The workflow's
-default token cannot enable Pages itself.
-
-The first deployment creates the `github-pages` environment when necessary. Limit that environment's
-deployment branches to `main` in repository settings.
-
-Review the Website workflow result before sharing a deployment address. Investigate failed checks
-before rerunning or publishing.
-
-See
-[GitHub's workflow guide](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)
-and [Nuxt's GitHub Pages guide](https://nuxt.com/deploy/github-pages) for the upstream deployment
-contracts.
-
-## Release deployment
-
-Release New Version builds and publishes the website after successful application release
-publication. Every job checks out the same prepared version commit. Code Checks validates website
-changes on main pushes. Retry failed website jobs within the original version run after a deployment
-failure. Website failures leave the published application release available.
-
-## Manual website build
-
-Open Build and Publish Website in GitHub Actions, select main, and click Run workflow. The job
-builds the main commit selected when the run starts. Download website-main-COMMIT from the completed
-run's artifacts. Artifacts expire after 14 days. The workflow also publishes GitHub Pages after a
-successful build. Release New Version continues to publish the website after application
-publication.
-
-## Current download version
-
-Nuxt reads published stable GitHub releases at build time. Each download card shows its platform's
-latest version with complete packages. During the pause, Windows and Linux cards link to their last
-published downloads. GitHub API failures stop the build. GH_TOKEN authenticates build-time API
-requests in Actions. It never enters public runtime configuration. Local builds can use the public
-API without a token. The website remains static. Each website build refreshes the release data. If
-authored notes for that version are absent, the release link opens the GitHub release.
+See the [repository decision](adr/0006-website-repository.md) for ownership and recovery.

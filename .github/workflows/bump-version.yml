@@ -69,16 +69,6 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version: "24"
-          cache: npm
-          cache-dependency-path: website/package-lock.json
-      - name: Install release note formatter
-        working-directory: website
-        run: npm ci
-        env:
-          GH_TOKEN: ${{ github.token }}
       - name: Prepare version commit
         id: version
         env:
@@ -101,10 +91,6 @@ jobs:
           fi
           echo "version=$version" >> "$GITHUB_ENV"
           echo "existing=$existing" >> "$GITHUB_ENV"
-      - name: Format release notes
-        if: env.existing == ''
-        working-directory: website
-        run: npm exec prettier -- --write app/release-notes/releases.json
       - name: Save version
         id: version_commit
         env:
@@ -122,7 +108,7 @@ jobs:
             tag="${prefix}v$version"
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add Cargo.toml Cargo.lock website/app/release-notes/releases.json
+            git add Cargo.toml Cargo.lock docs/release-notes/releases.json
             git commit -m "Prepare version $version" -m "Release-Run: $GITHUB_RUN_ID
           Release-Tag: $tag"
             git push origin HEAD:main
@@ -292,55 +278,3 @@ jobs:
       - name: Publish all release and update packages
         shell: bash
         run: bash .github/scripts/publish-release.sh
-
-  website_build:
-    name: Build website
-    needs: [prepare, publish]
-    if: >-
-      ${{ !cancelled() && needs.prepare.result == 'success' && needs.publish.result == 'success' }}
-    defaults:
-      run:
-        working-directory: website
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ needs.prepare.outputs.sha }}
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version: "24"
-          cache: npm
-          cache-dependency-path: website/package-lock.json
-      - name: Read GitHub Pages configuration
-        id: pages
-        uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
-      - run: npm ci
-        env:
-          GH_TOKEN: ${{ github.token }}
-      - name: Generate and verify static website
-        run: |
-          npm run generate
-          npm test
-        env:
-          GH_TOKEN: ${{ github.token }}
-          NUXT_APP_BASE_URL: ${{ format('{0}/', steps.pages.outputs.base_path) }}
-      - name: Upload GitHub Pages artifact
-        uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
-        with:
-          path: website/.output/public
-
-  website_deploy:
-    name: Publish GitHub Pages
-    needs: website_build
-    if: ${{ !cancelled() && needs.website_build.result == 'success' }}
-    runs-on: ubuntu-24.04
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Deploy website
-        id: deployment
-        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4

@@ -3,6 +3,19 @@
 Open **Settings → Package store**. Search by title, description, package ID or author. Choose a
 category to browse modules, themes or language support.
 
+## Publish your package
+
+Build a module, export a theme, or package a language profile. Publish its versioned asset in a
+GitHub Release. Submit the asset URL and SHA-256 digest in a catalog pull request. The store checks
+and publishes the entry after review. IWE then lists the package in Settings.
+
+The [author guide](https://github.com/iwe-code/iwe-code-store/blob/main/docs/author-guide.md) covers
+signing, asset formats, validation commands, updates, and installation checks. Read the
+[Russian edition](https://github.com/iwe-code/iwe-code-store/blob/main/docs/author-guide.ru.md) for
+the same instructions in Russian.
+
+## Install and manage packages
+
 Select **Install** to download a package from its author's release. For an executable package,
 review the package list and confirm installation. A module also lists the permissions it requests.
 Module processes run with your account's operating-system permissions.

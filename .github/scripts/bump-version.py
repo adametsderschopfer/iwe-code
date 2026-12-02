@@ -11,7 +11,7 @@ import tomllib
 def prepare(root, kind):
     manifest = root / "Cargo.toml"
     lock = root / "Cargo.lock"
-    ledger = root / "website/app/release-notes/releases.json"
+    ledger = root / "docs/release-notes/releases.json"
     manifest_text = manifest.read_text()
     package = tomllib.loads(manifest_text)["package"]
     base, _, prerelease = package["version"].partition("-")
@@ -21,7 +21,7 @@ def prepare(root, kind):
         parts[index] += 1
     parts[index + 1:] = [0] * (2 - index)
     version = ".".join(map(str, parts))
-    records = json.loads(ledger.read_text())
+    records = json.loads(ledger.read_text(encoding="utf-8"))
     unreleased = next(record for record in records if record["version"] == "unreleased")
     if not unreleased["items"]:
         raise ValueError("Add reviewed unreleased notes before requesting a version")
@@ -46,7 +46,7 @@ def prepare(root, kind):
     unreleased["items"] = []
     manifest.write_text(manifest_text)
     lock.write_text(lock_text)
-    ledger.write_text(json.dumps(records, ensure_ascii=False, indent=2) + "\n")
+    ledger.write_text(json.dumps(records, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return version
 
 

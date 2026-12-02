@@ -11,7 +11,7 @@ class WorkflowStructureTests(unittest.TestCase):
     def test_expected_english_workflows_exist(self):
         self.assertEqual(
             {path.name for path in WORKFLOWS.glob("*.yml")},
-            {"ci.yml", "bump-version.yml", "website-build.yml"},
+            {"ci.yml", "bump-version.yml"},
         )
         for path in WORKFLOWS.glob("*.yml"):
             self.assertNotRegex(path.read_text(), r"[А-Яа-яЁё]")
@@ -22,21 +22,9 @@ class WorkflowStructureTests(unittest.TestCase):
             r"^  ([a-z_]+):\n(.*?)(?=^  [a-z_]+:\n|\Z)",
             source.split("jobs:\n", 1)[1], re.MULTILINE | re.DOTALL,
         ))
-        for name in ("plan", "build", "windows_package", "publish", "website_build"):
+        for name in ("plan", "build", "windows_package", "publish"):
             with self.subTest(job=name):
                 self.assertIn("ref: ${{ needs.prepare.outputs.sha }}", jobs[name])
-        self.assertIn("needs: [prepare, publish]", jobs["website_build"])
-        self.assertIn("needs: website_build", jobs["website_deploy"])
-        # Skipped Windows packaging must not suppress the macOS release website.
-        for name, prerequisites in {
-            "website_build": ("prepare", "publish"),
-            "website_deploy": ("website_build",),
-        }.items():
-            with self.subTest(website_job=name):
-                self.assertIn("!cancelled()", jobs[name])
-                for prerequisite in prerequisites:
-                    self.assertIn(f"needs.{prerequisite}.result == 'success'", jobs[name])
-                self.assertNotIn("always()", jobs[name])
         self.assertNotIn("gh workflow run", source)
         self.assertNotIn("github.ref_type == 'tag'", source)
 
@@ -84,22 +72,12 @@ class WorkflowStructureTests(unittest.TestCase):
         self.assertNotIn("contents: write", source)
         self.assertNotIn("secrets.", jobs["package"])
 
-    def test_manual_website_build_uses_main_and_publishes(self):
-        source = (WORKFLOWS / "website-build.yml").read_text()
-        triggers = source.split("on:\n", 1)[1].split("permissions:", 1)[0]
-        self.assertEqual(triggers.strip(), "workflow_dispatch:")
-        self.assertIn("if: github.ref == 'refs/heads/main'", source)
-        self.assertIn("ref: ${{ github.sha }}", source)
-        self.assertIn("npm run generate", source)
-        self.assertIn("actions/upload-artifact@", source)
-        self.assertIn("actions/deploy-pages@", source)
-        self.assertIn("needs: build", source)
-        self.assertNotIn("contents: write", source)
-
-    def test_website_publication_uses_the_pages_base_path(self):
-        for workflow in ("bump-version.yml", "website-build.yml"):
-            with self.subTest(workflow=workflow):
-                source = (WORKFLOWS / workflow).read_text()
-                self.assertIn("id: pages", source)
-                self.assertIn("NUXT_APP_BASE_URL: ${{ format('{0}/', steps.pages.outputs.base_path) }}", source)
-                self.assertIn("npm run generate\n          npm test", source)
+    def test_editor_workflows_publish_only_application_artifacts(self):
+        for path in WORKFLOWS.glob("*.yml"):
+            with self.subTest(workflow=path.name):
+                source = path.read_text()
+                self.assertNotIn("pages: write", source)
+                self.assertNotIn("actions/deploy-pages@", source)
+                self.assertNotIn("working-directory: website", source)
+        version = (WORKFLOWS / "bump-version.yml").read_text()
+        self.assertIn("git add Cargo.toml Cargo.lock docs/release-notes/releases.json", version)

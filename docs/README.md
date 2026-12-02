@@ -33,4 +33,4 @@ Start with the [application guides in English](https://iwe-code.ru/docs/).
 - [Official package source and supported tools](https://github.com/iwe-code/iwe-code-packages)
 - [Repository transfer and recovery](repository-transfer.md)
 - [macOS signing and notarization](macos-signing.md) and [Windows signing](windows-signing.md)
-- [Website development and deployment](website.md)
+- [Website repository and release synchronization](website.md)

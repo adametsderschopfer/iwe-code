@@ -36,4 +36,4 @@ Additional rules:
 
 Follow [release-note rules](release-notes.md) for every commit or version request. Collect
 source-backed change items during commit preparation and include them with the implementation.
-Prepare the version's authored website release notes before creating its release tags.
+Prepare the version's authored release notes before creating its release tags.

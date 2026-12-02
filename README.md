@@ -4,8 +4,9 @@
 
 A native workspace for projects, source code, Git history, and pipelines. Built with Rust and Iced.
 
-Visit the [IWE Code website](https://iwe-code.ru/) for an overview and downloads. Use the
-[documentation index](docs/README.md) to find application, automation, and release references.
+Visit the [IWE Code website](https://iwe-code.ru/) for downloads. The
+[website repository](https://github.com/iwe-code/iwe-code-website) owns the public site and its
+deployment. Use the [documentation index](docs/README.md) for editor and release references.
 
 Create named spaces and add local project folders. Browse files with syntax highlighting and inspect
 branches, commits, and historical file versions. Connect GitHub Actions or GitLab pipelines through
@@ -21,6 +22,11 @@ terminal for the selected project. System modules are always enabled and cannot 
 external modules from `.iwe-module` package files in the same place. See
 [modules and terminal sessions](docs/modules.md) for controls and limits, and the module development
 guide on [the website](https://iwe-code.ru/docs/module-development/) for building your own.
+
+Authors can publish modules, themes, and language support through the IWE store. Follow the
+[package publishing guide](https://github.com/iwe-code/iwe-code-store/blob/main/docs/author-guide.md)
+or its
+[Russian edition](https://github.com/iwe-code/iwe-code-store/blob/main/docs/author-guide.ru.md).
 
 The Deployment module browses SFTP, FTP, and FTPS servers. Configure shared connections and
 deployment profiles within each space. Compare remote files, upload local files, and download files

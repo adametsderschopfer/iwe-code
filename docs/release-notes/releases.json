@@ -3,7 +3,9 @@
     "version": "0.0.1",
     "status": "released",
     "publishedAt": "2026-11-08T23:44:09Z",
-    "tags": ["0.0.1"],
+    "tags": [
+      "0.0.1"
+    ],
     "source": "d90f9712201afa1f527fb89ba928dc4569783bbb",
     "items": [
       {
@@ -14,7 +16,9 @@
           "ru": "Объединяйте локальные проекты в пространства и просматривайте исходные файлы.",
           "es": "Organiza proyectos locales en espacios y consulta sus archivos."
         },
-        "sources": ["7310761"]
+        "sources": [
+          "7310761"
+        ]
       },
       {
         "id": "initial-git-pipelines",
@@ -24,7 +28,9 @@
           "ru": "Просматривайте историю Git и процессы сборки рядом с исходными файлами.",
           "es": "Consulta el historial de Git y las ejecuciones junto a los archivos del proyecto."
         },
-        "sources": ["7310761"]
+        "sources": [
+          "7310761"
+        ]
       }
     ]
   },
@@ -32,7 +38,9 @@
     "version": "0.1.1",
     "status": "released",
     "publishedAt": "2026-11-09T10:14:04Z",
-    "tags": ["0.1.1"],
+    "tags": [
+      "0.1.1"
+    ],
     "source": "bc0443872c18988c77843f67bcf0d43b2621e468",
     "items": [
       {
@@ -43,7 +51,9 @@
           "ru": "Улучшены управление пространством и сравнение файлов.",
           "es": "Mejoras en los controles del espacio y la comparación de archivos."
         },
-        "sources": ["0591a64"]
+        "sources": [
+          "0591a64"
+        ]
       }
     ]
   },
@@ -51,7 +61,9 @@
     "version": "0.1.2",
     "status": "released",
     "publishedAt": "2026-11-09T12:11:53Z",
-    "tags": ["0.1.2"],
+    "tags": [
+      "0.1.2"
+    ],
     "source": "8d3b50e71eff89dfd844fdf5f06d174983d5bf1e",
     "items": [
       {
@@ -62,7 +74,9 @@
           "ru": "Просматривайте этапы процессов сборки и сводки заданий прямо в списке.",
           "es": "Consulta etapas y resúmenes de tareas directamente en la lista de ejecuciones."
         },
-        "sources": ["837744b"]
+        "sources": [
+          "837744b"
+        ]
       }
     ]
   },
@@ -81,7 +95,9 @@
           "ru": "Улучшены навигация по процессам сборки и разделители пространства.",
           "es": "Mejoras en la navegación de ejecuciones y los separadores del espacio."
         },
-        "sources": ["d66a912"]
+        "sources": [
+          "d66a912"
+        ]
       }
     ]
   },
@@ -100,7 +116,9 @@
           "ru": "Названия веток занимают меньше места в списке.",
           "es": "Los nombres de las ramas ocupan menos espacio en la lista."
         },
-        "sources": ["55d30b3"]
+        "sources": [
+          "55d30b3"
+        ]
       },
       {
         "id": "operation-notifications",
@@ -110,7 +128,9 @@
           "ru": "Результаты действий появляются в уведомлениях поверх пространства.",
           "es": "Los resultados de las operaciones aparecen como notificaciones sobre el espacio."
         },
-        "sources": ["55d30b3"]
+        "sources": [
+          "55d30b3"
+        ]
       }
     ]
   },
@@ -129,8 +149,12 @@
           "ru": "Добавлена поддержка Command+W для закрытия приложения на macOS.",
           "es": "Compatibilidad con Command+W para cerrar la aplicación en macOS."
         },
-        "sources": ["2c50842"],
-        "platforms": ["macos"]
+        "sources": [
+          "2c50842"
+        ],
+        "platforms": [
+          "macos"
+        ]
       }
     ]
   },
@@ -149,7 +173,9 @@
           "ru": "Сокращены повторные запросы учётных данных и выровнены кнопки управления ветками.",
           "es": "Menos solicitudes repetidas de credenciales y controles de ramas alineados."
         },
-        "sources": ["22a5202"]
+        "sources": [
+          "22a5202"
+        ]
       }
     ]
   },
@@ -168,7 +194,9 @@
           "ru": "Скрывайте панели файлов и изменяйте их ширину, чтобы освободить место для кода.",
           "es": "Oculta los paneles de archivos y ajusta su anchura para dejar más espacio al código."
         },
-        "sources": ["65597a0"]
+        "sources": [
+          "65597a0"
+        ]
       }
     ]
   },
@@ -187,7 +215,9 @@
           "ru": "Просматривайте репозитории из непосредственных поддиректорий проекта в общей истории.",
           "es": "Consulta los repositorios de las subcarpetas directas del proyecto en un historial compartido."
         },
-        "sources": ["6e1035c"]
+        "sources": [
+          "6e1035c"
+        ]
       }
     ]
   },
@@ -206,7 +236,9 @@
           "ru": "Всплывающие подсказки используют одинаковые отступы от элементов интерфейса.",
           "es": "Las ayudas mantienen una separación uniforme respecto a los controles."
         },
-        "sources": ["ca5aa57"]
+        "sources": [
+          "ca5aa57"
+        ]
       }
     ]
   },
@@ -214,7 +246,9 @@
     "version": "0.1.10",
     "status": "released",
     "publishedAt": "2026-11-09T19:36:09Z",
-    "tags": ["0.1.10"],
+    "tags": [
+      "0.1.10"
+    ],
     "source": "8991a80d85a670da67eb3071a5e1f658feb3aea5",
     "items": [
       {
@@ -225,7 +259,9 @@
           "ru": "Проверяйте подписанные обновления, затем скачивайте и устанавливайте их из приложения.",
           "es": "Busca actualizaciones firmadas y descárgalas e instálalas desde la aplicación."
         },
-        "sources": ["cfcf2e6"]
+        "sources": [
+          "cfcf2e6"
+        ]
       },
       {
         "id": "iwe-code-name",
@@ -235,7 +271,9 @@
           "ru": "Приложение теперь называется IWE Code.",
           "es": "La aplicación ahora se llama IWE Code."
         },
-        "sources": ["cfcf2e6"]
+        "sources": [
+          "cfcf2e6"
+        ]
       }
     ]
   },
@@ -243,7 +281,9 @@
     "version": "0.1.11",
     "status": "released",
     "publishedAt": "2026-11-09T20:16:12Z",
-    "tags": ["0.1.11"],
+    "tags": [
+      "0.1.11"
+    ],
     "source": "83aac962e218e508c0497252979e8f796e1a3478",
     "items": [
       {
@@ -254,7 +294,9 @@
           "ru": "Выбор проекта открывает его файлы без отдельной кнопки.",
           "es": "Al seleccionar un proyecto se abren sus archivos sin un botón adicional."
         },
-        "sources": ["83aac96"]
+        "sources": [
+          "83aac96"
+        ]
       }
     ]
   },
@@ -262,7 +304,10 @@
     "version": "0.1.12",
     "status": "released",
     "publishedAt": "2026-11-09T22:13:20Z",
-    "tags": ["macos-v0.1.12", "linux-v0.1.12"],
+    "tags": [
+      "macos-v0.1.12",
+      "linux-v0.1.12"
+    ],
     "source": "e51e946da1e230af3ecfda4b852aef4d8b754d03",
     "items": [
       {
@@ -273,7 +318,10 @@
           "ru": "Открывайте большие исходные файлы по частям и переходите к указанной строке.",
           "es": "Abre archivos grandes por partes y salta a una línea concreta."
         },
-        "sources": ["55d18ea", "68d6f4b"]
+        "sources": [
+          "55d18ea",
+          "68d6f4b"
+        ]
       },
       {
         "id": "source-clipboard",
@@ -283,7 +331,10 @@
           "ru": "Выделяйте исходный текст и копируйте пути файлов через контекстные меню.",
           "es": "Selecciona texto del código y copia rutas de archivos desde los menús contextuales."
         },
-        "sources": ["630541f", "be87735"]
+        "sources": [
+          "630541f",
+          "be87735"
+        ]
       },
       {
         "id": "notification-countdowns",
@@ -293,7 +344,9 @@
           "ru": "Обратный отсчёт уведомления приостанавливается при наведении указателя.",
           "es": "La cuenta atrás de una notificación se pausa al colocar el puntero sobre ella."
         },
-        "sources": ["56a5b72"]
+        "sources": [
+          "56a5b72"
+        ]
       },
       {
         "id": "background-updates",
@@ -303,7 +356,9 @@
           "ru": "Приложение периодически проверяет обновления и повторяет проверку при возвращении фокуса окна.",
           "es": "La aplicación busca actualizaciones periódicamente y cuando su ventana recupera el foco."
         },
-        "sources": ["644bd86"]
+        "sources": [
+          "644bd86"
+        ]
       },
       {
         "id": "project-navigation",
@@ -313,7 +368,10 @@
           "ru": "Открывайте Git через метку ветки и удаляйте проекты через их контекстное меню.",
           "es": "Abre Git desde la etiqueta de la rama y elimina proyectos desde su menú contextual."
         },
-        "sources": ["80aaeec", "4e395be"]
+        "sources": [
+          "80aaeec",
+          "4e395be"
+        ]
       },
       {
         "id": "windows-installer",
@@ -323,8 +381,12 @@
           "ru": "Добавлены установщик Windows и элементы управления окном приложения.",
           "es": "Se añadieron un instalador de Windows y controles de ventana."
         },
-        "sources": ["0bedfbc"],
-        "platforms": ["windows"]
+        "sources": [
+          "0bedfbc"
+        ],
+        "platforms": [
+          "windows"
+        ]
       },
       {
         "id": "windows-scrollbars",
@@ -334,8 +396,12 @@
           "ru": "Исправлено перекрытие полос прокрутки кода элементами изменения размера окна в Windows.",
           "es": "Corregida la superposición de los controles de tamaño sobre las barras de desplazamiento en Windows."
         },
-        "sources": ["e51e946"],
-        "platforms": ["windows"]
+        "sources": [
+          "e51e946"
+        ],
+        "platforms": [
+          "windows"
+        ]
       }
     ]
   },
@@ -343,7 +409,9 @@
     "version": "0.1.13",
     "status": "released",
     "publishedAt": "2026-11-10T00:39:11Z",
-    "tags": ["macos-v0.1.13"],
+    "tags": [
+      "macos-v0.1.13"
+    ],
     "source": "a5ad29050c40c076bf296301d2da467e5e39be6a",
     "items": [
       {
@@ -354,7 +422,9 @@
           "ru": "Переход к строке подсвечивает всю строку вместе с её номером.",
           "es": "La navegación a una línea resalta toda la fila, incluido su número."
         },
-        "sources": ["src/ui/code/selection.rs"]
+        "sources": [
+          "src/ui/code/selection.rs"
+        ]
       },
       {
         "id": "collapse-nested-folders",
@@ -364,7 +434,9 @@
           "ru": "Сворачивание директории проекта также сворачивает вложенные директории.",
           "es": "Al contraer una carpeta del proyecto también se contraen sus subcarpetas."
         },
-        "sources": ["src/app/files.rs"]
+        "sources": [
+          "src/app/files.rs"
+        ]
       },
       {
         "id": "shortcut-groups",
@@ -374,7 +446,9 @@
           "ru": "Горячие клавиши в настройках разделены на группы по назначению.",
           "es": "Los atajos de teclado se agrupan por su función en los ajustes."
         },
-        "sources": ["src/ui/screens/settings.rs"]
+        "sources": [
+          "src/ui/screens/settings.rs"
+        ]
       },
       {
         "id": "toast-exit-motion",
@@ -384,7 +458,10 @@
           "ru": "Уведомления уезжают вправо при закрытии, а уведомления выше плавно опускаются.",
           "es": "Las notificaciones salen hacia la derecha y las superiores bajan suavemente."
         },
-        "sources": ["src/app/notifications.rs", "src/ui/notifications/motion.rs"]
+        "sources": [
+          "src/app/notifications.rs",
+          "src/ui/notifications/motion.rs"
+        ]
       },
       {
         "id": "linked-worktree-deletion-error",
@@ -394,7 +471,9 @@
           "ru": "При удалении ветки приложение сообщает, если она открыта в другой рабочей копии.",
           "es": "Al eliminar una rama se indica si está abierta en otra copia de trabajo."
         },
-        "sources": ["src/infrastructure/git/mod.rs"]
+        "sources": [
+          "src/infrastructure/git/mod.rs"
+        ]
       },
       {
         "id": "compact-repository-badges",
@@ -404,7 +483,9 @@
           "ru": "Метки репозиториев соответствуют длине названий и расположены ближе к графу истории.",
           "es": "Las etiquetas de repositorio se ajustan al nombre y quedan más cerca del gráfico del historial."
         },
-        "sources": ["src/ui/screens/git.rs"]
+        "sources": [
+          "src/ui/screens/git.rs"
+        ]
       },
       {
         "id": "separate-settings-window",
@@ -414,7 +495,9 @@
           "ru": "Настройки открываются отдельным окном и используют его при повторном открытии.",
           "es": "Los ajustes se abren en una ventana independiente que se reutiliza al abrirlos de nuevo."
         },
-        "sources": ["src/app/windows.rs"]
+        "sources": [
+          "src/app/windows.rs"
+        ]
       },
       {
         "id": "native-workspace-menu",
@@ -424,8 +507,12 @@
           "ru": "Меню приложения macOS включает настройки, пространства, создание пространства и проекты.",
           "es": "El menú de macOS incluye ajustes, espacios, creación de espacios y proyectos."
         },
-        "sources": ["src/infrastructure/native_menu.rs"],
-        "platforms": ["macos"]
+        "sources": [
+          "src/infrastructure/native_menu.rs"
+        ],
+        "platforms": [
+          "macos"
+        ]
       },
       {
         "id": "bulk-branch-actions",
@@ -435,7 +522,10 @@
           "ru": "Выбирайте ветки и директории через Command или Ctrl, затем отправляйте, обновляйте или удаляйте выбранные ветки.",
           "es": "Selecciona ramas y carpetas con Command o Ctrl para enviarlas, actualizarlas o eliminarlas."
         },
-        "sources": ["src/app/branch_selection.rs", "src/app/git_actions/bulk.rs"]
+        "sources": [
+          "src/app/branch_selection.rs",
+          "src/app/git_actions/bulk.rs"
+        ]
       },
       {
         "id": "pull-icon-shape",
@@ -445,7 +535,9 @@
           "ru": "Иконка обновления ветки получила отчётливую стрелку, отделённую от линии ветки.",
           "es": "El icono de actualización muestra una flecha clara y separada de la línea de la rama."
         },
-        "sources": ["src/ui/icons.rs"]
+        "sources": [
+          "src/ui/icons.rs"
+        ]
       },
       {
         "id": "website-platform-icons",
@@ -455,7 +547,9 @@
           "ru": "Карточки скачивания используют узнаваемые иконки Apple, Windows и Linux.",
           "es": "Las tarjetas de descarga usan iconos reconocibles de Apple, Windows y Linux."
         },
-        "sources": ["website/app/components/SiteIcon.vue"]
+        "sources": [
+          "website/app/components/SiteIcon.vue"
+        ]
       },
       {
         "id": "website-release-notes",
@@ -465,7 +559,9 @@
           "ru": "На сайте появился раздел релизноутов по версиям на английском, русском и испанском языках.",
           "es": "El sitio incluye notas de versión en inglés, ruso y español."
         },
-        "sources": ["website/app/components/ReleaseNotesPage.vue"]
+        "sources": [
+          "website/app/components/ReleaseNotesPage.vue"
+        ]
       },
       {
         "id": "flexible-file-tabs",
@@ -475,7 +571,10 @@
           "ru": "Вкладки вмещают хэш версии, сокращают длинные имена и показывают скрытые файлы в выпадающем списке.",
           "es": "Las pestañas ajustan el identificador de versión, acortan nombres largos y muestran las ocultas en un menú."
         },
-        "sources": ["src/ui/tab_label/mod.rs", "src/ui/screens/tab_menu.rs"]
+        "sources": [
+          "src/ui/tab_label/mod.rs",
+          "src/ui/screens/tab_menu.rs"
+        ]
       },
       {
         "id": "copy-history-hashes",
@@ -485,7 +584,10 @@
           "ru": "Хэши коммитов отображаются рядом с названиями и копируют полный идентификатор при нажатии.",
           "es": "Los hashes aparecen junto al título del commit y copian el identificador completo al pulsarlos."
         },
-        "sources": ["src/ui/screens/git.rs", "src/app/mod.rs"]
+        "sources": [
+          "src/ui/screens/git.rs",
+          "src/app/mod.rs"
+        ]
       },
       {
         "id": "single-history-tooltip",
@@ -495,7 +597,9 @@
           "ru": "Названия и хэши коммитов показывают отдельные подсказки без наложения.",
           "es": "Los títulos y hashes muestran ayudas independientes sin superponerse."
         },
-        "sources": ["src/ui/screens/git.rs"]
+        "sources": [
+          "src/ui/screens/git.rs"
+        ]
       },
       {
         "id": "source-toolbar-buttons",
@@ -505,7 +609,9 @@
           "ru": "Кнопки просмотра файлов получили скруглённые углы и увеличенные промежутки.",
           "es": "Los botones de vista tienen esquinas redondeadas y una separación más clara."
         },
-        "sources": ["src/ui/screens/diff.rs"]
+        "sources": [
+          "src/ui/screens/diff.rs"
+        ]
       },
       {
         "id": "space-edit-delete",
@@ -515,7 +621,10 @@
           "ru": "Редактируйте и удаляйте пространства через контекстное меню или удаляйте их в окне редактирования.",
           "es": "Edita o elimina espacios desde el menú contextual o elimínalos desde la ventana de edición."
         },
-        "sources": ["src/app/spaces.rs", "src/ui/screens/space_form.rs"]
+        "sources": [
+          "src/app/spaces.rs",
+          "src/ui/screens/space_form.rs"
+        ]
       },
       {
         "id": "project-dirty-indicators",
@@ -525,7 +634,10 @@
           "ru": "Список проектов показывает небольшой индикатор незакоммиченных изменений.",
           "es": "La lista de proyectos indica cuáles contienen cambios sin confirmar."
         },
-        "sources": ["src/app/project_changes/mod.rs", "src/ui/screens/workspace.rs"]
+        "sources": [
+          "src/app/project_changes/mod.rs",
+          "src/ui/screens/workspace.rs"
+        ]
       },
       {
         "id": "fixed-line-number-gutter",
@@ -535,7 +647,9 @@
           "ru": "Номера строк остаются видимыми при горизонтальной прокрутке кода и сравнения файлов.",
           "es": "Los números de línea permanecen visibles al desplazar horizontalmente el código y las comparaciones."
         },
-        "sources": ["src/ui/code/frozen_gutter/mod.rs"]
+        "sources": [
+          "src/ui/code/frozen_gutter/mod.rs"
+        ]
       },
       {
         "id": "settings-sidebar-header",
@@ -545,7 +659,10 @@
           "ru": "Разделы настроек расположены слева; шапка окна macOS исправлена.",
           "es": "Los ajustes muestran las secciones a la izquierda y corrigen la cabecera de macOS."
         },
-        "sources": ["src/ui/screens/settings.rs", "src/app/windows.rs"]
+        "sources": [
+          "src/ui/screens/settings.rs",
+          "src/app/windows.rs"
+        ]
       },
       {
         "id": "space-scrollbar-clearance",
@@ -555,7 +672,9 @@
           "ru": "Полоса прокрутки пространств больше не перекрывает кнопки редактирования.",
           "es": "La barra de desplazamiento de espacios ya no tapa los botones de edición."
         },
-        "sources": ["src/ui/screens/workspace.rs"]
+        "sources": [
+          "src/ui/screens/workspace.rs"
+        ]
       },
       {
         "id": "git-side-toolbar",
@@ -565,7 +684,9 @@
           "ru": "Действия Git расположены на вертикальной панели рядом со списком веток.",
           "es": "Las acciones de Git aparecen en la barra vertical junto a la lista de ramas."
         },
-        "sources": ["src/ui/screens/git.rs"]
+        "sources": [
+          "src/ui/screens/git.rs"
+        ]
       },
       {
         "id": "cached-project-history",
@@ -575,7 +696,9 @@
           "ru": "Повторно открытые проекты показывают сохранённую историю Git во время фонового обновления.",
           "es": "Los proyectos reabiertos muestran el historial guardado mientras se actualiza en segundo plano."
         },
-        "sources": ["src/app/repository_cache/mod.rs"]
+        "sources": [
+          "src/app/repository_cache/mod.rs"
+        ]
       },
       {
         "id": "multiple-header-repositories",
@@ -585,7 +708,9 @@
           "ru": "Шапка показывает два репозитория, а остальные репозитории с ветками доступны в выпадающем списке.",
           "es": "La cabecera muestra dos repositorios y agrupa los restantes con sus ramas en un menú."
         },
-        "sources": ["src/ui/screens/header_repositories.rs"]
+        "sources": [
+          "src/ui/screens/header_repositories.rs"
+        ]
       },
       {
         "id": "website-license-page",
@@ -595,7 +720,9 @@
           "ru": "На сайте появилась лицензия приложения с навигацией на трёх языках.",
           "es": "El sitio incluye la licencia de la aplicación con navegación en tres idiomas."
         },
-        "sources": ["website/app/components/LicensePage.vue"]
+        "sources": [
+          "website/app/components/LicensePage.vue"
+        ]
       },
       {
         "id": "updated-product-screenshots",
@@ -605,7 +732,10 @@
           "ru": "Скриншоты сайта показывают актуальные пространство, историю, сравнение файлов и процессы сборки.",
           "es": "Las capturas del sitio muestran el espacio, historial, comparaciones y ejecuciones actuales."
         },
-        "sources": ["website/public/images/workspace-en.webp", "src/app/tests.rs"]
+        "sources": [
+          "website/public/images/workspace-en.webp",
+          "src/app/tests.rs"
+        ]
       }
     ]
   },
@@ -613,7 +743,12 @@
     "version": "0.1.14",
     "status": "released",
     "publishedAt": "2026-11-10T08:24:14Z",
-    "tags": ["macos-v0.1.14", "windows-v0.1.14", "linux-v0.1.14", "v0.1.14"],
+    "tags": [
+      "macos-v0.1.14",
+      "windows-v0.1.14",
+      "linux-v0.1.14",
+      "v0.1.14"
+    ],
     "source": "dff73cb720480042e7346cd8ca2f633cc1b6ef61",
     "items": [
       {
@@ -624,7 +759,9 @@
           "ru": "Исправлены проверки выпуска Windows и Linux: ключи меню macOS включаются только в сборки macOS.",
           "es": "Se corrigen las comprobaciones de Windows y Linux al limitar las claves del menú de macOS a sus compilaciones."
         },
-        "sources": ["src/i18n/mod.rs"]
+        "sources": [
+          "src/i18n/mod.rs"
+        ]
       },
       {
         "id": "shared-latest-summary",
@@ -634,7 +771,11 @@
           "ru": "Общий релиз Latest собирает изменения и ссылки на скачивание после публикации всех платформ.",
           "es": "Una versión Latest compartida reúne cambios y enlaces de descarga cuando termina la publicación de todas las plataformas."
         },
-        "sources": [".github/workflows/release-summary.yml", ".github/scripts/publish-summary.py"]
+        "sources": [
+          ".github/workflows/release-summary.yml",
+          ".github/scripts/publish-summary.py",
+          "5946a9bcb6934e35dde296fd88fb16b423c57deb"
+        ]
       }
     ]
   },
@@ -642,7 +783,12 @@
     "version": "0.1.15",
     "status": "released",
     "publishedAt": "2026-11-10T09:16:55Z",
-    "tags": ["macos-v0.1.15", "windows-v0.1.15", "linux-v0.1.15", "v0.1.15"],
+    "tags": [
+      "macos-v0.1.15",
+      "windows-v0.1.15",
+      "linux-v0.1.15",
+      "v0.1.15"
+    ],
     "source": "c3e913b3c837cfc6b7b2eda93cc5a942432b112f",
     "items": [
       {
@@ -667,7 +813,11 @@
           "ru": "После копирования хеша коммита зелёная подсказка подтверждает копирование в течение двух секунд.",
           "es": "Al copiar el hash de un commit, una ayuda verde confirma la copia durante dos segundos."
         },
-        "sources": ["src/app/mod.rs", "src/ui/screens/git.rs", "src/ui/theme/mod.rs"]
+        "sources": [
+          "src/app/mod.rs",
+          "src/ui/screens/git.rs",
+          "src/ui/theme/mod.rs"
+        ]
       },
       {
         "id": "project-source-choice",
@@ -703,7 +853,12 @@
     "version": "0.1.16",
     "status": "released",
     "publishedAt": "2026-11-10T11:27:08Z",
-    "tags": ["macos-v0.1.16", "windows-v0.1.16", "linux-v0.1.16", "v0.1.16"],
+    "tags": [
+      "macos-v0.1.16",
+      "windows-v0.1.16",
+      "linux-v0.1.16",
+      "v0.1.16"
+    ],
     "source": "5aab570ab798eb313e58735950b24d60bab6ef73",
     "items": [
       {
@@ -728,7 +883,10 @@
           "ru": "Заголовок «Пространства» и кнопка добавления остаются видимыми при прокрутке списка проектов.",
           "es": "El título Espacios y el botón para añadir permanecen visibles al desplazar la lista de proyectos."
         },
-        "sources": ["src/ui/screens/workspace.rs", "docs/workspace.md"]
+        "sources": [
+          "src/ui/screens/workspace.rs",
+          "docs/workspace.md"
+        ]
       }
     ]
   },
@@ -774,7 +932,9 @@
     "version": "1.0.0",
     "status": "released",
     "publishedAt": "2026-11-10T19:15:44Z",
-    "tags": ["linux-v1.0.0"],
+    "tags": [
+      "linux-v1.0.0"
+    ],
     "source": "5c8f9bb0fa756d9c829863f1bee586f67f4e5662",
     "items": [
       {
@@ -785,7 +945,10 @@
           "ru": "Просматривайте, сравнивайте, отправляйте и скачивайте файлы проекта через SFTP, FTP и FTPS в панели сервера с изменяемой шириной.",
           "es": "Explora, compara, sube y descarga archivos del proyecto mediante SFTP, FTP y FTPS desde un panel de servidor ajustable."
         },
-        "sources": ["src/modules/deployment/transfer/mod.rs", "src/modules/deployment/view/mod.rs"]
+        "sources": [
+          "src/modules/deployment/transfer/mod.rs",
+          "src/modules/deployment/view/mod.rs"
+        ]
       },
       {
         "id": "deployment-settings",
@@ -852,8 +1015,13 @@
           "ru": "macOS показывает «Пространства», «Проекты», «Настройки» и «Деплоймент» рядом с меню приложения. Пустое меню проектов сообщает об отсутствии проектов.",
           "es": "macOS muestra Espacios, Proyectos, Ajustes y Despliegue junto al menú de la aplicación. El menú informa cuando no hay proyectos."
         },
-        "sources": ["src/infrastructure/native_menu.rs", "src/app/native_menu.rs"],
-        "platforms": ["macos"]
+        "sources": [
+          "src/infrastructure/native_menu.rs",
+          "src/app/native_menu.rs"
+        ],
+        "platforms": [
+          "macos"
+        ]
       },
       {
         "id": "nested-working-change-folders",
@@ -863,7 +1031,9 @@
           "ru": "Сворачивание директории в рабочих изменениях также сворачивает её вложенные директории, не затрагивая другие репозитории.",
           "es": "Al contraer un directorio en los cambios locales también se contraen sus descendientes sin afectar a otros repositorios."
         },
-        "sources": ["src/app/changes.rs"]
+        "sources": [
+          "src/app/changes.rs"
+        ]
       },
       {
         "id": "clone-destination-placeholder",
@@ -873,7 +1043,9 @@
           "ru": "Клонирование проекта показывает предлагаемую родительскую директорию до ввода адреса репозитория.",
           "es": "La clonación muestra el directorio principal sugerido antes de introducir la URL del repositorio."
         },
-        "sources": ["src/app/project_add/mod.rs"]
+        "sources": [
+          "src/app/project_add/mod.rs"
+        ]
       },
       {
         "id": "russian-directory-terminology",
@@ -883,7 +1055,10 @@
           "ru": "Русские тексты приложения и сайта используют единый термин «директория».",
           "es": "Los textos en ruso de la aplicación y del sitio usan una terminología uniforme para los directorios."
         },
-        "sources": ["locales/ru.ftl", "website/app/i18n/ru.json"]
+        "sources": [
+          "locales/ru.ftl",
+          "website/app/i18n/ru.json"
+        ]
       },
       {
         "id": "bundled-module-structure",
@@ -1008,7 +1183,9 @@
     "version": "1.0.1",
     "status": "released",
     "publishedAt": "2026-11-10T19:51:30Z",
-    "tags": ["linux-v1.0.1"],
+    "tags": [
+      "linux-v1.0.1"
+    ],
     "source": "aeb76a8eea213ac82e379b708d8fc5858b9b5ba6",
     "items": [
       {
@@ -1019,8 +1196,13 @@
           "ru": "Windows поддерживает серверные и приватные ключи Ed25519 для подключений SFTP.",
           "es": "Windows admite claves de servidor y claves privadas Ed25519 para conexiones SFTP."
         },
-        "sources": ["Cargo.toml", "src/modules/deployment/transport/tests.rs"],
-        "platforms": ["windows"]
+        "sources": [
+          "Cargo.toml",
+          "src/modules/deployment/transport/tests.rs"
+        ],
+        "platforms": [
+          "windows"
+        ]
       },
       {
         "id": "windows-terminal-exit",
@@ -1030,8 +1212,13 @@
           "ru": "Сеансы терминала Windows завершаются после выхода из оболочки и сохраняют последний вывод.",
           "es": "Las sesiones del terminal de Windows finalizan cuando termina el intérprete y conservan la salida final."
         },
-        "sources": ["src/modules/terminal/session/mod.rs", "src/modules/terminal/session/tests.rs"],
-        "platforms": ["windows"]
+        "sources": [
+          "src/modules/terminal/session/mod.rs",
+          "src/modules/terminal/session/tests.rs"
+        ],
+        "platforms": [
+          "windows"
+        ]
       },
       {
         "id": "windows-terminal-startup",
@@ -1046,7 +1233,9 @@
           "src/modules/terminal/session/mod.rs",
           "src/modules/terminal/session/tests.rs"
         ],
-        "platforms": ["windows"]
+        "platforms": [
+          "windows"
+        ]
       }
     ]
   },
@@ -1054,7 +1243,12 @@
     "version": "1.0.2",
     "status": "released",
     "publishedAt": "2026-11-10T20:26:38Z",
-    "tags": ["macos-v1.0.2", "windows-v1.0.2", "linux-v1.0.2", "v1.0.2"],
+    "tags": [
+      "macos-v1.0.2",
+      "windows-v1.0.2",
+      "linux-v1.0.2",
+      "v1.0.2"
+    ],
     "source": "37ce657466c37895430f7ce66bb69815b50fbf93",
     "items": [
       {
@@ -1065,8 +1259,12 @@
           "ru": "Тесты терминала проверяют фактическую рабочую папку, когда Windows использует короткие имена каталогов.",
           "es": "Las pruebas del terminal verifican el directorio real cuando Windows utiliza nombres de directorio cortos."
         },
-        "sources": ["src/modules/terminal/session/tests.rs"],
-        "platforms": ["windows"]
+        "sources": [
+          "src/modules/terminal/session/tests.rs"
+        ],
+        "platforms": [
+          "windows"
+        ]
       }
     ]
   },
@@ -1085,7 +1283,11 @@
           "ru": "Локальные и серверные текстовые файлы сохраняются после паузы при вводе. Редактор показывает номера строк без прежней панели сохранения.",
           "es": "Los archivos locales y remotos se guardan tras una pausa. El editor muestra números de línea sin la antigua barra."
         },
-        "sources": ["src/app/editor/mod.rs", "src/ui/editor/mod.rs", "src/ui/editor/gutter.rs"]
+        "sources": [
+          "src/app/editor/mod.rs",
+          "src/ui/editor/mod.rs",
+          "src/ui/editor/gutter.rs"
+        ]
       },
       {
         "id": "project-file-git-separation",
@@ -1095,7 +1297,10 @@
           "ru": "Открытие файлов проекта больше не запускает сравнение с Git. Кнопки сравнения появляются только для незакоммиченных изменений.",
           "es": "Abrir archivos del proyecto ya no inicia comparaciones de Git. Los controles aparecen solo para cambios sin confirmar."
         },
-        "sources": ["src/app/tabs.rs", "src/ui/screens/workspace.rs"]
+        "sources": [
+          "src/app/tabs.rs",
+          "src/ui/screens/workspace.rs"
+        ]
       },
       {
         "id": "quit-save-decisions-and-escape",
@@ -1105,7 +1310,11 @@
           "ru": "Ошибки сохранения остаются видимыми при выходе из дополнительных окон. Escape закрывает настройки и диалоги деплоймента.",
           "es": "Los errores de guardado permanecen visibles al salir desde ventanas secundarias. Escape cierra ajustes y diálogos de despliegue."
         },
-        "sources": ["src/app/windows.rs", "src/app/mod.rs", "src/app/native_menu/tests.rs"]
+        "sources": [
+          "src/app/windows.rs",
+          "src/app/mod.rs",
+          "src/app/native_menu/tests.rs"
+        ]
       },
       {
         "id": "deployment-window-and-mapping-selection",
@@ -1156,7 +1365,10 @@
           "ru": "Меню сервера открывает локальные файлы и копирует пути. Обновление очищает кэш папок; проверки подключения показывают собственные результаты.",
           "es": "El menú remoto abre copias locales y copia rutas. Actualizar vacía la caché; las pruebas de conexión muestran resultados propios."
         },
-        "sources": ["src/modules/deployment/view/mod.rs", "src/modules/deployment/view/settings.rs"]
+        "sources": [
+          "src/modules/deployment/view/mod.rs",
+          "src/modules/deployment/view/settings.rs"
+        ]
       },
       {
         "id": "deployment-shortcuts-and-compact-status",
@@ -1180,7 +1392,10 @@
           "ru": "Переключатели модулей больше не дублируют подписи «Включён» и «Выключен».",
           "es": "Los interruptores de módulos ya no repiten las etiquetas de activación."
         },
-        "sources": ["src/ui/modules.rs", "src/i18n/mod.rs"]
+        "sources": [
+          "src/ui/modules.rs",
+          "src/i18n/mod.rs"
+        ]
       },
       {
         "id": "editor-first-website",
@@ -1214,7 +1429,10 @@
           "ru": "Выбирайте сервер в компактном меню внутри файла. Стрелки меняют выбор, Enter подтверждает, Escape закрывает меню.",
           "es": "Elige servidores en un menú compacto dentro del archivo. Las flechas seleccionan, Enter confirma y Escape cierra."
         },
-        "sources": ["src/modules/deployment/view/mod.rs", "src/modules/deployment/state/mod.rs"]
+        "sources": [
+          "src/modules/deployment/view/mod.rs",
+          "src/modules/deployment/state/mod.rs"
+        ]
       },
       {
         "id": "deployment-server-terminology",
@@ -1238,7 +1456,11 @@
           "ru": "Escape закрывает диалоги и контекстные меню, даже когда поле ввода активно. Вложенные диалоги закрываются раньше родительского окна.",
           "es": "Escape cierra diálogos y menús contextuales incluso con un campo de texto activo. Los diálogos anidados se cierran primero."
         },
-        "sources": ["src/ui/modal.rs", "src/ui/context_menu/mod.rs", "src/ui/screens/settings.rs"]
+        "sources": [
+          "src/ui/modal.rs",
+          "src/ui/context_menu/mod.rs",
+          "src/ui/screens/settings.rs"
+        ]
       },
       {
         "id": "stable-server-comparison-controls",
@@ -1248,7 +1470,10 @@
           "ru": "Сравнение с сервером сохраняет выбранный вид во время загрузки. Кнопки вида и сворачивания доступны независимо от раздела файлов.",
           "es": "Las comparaciones con servidores conservan el diseño durante la carga. Sus controles de diseño y plegado funcionan en cualquier sección."
         },
-        "sources": ["src/ui/screens/workspace.rs", "src/app/tabs/tests.rs"]
+        "sources": [
+          "src/ui/screens/workspace.rs",
+          "src/app/tabs/tests.rs"
+        ]
       },
       {
         "id": "temporary-transfer-results",
@@ -1258,7 +1483,9 @@
           "ru": "Завершённые статусы деплоймента исчезают через пять секунд. Активные операции и раскрытые подробности остаются видимыми.",
           "es": "Los estados de despliegue completados desaparecen tras cinco segundos. Las transferencias activas y los detalles abiertos permanecen visibles."
         },
-        "sources": ["src/modules/deployment/state/mod.rs"]
+        "sources": [
+          "src/modules/deployment/state/mod.rs"
+        ]
       },
       {
         "id": "footer-copy-highlight",
@@ -1268,7 +1495,9 @@
           "ru": "Подсветка копирования пути соответствует ширине текста, а не всей нижней панели.",
           "es": "El resaltado para copiar rutas ocupa solo el ancho del texto, sin llenar la barra inferior."
         },
-        "sources": ["src/ui/screens/workspace.rs"]
+        "sources": [
+          "src/ui/screens/workspace.rs"
+        ]
       },
       {
         "id": "scrolled-project-selection",
@@ -1278,7 +1507,10 @@
           "ru": "После прокрутки клик по проекту больше не запускает перетаскивание от небольшого движения мыши. Пространства перетаскиваются только за заголовки.",
           "es": "Tras desplazar la lista, pequeños movimientos del puntero ya no arrastran los proyectos. Los espacios se arrastran desde sus encabezados."
         },
-        "sources": ["src/ui/reorder/mod.rs", "src/ui/reorder/tests.rs"]
+        "sources": [
+          "src/ui/reorder/mod.rs",
+          "src/ui/reorder/tests.rs"
+        ]
       }
     ]
   },
@@ -1297,7 +1529,10 @@
           "ru": "Один релиз на GitHub содержит установочные пакеты и обновления для macOS, Windows и Linux.",
           "es": "Una sola publicación en GitHub incluye instaladores y actualizaciones para macOS, Windows y Linux."
         },
-        "sources": [".github/workflows/ci.yml", ".github/scripts/publish-release.sh"]
+        "sources": [
+          ".github/workflows/ci.yml",
+          ".github/scripts/publish-release.sh"
+        ]
       },
       {
         "id": "separate-deployment-windows",
@@ -1307,7 +1542,10 @@
           "ru": "Подключения и серверы открываются в отдельных окнах. В списке под названием сервера указан его проект.",
           "es": "Las conexiones y los servidores se abren en ventanas separadas. La lista muestra el proyecto debajo de cada servidor."
         },
-        "sources": ["src/app/windows.rs", "src/modules/deployment/view/settings.rs"]
+        "sources": [
+          "src/app/windows.rs",
+          "src/modules/deployment/view/settings.rs"
+        ]
       },
       {
         "id": "server-project-selection",
@@ -1317,7 +1555,10 @@
           "ru": "Просматривайте серверы всех проектов в одном списке. Чтобы перенести сервер, выберите другой проект в его настройках.",
           "es": "Consulta los servidores de todos los proyectos en una lista. Selecciona otro proyecto en la configuración para mover el servidor."
         },
-        "sources": ["src/app/modules/deployment.rs", "src/modules/deployment/view/settings.rs"]
+        "sources": [
+          "src/app/modules/deployment.rs",
+          "src/modules/deployment/view/settings.rs"
+        ]
       },
       {
         "id": "deployment-settings-feedback",
@@ -1327,7 +1568,10 @@
           "ru": "Настройки деплоймента показывают результат проверки рядом с кнопкой. Операции с файлами отображаются в нижней строке рабочей области.",
           "es": "La configuración muestra el resultado de la prueba junto a su botón. Las operaciones con archivos aparecen en la barra de estado."
         },
-        "sources": ["src/modules/deployment/view/settings.rs", "src/ui/screens/workspace.rs"]
+        "sources": [
+          "src/modules/deployment/view/settings.rs",
+          "src/ui/screens/workspace.rs"
+        ]
       },
       {
         "id": "ssh-key-entry",
@@ -1337,7 +1581,9 @@
           "ru": "Добавляйте и выбирайте SSH-ключи в настройках SFTP. Предупреждение над кнопкой «Сохранить» сообщает, что подключения доступны во всех пространствах.",
           "es": "Añade y selecciona claves SSH en la configuración de SFTP. Un aviso sobre Guardar indica que las conexiones están disponibles en todos los espacios."
         },
-        "sources": ["src/modules/deployment/view/settings.rs"]
+        "sources": [
+          "src/modules/deployment/view/settings.rs"
+        ]
       },
       {
         "id": "workspace-boundaries-and-activity",
@@ -1347,7 +1593,10 @@
           "ru": "Границы отделяют область кода от боковых панелей и вкладок файлов. Строка фоновых операций выровнена вправо.",
           "es": "Los bordes separan el área de código de los paneles laterales y las pestañas. Las operaciones en segundo plano se alinean a la derecha."
         },
-        "sources": ["src/ui/screens/workspace.rs", "src/app/windows.rs"]
+        "sources": [
+          "src/ui/screens/workspace.rs",
+          "src/app/windows.rs"
+        ]
       },
       {
         "id": "file-tree-hover-and-scroll",
@@ -1357,7 +1606,10 @@
           "ru": "Подсказки следуют за курсором в файлах проекта и незакоммиченных файлах. Горизонтальная прокрутка учитывает ширину видимых строк.",
           "es": "Las ayudas siguen el puntero en los archivos del proyecto y sin confirmar. El desplazamiento horizontal se ajusta al ancho de las filas visibles."
         },
-        "sources": ["src/ui/screens/workspace.rs", "src/ui/changed_tree/mod.rs"]
+        "sources": [
+          "src/ui/screens/workspace.rs",
+          "src/ui/changed_tree/mod.rs"
+        ]
       },
       {
         "id": "large-editor-scrollbar",
@@ -1367,7 +1619,9 @@
           "ru": "В больших файлах редактор показывает вертикальный ползунок, который можно перетаскивать.",
           "es": "El editor mantiene visible y arrastrable la barra de desplazamiento vertical en archivos grandes."
         },
-        "sources": ["src/ui/editor/scrollbar.rs"]
+        "sources": [
+          "src/ui/editor/scrollbar.rs"
+        ]
       }
     ]
   },
@@ -1386,7 +1640,11 @@
           "ru": "Терминал, Git и пайплайны используют одну нижнюю панель. При переключении панели сеансы терминала продолжают работать.",
           "es": "Terminal, Git y las ejecuciones comparten un panel inferior. Las sesiones de terminal siguen activas al cambiar de panel."
         },
-        "sources": ["src/ui/screens/workspace.rs", "src/app/mod.rs", "src/app/modules/mod.rs"]
+        "sources": [
+          "src/ui/screens/workspace.rs",
+          "src/app/mod.rs",
+          "src/app/modules/mod.rs"
+        ]
       },
       {
         "id": "settings-in-app-menu",
@@ -1396,8 +1654,12 @@
           "ru": "На macOS настройки открываются из меню IWE Code.",
           "es": "En macOS, abre Ajustes desde el menú de IWE Code."
         },
-        "sources": ["src/infrastructure/native_menu.rs"],
-        "platforms": ["macos"]
+        "sources": [
+          "src/infrastructure/native_menu.rs"
+        ],
+        "platforms": [
+          "macos"
+        ]
       },
       {
         "id": "compact-git-dates",
@@ -1407,7 +1669,9 @@
           "ru": "Даты коммитов помещаются в истории Git при минимальной ширине окна.",
           "es": "Las fechas de los commits caben en el historial de Git con el ancho mínimo de la ventana."
         },
-        "sources": ["src/modules/git/view/mod.rs"]
+        "sources": [
+          "src/modules/git/view/mod.rs"
+        ]
       },
       {
         "id": "release-build-on-tag",
@@ -1417,7 +1681,10 @@
           "ru": "Теги версий запускают сборку пакетов. Пуши в основную ветку запускают проверки и тесты.",
           "es": "Las etiquetas de versión generan los paquetes. Los cambios en la rama principal ejecutan las comprobaciones y pruebas."
         },
-        "sources": [".github/workflows/ci.yml", "docs/ci.md"]
+        "sources": [
+          ".github/workflows/ci.yml",
+          "docs/ci.md"
+        ]
       },
       {
         "id": "aligned-workspace-dividers",
@@ -1427,7 +1694,10 @@
           "ru": "Разделители панели файлов и нижней панели выровнены.",
           "es": "Los separadores de la barra de archivos y la barra inferior quedan alineados."
         },
-        "sources": ["src/ui/screens/workspace.rs", "src/app/modules/tests.rs"]
+        "sources": [
+          "src/ui/screens/workspace.rs",
+          "src/app/modules/tests.rs"
+        ]
       }
     ]
   },
@@ -1446,7 +1716,10 @@
           "ru": "IWE Code сохраняет токены входа и пароли серверов в локальных файлах с ограниченным доступом. После обновления войдите снова.",
           "es": "IWE Code guarda los tokens de acceso y las contraseñas de servidores en archivos locales privados. Vuelve a iniciar sesión tras actualizar."
         },
-        "sources": ["docs/authentication.md", "src/infrastructure/secret_files.rs"]
+        "sources": [
+          "docs/authentication.md",
+          "src/infrastructure/secret_files.rs"
+        ]
       },
       {
         "id": "git-actions-without-keychain",
@@ -1456,8 +1729,13 @@
           "ru": "Команды Git fetch, pull и push обходятся без Связки ключей на macOS.",
           "es": "Git fetch, pull y push prescinden del llavero de macOS para autenticarse."
         },
-        "sources": ["docs/git-actions.md", "src/modules/git/transport/mod.rs"],
-        "platforms": ["macos"]
+        "sources": [
+          "docs/git-actions.md",
+          "src/modules/git/transport/mod.rs"
+        ],
+        "platforms": [
+          "macos"
+        ]
       },
       {
         "id": "vertical-bottom-toolbar",
@@ -1467,7 +1745,10 @@
           "ru": "Кнопки терминала, Git и Pipelines остаются вертикальными после закрытия нижней панели.",
           "es": "Los botones de terminal, Git y Pipelines siguen en vertical al cerrar el panel inferior."
         },
-        "sources": ["src/ui/screens/workspace.rs", "src/app/modules/tests.rs"]
+        "sources": [
+          "src/ui/screens/workspace.rs",
+          "src/app/modules/tests.rs"
+        ]
       },
       {
         "id": "reuse-comparison-syntax",
@@ -1492,7 +1773,10 @@
           "ru": "Сравнение с Git обновляется быстрее благодаря повторному использованию предыдущих версий и состояния репозитория.",
           "es": "Las comparaciones de Git se actualizan más rápido al reutilizar versiones anteriores sin cambios y el estado del repositorio."
         },
-        "sources": ["src/infrastructure/repository/changes.rs", "src/app/changes.rs"]
+        "sources": [
+          "src/infrastructure/repository/changes.rs",
+          "src/app/changes.rs"
+        ]
       },
       {
         "id": "bound-dense-comparison-files",
@@ -1516,7 +1800,9 @@
           "ru": "Сборки Linux и проверки сайта используют резервное зеркало Ubuntu при сбое установки зависимостей.",
           "es": "Las compilaciones de Linux y las comprobaciones del sitio usan un repositorio alternativo de Ubuntu si falla la instalación de dependencias."
         },
-        "sources": [".github/scripts/with-ubuntu-apt.sh"]
+        "sources": [
+          ".github/scripts/with-ubuntu-apt.sh"
+        ]
       }
     ]
   },
@@ -1539,7 +1825,8 @@
           ".github/workflows/ci.yml",
           ".github/workflows/bump-version.yml",
           ".github/workflows/release.yml",
-          ".github/workflows/website.yml"
+          ".github/workflows/website.yml",
+          "28d44bea9304e3450cfbf1530a711913fe502408"
         ]
       },
       {
@@ -1550,7 +1837,10 @@
           "ru": "Два процесса с английскими названиями выполняют проверки кода и полный выпуск приложения с публикацией сайта.",
           "es": "Dos flujos con nombres en inglés comprueban el código y publican la aplicación junto con el sitio."
         },
-        "sources": [".github/workflows/ci.yml", ".github/workflows/bump-version.yml"]
+        "sources": [
+          ".github/workflows/ci.yml",
+          ".github/workflows/bump-version.yml"
+        ]
       },
       {
         "id": "run-code-checks-only-on-main",
@@ -1560,7 +1850,10 @@
           "ru": "Проверки кода запускаются при отправке в main, а сборка релиза начинается сразу после создания тега версии.",
           "es": "Las comprobaciones se ejecutan al enviar a main y la compilación comienza al crear la etiqueta de versión."
         },
-        "sources": [".github/workflows/ci.yml", ".github/workflows/bump-version.yml"]
+        "sources": [
+          ".github/workflows/ci.yml",
+          ".github/workflows/bump-version.yml"
+        ]
       }
     ]
   },
@@ -1568,7 +1861,9 @@
     "version": "1.4.0",
     "status": "released",
     "publishedAt": "2026-11-15T17:04:43Z",
-    "tags": ["v1.4.0"],
+    "tags": [
+      "v1.4.0"
+    ],
     "source": null,
     "items": [
       {
@@ -1593,7 +1888,9 @@
           "ru": "Ручная сборка сайта теперь публикует готовые страницы.",
           "es": "La compilación manual del sitio ahora publica las páginas generadas."
         },
-        "sources": [".github/workflows/website-build.yml"]
+        "sources": [
+          ".github/workflows/website-build.yml"
+        ]
       },
       {
         "id": "keep-open-tabs-per-project",
@@ -1603,7 +1900,9 @@
           "ru": "При переключении проектов открытые вкладки, позиции прокрутки и история закрытых вкладок сохраняются в памяти до закрытия приложения.",
           "es": "Al cambiar de proyecto, las pestañas abiertas, las posiciones de desplazamiento y el historial de pestañas cerradas se conservan en memoria hasta cerrar la aplicación."
         },
-        "sources": ["src/app/tabs.rs"]
+        "sources": [
+          "src/app/tabs.rs"
+        ]
       },
       {
         "id": "windows-header-menu-bar",
@@ -1613,8 +1912,13 @@
           "ru": "В Windows в шапке рабочего пространства появилось меню «Файл», «Вид», «Деплоймент» и «Справка».",
           "es": "Windows muestra una barra de menú Archivo, Ver, Despliegue y Ayuda en la cabecera del espacio."
         },
-        "sources": ["src/app/menu_bar.rs", "src/ui/screens/menu_bar.rs"],
-        "platforms": ["windows"]
+        "sources": [
+          "src/app/menu_bar.rs",
+          "src/ui/screens/menu_bar.rs"
+        ],
+        "platforms": [
+          "windows"
+        ]
       },
       {
         "id": "windows-secondary-window-frame",
@@ -1624,8 +1928,13 @@
           "ru": "Окна настроек в Windows получили видимую рамку.",
           "es": "Las ventanas de ajustes en Windows ahora muestran un borde visible."
         },
-        "sources": ["src/app/windows.rs", "src/ui/theme/mod.rs"],
-        "platforms": ["windows"]
+        "sources": [
+          "src/app/windows.rs",
+          "src/ui/theme/mod.rs"
+        ],
+        "platforms": [
+          "windows"
+        ]
       },
       {
         "id": "install-external-modules",
@@ -1635,7 +1944,9 @@
           "ru": "«Настройки → Модули» устанавливают внешние модули из пакетов .iwe-module после подтверждения запрошенного доступа.",
           "es": "Ajustes → Módulos instala módulos externos desde paquetes .iwe-module tras confirmar el acceso solicitado."
         },
-        "sources": ["src/infrastructure/modules/install.rs"]
+        "sources": [
+          "src/infrastructure/modules/install.rs"
+        ]
       },
       {
         "id": "external-module-panels",
@@ -1645,7 +1956,9 @@
           "ru": "Внешние модули показывают панели в зонах шапки, сверху, слева, справа и снизу рабочей области и переключаются вкладками внутри зоны.",
           "es": "Los módulos externos muestran paneles en las zonas de cabecera, arriba, izquierda, derecha y abajo, y se cambian con pestañas dentro de cada zona."
         },
-        "sources": ["src/ui/external_module_panel.rs"]
+        "sources": [
+          "src/ui/external_module_panel.rs"
+        ]
       },
       {
         "id": "module-development-guide",
@@ -1655,7 +1968,10 @@
           "ru": "На сайте опубликована инструкция по разработке модулей: формат пакета, протокол, виджеты и права.",
           "es": "El sitio web publica una guía de desarrollo de módulos con el formato del paquete, el protocolo, los widgets y los permisos."
         },
-        "sources": ["website/app/docs.ts", "docs/modules.md"]
+        "sources": [
+          "website/app/docs.ts",
+          "docs/modules.md"
+        ]
       },
       {
         "id": "search-everywhere-popup",
@@ -1679,7 +1995,12 @@
           "ru": "Из командной строки можно открыть IWE Code, вывести список проектов, добавить или удалить проект. Команды рабочего пространства поддерживают вывод JSON.",
           "es": "Usa la línea de comandos para abrir IWE Code, enumerar proyectos, añadirlos o quitarlos. Los comandos del espacio de trabajo admiten salida JSON."
         },
-        "sources": ["src/cli/mod.rs", "src/cli/args.rs", "src/cli/output.rs", "docs/cli.md"]
+        "sources": [
+          "src/cli/mod.rs",
+          "src/cli/args.rs",
+          "src/cli/output.rs",
+          "docs/cli.md"
+        ]
       },
       {
         "id": "command-line-guide-page",
@@ -1689,7 +2010,10 @@
           "ru": "На сайте опубликована инструкция по командной строке: команды, вывод JSON и коды выхода.",
           "es": "El sitio web publica una guía de la línea de comandos con los comandos, la salida JSON y los códigos de salida."
         },
-        "sources": ["website/app/docs.ts", "docs/cli.md"]
+        "sources": [
+          "website/app/docs.ts",
+          "docs/cli.md"
+        ]
       },
       {
         "id": "unknown-arguments-stop-with-an-error",
@@ -1699,7 +2023,10 @@
           "ru": "Неизвестные аргументы командной строки теперь завершаются ошибкой вместо тихого открытия рабочего пространства. Директории, файлы, deep links и внутренние флаги обновления работают как раньше.",
           "es": "Los argumentos desconocidos de la línea de comandos ahora terminan con un error en lugar de abrir el espacio de trabajo en silencio. Los directorios, los archivos, los deep links y las opciones internas de actualización conservan su comportamiento."
         },
-        "sources": ["src/cli/mod.rs", "src/cli/args.rs"]
+        "sources": [
+          "src/cli/mod.rs",
+          "src/cli/args.rs"
+        ]
       },
       {
         "id": "mcp-server",
@@ -1725,7 +2052,10 @@
           "ru": "На сайте опубликована инструкция по MCP: настройка клиентов, список инструментов, порядок редактирования и замечания по безопасности.",
           "es": "El sitio web publica una guía de MCP con la configuración de clientes, la lista de herramientas, el flujo de edición y notas de seguridad."
         },
-        "sources": ["website/app/docs.ts", "docs/mcp.md"]
+        "sources": [
+          "website/app/docs.ts",
+          "docs/mcp.md"
+        ]
       },
       {
         "id": "external-file-opening",
@@ -1735,7 +2065,10 @@
           "ru": "Открывайте файлы в запущенном приложении из командной строки, из Finder на macOS или по ссылкам iwe://.",
           "es": "Abre archivos en la aplicación en ejecución desde la línea de comandos, desde Finder en macOS o mediante enlaces iwe://."
         },
-        "sources": ["src/app/external/mod.rs", "docs/external-opening.md"]
+        "sources": [
+          "src/app/external/mod.rs",
+          "docs/external-opening.md"
+        ]
       },
       {
         "id": "website-documentation-section",
@@ -1745,7 +2078,10 @@
           "ru": "На сайте все руководства собраны в одном разделе документации с боковым меню, включая релизноуты.",
           "es": "El sitio reúne todas las guías en una sección de documentación con un menú lateral, incluidas las notas de versión."
         },
-        "sources": ["website/app/components/DocsLayout.vue", "docs/website.md"]
+        "sources": [
+          "website/app/components/DocsLayout.vue",
+          "docs/website.md"
+        ]
       },
       {
         "id": "external-interface-rules",
@@ -1755,7 +2091,10 @@
           "ru": "Правила разработки теперь охватывают работу с командной строкой, сервером MCP и deep links.",
           "es": "Las reglas de desarrollo ahora cubren el trabajo con la línea de comandos, el servidor MCP y los deep links."
         },
-        "sources": ["AGENTS.md", "docs/rules/external-interfaces.md"]
+        "sources": [
+          "AGENTS.md",
+          "docs/rules/external-interfaces.md"
+        ]
       },
       {
         "id": "deployment-command-line",
@@ -1765,7 +2104,10 @@
           "ru": "Управляйте подключениями, ключами SSH и профилями развёртывания из командной строки. Проверяйте подключения, передавайте файлы и просматривайте удалённые каталоги. Эти команды поддерживают вывод JSON.",
           "es": "Gestiona conexiones de despliegue, claves SSH y perfiles desde la línea de comandos. Comprueba conexiones, transfiere archivos y enumera directorios remotos. Estos comandos admiten salida JSON."
         },
-        "sources": ["src/cli/deployment.rs", "docs/cli.md"]
+        "sources": [
+          "src/cli/deployment.rs",
+          "docs/cli.md"
+        ]
       },
       {
         "id": "deployment-mcp-tools",
@@ -1775,7 +2117,10 @@
           "ru": "Сервер MCP получает четыре инструмента деплоя: список деплойментов, сопоставление путей, чтение удалённых текстовых файлов и сравнение файлов проекта с их удалёнными копиями. Чтение подключается к серверу одного профиля и никогда не возвращает учётные данные.",
           "es": "El servidor MCP gana cuatro herramientas de despliegue: lista de despliegues, correspondencia de rutas, lectura de archivos de texto remotos y comparación de archivos del proyecto con sus copias remotas. Las lecturas se conectan al servidor de un perfil y nunca devuelven credenciales."
         },
-        "sources": ["src/app/mcp/tools.rs", "docs/mcp.md"]
+        "sources": [
+          "src/app/mcp/tools.rs",
+          "docs/mcp.md"
+        ]
       },
       {
         "id": "release-waits-for-code-checks",
@@ -1785,7 +2130,10 @@
           "ru": "Подготовка релиза ждёт проверок коммита, с которого запустили процесс выпуска.",
           "es": "La preparación del lanzamiento espera las comprobaciones del commit que inició el flujo."
         },
-        "sources": [".github/workflows/bump-version.yml", "docs/ci.md"]
+        "sources": [
+          ".github/workflows/bump-version.yml",
+          "docs/ci.md"
+        ]
       },
       {
         "id": "single-instance-focus",
@@ -1795,7 +2143,10 @@
           "ru": "Повторный запуск без аргументов теперь поднимает окно работающего приложения вместо запуска второго экземпляра.",
           "es": "Un segundo inicio sin argumentos ahora trae al frente la ventana de la aplicación en ejecución en lugar de abrir otra instancia."
         },
-        "sources": ["src/infrastructure/external/mod.rs", "src/domain/external/mod.rs"]
+        "sources": [
+          "src/infrastructure/external/mod.rs",
+          "src/domain/external/mod.rs"
+        ]
       },
       {
         "id": "external-endpoint-hardening",
@@ -1819,7 +2170,10 @@
           "ru": "Закрытие приложения дожидается сохранения настроек, освобождает endpoint пересылки и отменяет незавершённую аутентификацию.",
           "es": "Al cerrar la aplicación se espera a que termine el guardado de ajustes, se libera el endpoint de reenvío y se cancela la autenticación pendiente."
         },
-        "sources": ["src/app/mod.rs", "src/infrastructure/external/mod.rs"]
+        "sources": [
+          "src/app/mod.rs",
+          "src/infrastructure/external/mod.rs"
+        ]
       },
       {
         "id": "workspace-format-version",
@@ -1829,7 +2183,10 @@
           "ru": "IWE Code запоминает версию формата настроек. Если формат новее, приложение приостанавливает сохранение и сохраняет исходный файл настроек.",
           "es": "IWE Code registra la versión del formato de configuración. Si detecta un formato más reciente, suspende el guardado y conserva el archivo."
         },
-        "sources": ["src/infrastructure/workspace.rs", "docs/workspace.md"]
+        "sources": [
+          "src/infrastructure/workspace.rs",
+          "docs/workspace.md"
+        ]
       },
       {
         "id": "module-package-signatures",
@@ -1858,7 +2215,9 @@
           "docs/ci.md",
           "website/app/components/DownloadSection.vue"
         ],
-        "platforms": ["linux"]
+        "platforms": [
+          "linux"
+        ]
       },
       {
         "id": "accessibility-limitation-adr",
@@ -1868,7 +2227,10 @@
           "ru": "Архитектурное решение фиксирует текущее ограничение поддержки экранных дикторов, его причину и критерии пересмотра.",
           "es": "Una decisión de arquitectura registra la limitación actual de los lectores de pantalla, su causa y los criterios para revisarla."
         },
-        "sources": ["docs/adr/0004-accessibility.md", "docs/architecture.md"]
+        "sources": [
+          "docs/adr/0004-accessibility.md",
+          "docs/architecture.md"
+        ]
       },
       {
         "id": "appimage-package-output",
@@ -1883,7 +2245,9 @@
           ".github/scripts/setup-appimage.sh",
           "assets/icon-256.png"
         ],
-        "platforms": ["linux"]
+        "platforms": [
+          "linux"
+        ]
       }
     ]
   },
@@ -1902,7 +2266,9 @@
           "ru": "Экспорт Git-патча сообщает об успехе после завершения записи.",
           "es": "La exportación del parche Git confirma el éxito al terminar la escritura."
         },
-        "sources": ["src/modules/git/transport/history/mod.rs"]
+        "sources": [
+          "src/modules/git/transport/history/mod.rs"
+        ]
       },
       {
         "id": "windows-x86-file-moves",
@@ -1912,8 +2278,12 @@
           "ru": "Восстановлена 32-битная сборка Windows. Перемещение сохраняет существующие файлы.",
           "es": "Se restaura la compilación de Windows de 32 bits y se protegen los archivos de destino al mover."
         },
-        "sources": ["src/infrastructure/file_operations/mod.rs"],
-        "platforms": ["windows"]
+        "sources": [
+          "src/infrastructure/file_operations/mod.rs"
+        ],
+        "platforms": [
+          "windows"
+        ]
       },
       {
         "id": "verify-exported-patch-content",
@@ -1923,7 +2293,9 @@
           "ru": "Тесты экспорта проверяют тему коммита и применяют патч через Git.",
           "es": "Las pruebas verifican el asunto del commit y aplican el parche con Git."
         },
-        "sources": ["src/modules/git/transport/history/tests.rs"]
+        "sources": [
+          "src/modules/git/transport/history/tests.rs"
+        ]
       },
       {
         "id": "stabilize-exported-patch-subject",
@@ -1933,7 +2305,9 @@
           "ru": "Экспортированные Git-патчи используют единый префикс в теме.",
           "es": "Los parches de Git exportados usan un prefijo uniforme en el asunto."
         },
-        "sources": ["src/modules/git/transport/history/mod.rs"]
+        "sources": [
+          "src/modules/git/transport/history/mod.rs"
+        ]
       },
       {
         "id": "anchor-context-menus-to-pointer",
@@ -1943,7 +2317,9 @@
           "ru": "Контекстные меню учитывают свой размер, чтобы открываться рядом с курсором.",
           "es": "Los menús contextuales usan su tamaño real para abrirse cerca del cursor."
         },
-        "sources": ["src/ui/context_menu/mod.rs"]
+        "sources": [
+          "src/ui/context_menu/mod.rs"
+        ]
       },
       {
         "id": "compact-spaces-and-projects",
@@ -1953,7 +2329,9 @@
           "ru": "В боковой панели уменьшены отступы между пространствами и проектами.",
           "es": "La barra lateral reduce el espacio entre los espacios y los proyectos."
         },
-        "sources": ["src/ui/screens/workspace.rs"]
+        "sources": [
+          "src/ui/screens/workspace.rs"
+        ]
       },
       {
         "id": "cancel-index-on-quit",
@@ -1963,7 +2341,9 @@
           "ru": "IWE останавливает фоновую индексацию файлов перед выходом.",
           "es": "IWE detiene la indexación de archivos en segundo plano antes de salir."
         },
-        "sources": ["src/app/mod.rs"]
+        "sources": [
+          "src/app/mod.rs"
+        ]
       },
       {
         "id": "consistent-context-menu-styling",
@@ -1973,7 +2353,9 @@
           "ru": "Контекстные меню используют компактные строки, общие отступы и разделители.",
           "es": "Los menús contextuales comparten filas compactas, márgenes y separadores."
         },
-        "sources": ["src/ui/context_menu/mod.rs"]
+        "sources": [
+          "src/ui/context_menu/mod.rs"
+        ]
       },
       {
         "id": "verify-opaque-window-settings",
@@ -1983,7 +2365,9 @@
           "ru": "Тесты окон проверяют непрозрачный фон и системные кнопки окна.",
           "es": "Las pruebas verifican los fondos opacos y los controles nativos de las ventanas."
         },
-        "sources": ["src/app/windows/tests.rs"]
+        "sources": [
+          "src/app/windows/tests.rs"
+        ]
       },
       {
         "id": "codex-context-menu-logo",
@@ -1993,7 +2377,9 @@
           "ru": "Действие Codex отображается обычным пунктом меню с логотипом Codex.",
           "es": "La acción de Codex aparece como una opción de menú con el logotipo de Codex."
         },
-        "sources": ["src/ui/explain.rs"]
+        "sources": [
+          "src/ui/explain.rs"
+        ]
       },
       {
         "id": "explain-with-codex",
@@ -2003,7 +2389,9 @@
           "ru": "Открывайте Codex и копируйте запрос на объяснение файла, проекта, ссылки Git или запуска CI.",
           "es": "Abre Codex y copia una solicitud para explicar un archivo, proyecto, referencia de Git o ejecución de CI."
         },
-        "sources": ["src/ui/explain.rs"]
+        "sources": [
+          "src/ui/explain.rs"
+        ]
       },
       {
         "id": "workspace-context-actions",
@@ -2027,7 +2415,9 @@
           "ru": "MCP может читать состояние открытого окна, запуски CI и их задания.",
           "es": "MCP puede consultar la ventana abierta, las ejecuciones de CI y sus tareas."
         },
-        "sources": ["src/app/mcp/tools.rs"]
+        "sources": [
+          "src/app/mcp/tools.rs"
+        ]
       },
       {
         "id": "opaque-window-zoom",
@@ -2037,7 +2427,9 @@
           "ru": "Окна используют непрозрачный фон. В macOS двойной щелчок по заголовку плавно меняет размер окна.",
           "es": "Las ventanas usan fondos opacos. En macOS, haz doble clic en el encabezado para animar el cambio de tamaño."
         },
-        "sources": ["src/infrastructure/window_effect/macos.rs"]
+        "sources": [
+          "src/infrastructure/window_effect/macos.rs"
+        ]
       },
       {
         "id": "verify-website-release-publication",
@@ -2047,7 +2439,10 @@
           "ru": "Сайт скрывает подготовленные версии до публикации релизов на GitHub.",
           "es": "El sitio oculta las versiones preparadas hasta que GitHub publica sus lanzamientos."
         },
-        "sources": ["website/nuxt.config.ts", "website/app/release-notes/index.ts"]
+        "sources": [
+          "website/nuxt.config.ts",
+          "website/app/release-notes/index.ts"
+        ]
       },
       {
         "id": "prepare-only-checked-release-commits",
@@ -2057,7 +2452,9 @@
           "ru": "Подготовка релиза останавливается, если ветка main обновилась после запроса на выпуск.",
           "es": "La preparación del lanzamiento se detiene si la rama main avanza después de la solicitud."
         },
-        "sources": [".github/workflows/bump-version.yml"]
+        "sources": [
+          ".github/workflows/bump-version.yml"
+        ]
       },
       {
         "id": "create-tag-when-publishing-release",
@@ -2067,7 +2464,10 @@
           "ru": "GitHub создаёт тег версии при публикации релиза со всеми пакетами.",
           "es": "GitHub crea la etiqueta de versión al publicar el lanzamiento con todos los paquetes."
         },
-        "sources": [".github/workflows/bump-version.yml", ".github/scripts/publish-release.sh"]
+        "sources": [
+          ".github/workflows/bump-version.yml",
+          ".github/scripts/publish-release.sh"
+        ]
       },
       {
         "id": "expand-application-documentation",
@@ -2093,7 +2493,10 @@
           "ru": "В справочнике CLI пояснение теперь находится под командой.",
           "es": "La guía de CLI muestra cada explicación debajo de su comando."
         },
-        "sources": ["website/app/components/DocsPage.vue", "website/app/i18n/en.json"]
+        "sources": [
+          "website/app/components/DocsPage.vue",
+          "website/app/i18n/en.json"
+        ]
       },
       {
         "id": "sftp-detect-server-root",
@@ -2103,7 +2506,9 @@
           "ru": "Для серверов SFTP можно определить начальную папку.",
           "es": "Los servidores SFTP pueden detectar su carpeta remota inicial."
         },
-        "sources": ["src/infrastructure/deployment/transfer/mod.rs"]
+        "sources": [
+          "src/infrastructure/deployment/transfer/mod.rs"
+        ]
       },
       {
         "id": "sftp-openssh-config",
@@ -2113,7 +2518,9 @@
           "ru": "Подключения SFTP могут читать настройки из локальной конфигурации OpenSSH.",
           "es": "Las conexiones SFTP pueden leer ajustes de la configuración local de OpenSSH."
         },
-        "sources": ["src/infrastructure/deployment/transport/ssh_config.rs"]
+        "sources": [
+          "src/infrastructure/deployment/transport/ssh_config.rs"
+        ]
       },
       {
         "id": "forward-requests-to-window-process",
@@ -2123,7 +2530,9 @@
           "ru": "Запросы на открытие файлов и ссылок доходят до окна после запуска графики.",
           "es": "Las solicitudes de archivos y enlaces llegan a la ventana tras iniciar los gráficos."
         },
-        "sources": ["src/main.rs"]
+        "sources": [
+          "src/main.rs"
+        ]
       },
       {
         "id": "arrange-platform-download-cards",
@@ -2133,7 +2542,9 @@
           "ru": "Страница загрузки выделяет Linux целую строку и сохраняет оба пакета для Mac.",
           "es": "La página de descargas dedica una fila a Linux y mantiene ambos paquetes para Mac."
         },
-        "sources": ["website/app/components/DownloadSection.vue"]
+        "sources": [
+          "website/app/components/DownloadSection.vue"
+        ]
       }
     ]
   },
@@ -2141,7 +2552,9 @@
     "version": "1.5.0",
     "status": "released",
     "publishedAt": "2026-11-17T08:48:09Z",
-    "tags": ["macos-v1.5.0"],
+    "tags": [
+      "macos-v1.5.0"
+    ],
     "source": "8903df81c376ba597bca2e523285e5a85042a23b",
     "items": [
       {
@@ -2180,7 +2593,10 @@
           "ru": "Форматируйте документы средствами проекта или языковыми серверами через Command+Option+L в macOS.",
           "es": "Formatea documentos con herramientas configuradas del proyecto o servidores de lenguaje mediante Command+Option+L en macOS."
         },
-        "sources": ["src/infrastructure/formatter/mod.rs", "src/app/editor/formatting.rs"]
+        "sources": [
+          "src/infrastructure/formatter/mod.rs",
+          "src/app/editor/formatting.rs"
+        ]
       },
       {
         "id": "stable-editor-completion-input",
@@ -2190,7 +2606,10 @@
           "ru": "Подсказки сохраняют фокус и выделение. Регистр букв влияет на порядок подсказок, а Tab вставляет выбранный вариант.",
           "es": "Las sugerencias conservan el foco y la selección. Las mayúsculas influyen en el orden y Tab acepta la sugerencia seleccionada."
         },
-        "sources": ["src/app/editor/completion.rs", "src/ui/editor/mod.rs"]
+        "sources": [
+          "src/app/editor/completion.rs",
+          "src/ui/editor/mod.rs"
+        ]
       },
       {
         "id": "editor-word-line-shortcuts",
@@ -2200,7 +2619,10 @@
           "ru": "Дублируйте строки кода и используйте сочетания macOS для выделения слов, удаления слов и удаления до начала строки.",
           "es": "Duplica líneas de código y usa atajos de macOS para seleccionar palabras y borrar palabras o partes de líneas."
         },
-        "sources": ["src/app/editor/mod.rs", "src/ui/editor/mod.rs"]
+        "sources": [
+          "src/app/editor/mod.rs",
+          "src/ui/editor/mod.rs"
+        ]
       },
       {
         "id": "file-project-text-search",
@@ -2238,7 +2660,10 @@
           "ru": "Серые заголовки группируют настройки. Языковые серверы получили отдельный раздел. Command+Plus и Command+Minus меняют масштаб интерфейса в macOS.",
           "es": "Los ajustes usan encabezados grises y una sección de servidores de lenguaje. Command+Plus y Command+Minus ajustan la escala en macOS."
         },
-        "sources": ["src/ui/screens/settings.rs", "src/ui/shortcuts/mod.rs"]
+        "sources": [
+          "src/ui/screens/settings.rs",
+          "src/ui/shortcuts/mod.rs"
+        ]
       },
       {
         "id": "bounded-tabs-smoother-scrolling",
@@ -2248,7 +2673,10 @@
           "ru": "Открывайте до 20 файлов в проекте с сохранением несохранённых изменений. Области кода прокручиваются медленнее.",
           "es": "Mantén hasta 20 pestañas por proyecto conservando cambios sin guardar. Las vistas de código se desplazan más lentamente."
         },
-        "sources": ["src/app/tabs.rs", "vendor/iced_widget/src/scrollable.rs"]
+        "sources": [
+          "src/app/tabs.rs",
+          "vendor/iced_widget/src/scrollable.rs"
+        ]
       },
       {
         "id": "compact-terminal-input-controls",
@@ -2258,7 +2686,10 @@
           "ru": "Вкладки терминала используют общую строку заголовка. В macOS сочетания клавиш управляют выделением, копированием, вырезанием и перемещением по вводу.",
           "es": "Las pestañas del terminal comparten una cabecera. En macOS, usa atajos para seleccionar, copiar, cortar y recorrer la entrada."
         },
-        "sources": ["src/modules/terminal/view/mod.rs", "src/modules/terminal/state/mod.rs"]
+        "sources": [
+          "src/modules/terminal/view/mod.rs",
+          "src/modules/terminal/state/mod.rs"
+        ]
       },
       {
         "id": "exclude-local-generated-artifacts",
@@ -2268,7 +2699,9 @@
           "ru": "Локальные планы и созданные установочные пакеты исключены из контроля версий.",
           "es": "Los planes locales y los paquetes de instalación generados quedan fuera del control de versiones."
         },
-        "sources": [".gitignore"]
+        "sources": [
+          ".gitignore"
+        ]
       },
       {
         "id": "atomic-update-test-restart-marker",
@@ -2278,7 +2711,9 @@
           "ru": "Тесты обновления дожидаются полной записи подтверждения перезапуска перед проверкой установленного приложения.",
           "es": "Las pruebas de actualización esperan la escritura completa de la confirmación del reinicio antes de comprobar la aplicación."
         },
-        "sources": ["src/infrastructure/updates/install/tests.rs"]
+        "sources": [
+          "src/infrastructure/updates/install/tests.rs"
+        ]
       }
     ]
   },
@@ -2286,7 +2721,9 @@
     "version": "1.5.1",
     "status": "released",
     "publishedAt": "2026-11-18T23:35:45Z",
-    "tags": ["macos-v1.5.1"],
+    "tags": [
+      "macos-v1.5.1"
+    ],
     "source": "2c082ca7c254c4d47bacc1e3e41aecfba6fd698a",
     "items": [
       {
@@ -2297,8 +2734,13 @@
           "ru": "На macOS окно рабочей области плавно скрывается при выходе и обходит системный вызов, который может вызвать зависание.",
           "es": "En macOS, la ventana se desvanece al salir y evita una llamada del sistema que puede bloquear el escritorio."
         },
-        "sources": ["src/app/mod.rs", "src/infrastructure/window_effect/macos.rs"],
-        "platforms": ["macos"]
+        "sources": [
+          "src/app/mod.rs",
+          "src/infrastructure/window_effect/macos.rs"
+        ],
+        "platforms": [
+          "macos"
+        ]
       },
       {
         "id": "publish-site-after-macos-release",
@@ -2321,7 +2763,10 @@
           "ru": "Меняйте ширину панели «Пространства» и скрывайте её с анимацией. IWE запоминает ширину.",
           "es": "Ajusta el ancho de Espacios y oculta la barra lateral con una animación. IWE recuerda su ancho."
         },
-        "sources": ["src/ui/screens/workspace.rs", "src/domain/workspace.rs"]
+        "sources": [
+          "src/ui/screens/workspace.rs",
+          "src/domain/workspace.rs"
+        ]
       },
       {
         "id": "workspace-header-and-window-controls",
@@ -2331,7 +2776,10 @@
           "ru": "Кнопка настроек находится в шапке. На macOS системные кнопки выровнены по центру шапки каждого окна.",
           "es": "El encabezado incluye Ajustes. En macOS, los botones del sistema se alinean con el encabezado de cada ventana."
         },
-        "sources": ["src/ui/screens/workspace.rs", "src/app/windows.rs"]
+        "sources": [
+          "src/ui/screens/workspace.rs",
+          "src/app/windows.rs"
+        ]
       },
       {
         "id": "git-refresh-on-focus",
@@ -2341,7 +2789,10 @@
           "ru": "IWE обновляет Git при возврате фокуса в рабочее окно. В шапке также есть кнопка обновления Git.",
           "es": "IWE actualiza Git cuando la ventana de trabajo recupera el foco. El encabezado también ofrece un botón de actualización."
         },
-        "sources": ["src/app/repositories.rs", "src/app/mod.rs"]
+        "sources": [
+          "src/app/repositories.rs",
+          "src/app/mod.rs"
+        ]
       },
       {
         "id": "remember-open-project-tabs",
@@ -2351,7 +2802,9 @@
           "ru": "Восстанавливайте открытые файлы и активную вкладку из предыдущего сеанса.",
           "es": "Vuelve a abrir los archivos y la pestaña activa de la sesión anterior."
         },
-        "sources": ["0b9d465"]
+        "sources": [
+          "0b9d465"
+        ]
       },
       {
         "id": "choose-interface-language",
@@ -2361,7 +2814,9 @@
           "ru": "Выбирайте язык интерфейса из списка в общих настройках. По умолчанию IWE использует английский.",
           "es": "Elige el idioma de la interfaz en General. IWE usa inglés de forma predeterminada."
         },
-        "sources": ["8499253"]
+        "sources": [
+          "8499253"
+        ]
       },
       {
         "id": "font-select-and-zoom-on-release",
@@ -2371,7 +2826,10 @@
           "ru": "Выбирайте шрифты кода и терминала из списков. Масштаб окна применяется при отпускании ползунка.",
           "es": "Elige las fuentes de código y terminal en listas. La escala de la ventana se aplica al soltar el control."
         },
-        "sources": ["src/ui/screens/settings.rs", "vendor/iced_widget/src/slider.rs"]
+        "sources": [
+          "src/ui/screens/settings.rs",
+          "vendor/iced_widget/src/slider.rs"
+        ]
       },
       {
         "id": "language-server-actions",
@@ -2381,7 +2839,10 @@
           "ru": "Ищите языковые серверы, выбирайте файлы и открывайте инструкции установки из строки нужного языка.",
           "es": "Busca servidores de lenguaje, elige ejecutables y abre guías de instalación desde la fila de cada lenguaje."
         },
-        "sources": ["src/ui/screens/settings.rs", "src/infrastructure/language_server/discovery.rs"]
+        "sources": [
+          "src/ui/screens/settings.rs",
+          "src/infrastructure/language_server/discovery.rs"
+        ]
       },
       {
         "id": "shortcut-recording-dialog",
@@ -2391,7 +2852,10 @@
           "ru": "Записывайте сочетания клавиш в диалоге с подсказкой и сообщениями об ошибках.",
           "es": "Graba atajos en un diálogo que muestra instrucciones y errores."
         },
-        "sources": ["src/ui/screens/settings.rs", "src/app/windows.rs"]
+        "sources": [
+          "src/ui/screens/settings.rs",
+          "src/app/windows.rs"
+        ]
       },
       {
         "id": "project-source-options",
@@ -2401,7 +2865,9 @@
           "ru": "Добавляйте локальные папки или клонируйте репозиторий с помощью двух кнопок в одном ряду.",
           "es": "Elige una carpeta local o clona un repositorio con dos botones en la misma fila."
         },
-        "sources": ["src/ui/screens/project_add.rs"]
+        "sources": [
+          "src/ui/screens/project_add.rs"
+        ]
       },
       {
         "id": "footer-path-copy-feedback",
@@ -2411,7 +2877,10 @@
           "ru": "Нижняя панель подтверждает копирование пути к файлу или проекту.",
           "es": "La barra inferior confirma la copia de la ruta del archivo o del proyecto."
         },
-        "sources": ["src/ui/screens/workspace.rs", "src/app/mod.rs"]
+        "sources": [
+          "src/ui/screens/workspace.rs",
+          "src/app/mod.rs"
+        ]
       },
       {
         "id": "website-roadmap-and-gallery",
@@ -2432,7 +2901,9 @@
     "version": "1.5.2",
     "status": "released",
     "publishedAt": "2026-11-19T18:21:19Z",
-    "tags": ["macos-v1.5.2"],
+    "tags": [
+      "macos-v1.5.2"
+    ],
     "source": "21a179399ae06b6898b9a8b1d2f64ad5f1f862eb",
     "items": [
       {
@@ -2448,7 +2919,9 @@
           "src/infrastructure/native_menu.rs",
           "docs/performance-audit-2026-11-19.md"
         ],
-        "platforms": ["macos"]
+        "platforms": [
+          "macos"
+        ]
       },
       {
         "id": "workspace-idle-refreshes",
@@ -2458,7 +2931,10 @@
           "ru": "Индикаторы Git обновляются вместе, а рабочая область меньше нагружает процессор в простое.",
           "es": "Los indicadores de Git se actualizan juntos y el espacio de trabajo usa menos CPU cuando está inactivo."
         },
-        "sources": ["src/app/project_changes/mod.rs", "src/app/editor/diagnostics.rs"]
+        "sources": [
+          "src/app/project_changes/mod.rs",
+          "src/app/editor/diagnostics.rs"
+        ]
       },
       {
         "id": "quiet-background-projects",
@@ -2468,7 +2944,10 @@
           "ru": "В простое IWE пропускает перерисовку при прежнем статусе Git. Для неактивных проектов интервал проверки постепенно увеличивается до минуты.",
           "es": "En reposo, IWE evita redibujar la ventana si el estado de Git sigue igual. Los proyectos inactivos con estado estable se comprueban hasta una vez por minuto."
         },
-        "sources": ["src/app/changes.rs", "src/app/project_changes/mod.rs"]
+        "sources": [
+          "src/app/changes.rs",
+          "src/app/project_changes/mod.rs"
+        ]
       },
       {
         "id": "large-workspace-search-performance",
@@ -2478,7 +2957,11 @@
           "ru": "IWE быстрее обновляет большие индексы папок. Поиск файлов и поиск множества совпадений в одной строке занимают меньше времени.",
           "es": "IWE actualiza los índices de carpetas grandes más rápido. Las búsquedas de archivos y de muchas coincidencias en una línea tardan menos."
         },
-        "sources": ["src/app/files.rs", "src/domain/search/mod.rs", "src/domain/text_search/mod.rs"]
+        "sources": [
+          "src/app/files.rs",
+          "src/domain/search/mod.rs",
+          "src/domain/text_search/mod.rs"
+        ]
       },
       {
         "id": "responsive-document-replacement",
@@ -2488,7 +2971,10 @@
           "ru": "Редактор выполняет замену в фоне и сохраняет правки, введённые во время замены.",
           "es": "El editor sustituye coincidencias en segundo plano y conserva los cambios realizados durante la sustitución."
         },
-        "sources": ["src/app/text_search.rs", "src/domain/text_search/mod.rs"]
+        "sources": [
+          "src/app/text_search.rs",
+          "src/domain/text_search/mod.rs"
+        ]
       }
     ]
   },
@@ -2496,7 +2982,9 @@
     "version": "1.5.3",
     "status": "released",
     "publishedAt": "2026-11-20T19:20:20Z",
-    "tags": ["v1.5.3"],
+    "tags": [
+      "v1.5.3"
+    ],
     "source": "0bacafd73ef6ef4de3e2cb8ed82bb506834f69ab",
     "items": [
       {
@@ -2516,7 +3004,10 @@
           "src/infrastructure/project_index/tests.rs",
           "src/modules/terminal/session/tests.rs"
         ],
-        "platforms": ["windows", "linux"]
+        "platforms": [
+          "windows",
+          "linux"
+        ]
       }
     ]
   },
@@ -2563,7 +3054,10 @@
           "ru": "Сайт загружает свои файлы по адресу, указанному в GitHub Pages.",
           "es": "El sitio carga sus archivos desde la dirección configurada en GitHub Pages."
         },
-        "sources": [".github/workflows/bump-version.yml", ".github/workflows/website-build.yml"]
+        "sources": [
+          ".github/workflows/bump-version.yml",
+          ".github/workflows/website-build.yml"
+        ]
       },
       {
         "id": "yandex-website-verification",
@@ -2573,7 +3067,9 @@
           "ru": "Сайт содержит метатег для подтверждения прав в Яндекс Вебмастере.",
           "es": "El sitio incluye una etiqueta para verificar la propiedad en Yandex Webmaster."
         },
-        "sources": ["website/nuxt.config.ts"]
+        "sources": [
+          "website/nuxt.config.ts"
+        ]
       },
       {
         "id": "local-image-viewer",
@@ -2583,7 +3079,9 @@
           "ru": "Открывайте изображения в редакторе и переключайтесь между просмотром SVG и его исходным текстом.",
           "es": "Abre imágenes locales en el editor y alterna entre la vista previa de SVG y su código fuente."
         },
-        "sources": ["src/infrastructure/workspace/images/mod.rs"]
+        "sources": [
+          "src/infrastructure/workspace/images/mod.rs"
+        ]
       },
       {
         "id": "copy-path-feedback",
@@ -2593,7 +3091,9 @@
           "ru": "При копировании пути или хеша коммита появляется одинаковая зелёная подсказка.",
           "es": "Copiar una ruta o un hash de commit muestra la misma confirmación verde."
         },
-        "sources": ["src/ui/tooltip.rs"]
+        "sources": [
+          "src/ui/tooltip.rs"
+        ]
       },
       {
         "id": "project-tree-preview",
@@ -2603,7 +3103,9 @@
           "ru": "Покажите открытый файл в дереве проекта или просматривайте файлы в одной временной вкладке.",
           "es": "Localiza el archivo abierto en el árbol o previsualiza archivos en una pestaña reutilizable."
         },
-        "sources": ["src/app/files.rs"]
+        "sources": [
+          "src/app/files.rs"
+        ]
       },
       {
         "id": "editor-git-line-changes",
@@ -2613,7 +3115,9 @@
           "ru": "Игнорируемые пути выделяются оранжевым. Щёлкните по отметке рядом с номером строки, чтобы сравнить изменения.",
           "es": "Las rutas ignoradas aparecen en naranja. Pulsa una marca junto al número de línea para comparar los cambios."
         },
-        "sources": ["src/app/editor/marks.rs"]
+        "sources": [
+          "src/app/editor/marks.rs"
+        ]
       },
       {
         "id": "editor-action-menu",
@@ -2623,7 +3127,9 @@
           "ru": "Щёлкните правой кнопкой по коду для редактирования выделения, перехода к определению или поиска использований в поддерживаемых языках.",
           "es": "Haz clic derecho en el código para editar la selección, ir a definiciones o buscar usos en lenguajes compatibles."
         },
-        "sources": ["src/app/editor/menu/mod.rs"]
+        "sources": [
+          "src/app/editor/menu/mod.rs"
+        ]
       },
       {
         "id": "action-menu-icons",
@@ -2633,7 +3139,9 @@
           "ru": "Контекстные меню показывают иконки частых действий и отмечают опасные команды красным текстом.",
           "es": "Los menús contextuales muestran iconos para acciones habituales y etiquetas rojas para comandos destructivos."
         },
-        "sources": ["src/ui/context_menu/item.rs"]
+        "sources": [
+          "src/ui/context_menu/item.rs"
+        ]
       },
       {
         "id": "spaces-project-source-menu",
@@ -2643,7 +3151,9 @@
           "ru": "Добавляйте локальную папку или клонируйте репозиторий из бокового меню «Добавить проект».",
           "es": "Añade una carpeta local o clona un repositorio desde el menú lateral de Añadir proyecto."
         },
-        "sources": ["src/app/spaces.rs"]
+        "sources": [
+          "src/app/spaces.rs"
+        ]
       },
       {
         "id": "spaces-project-selection",
@@ -2653,7 +3163,9 @@
           "ru": "Переносите выбранные проекты между пространствами или убирайте их вместе.",
           "es": "Mueve proyectos seleccionados entre espacios o quítalos juntos."
         },
-        "sources": ["src/app/spaces.rs"]
+        "sources": [
+          "src/app/spaces.rs"
+        ]
       },
       {
         "id": "docker-resource-management",
@@ -2663,7 +3175,9 @@
           "ru": "Управляйте контейнерами, образами, сетями, томами и проектами Compose через локальные или удалённые подключения Docker.",
           "es": "Gestiona contenedores, imágenes, redes, volúmenes y proyectos Compose mediante conexiones Docker locales o remotas."
         },
-        "sources": ["src/modules/docker/mod.rs"]
+        "sources": [
+          "src/modules/docker/mod.rs"
+        ]
       },
       {
         "id": "docker-panel-dividers",
@@ -2673,7 +3187,9 @@
           "ru": "Тонкие линии разделяют навигацию, список ресурсов и свойства по всей высоте панели Docker.",
           "es": "Líneas finas separan la navegación, los recursos y las propiedades a lo largo del panel Docker."
         },
-        "sources": ["src/modules/docker/view.rs"]
+        "sources": [
+          "src/modules/docker/view.rs"
+        ]
       },
       {
         "id": "docker-engine-availability",
@@ -2683,7 +3199,9 @@
           "ru": "Панель сообщает об остановке локального Docker и восстанавливает список ресурсов после запуска.",
           "es": "Docker avisa cuando el motor local se detiene y recupera la lista de recursos cuando vuelve a estar disponible."
         },
-        "sources": ["src/modules/docker/adapter.rs"]
+        "sources": [
+          "src/modules/docker/adapter.rs"
+        ]
       },
       {
         "id": "docker-menu-targets",
@@ -2693,7 +3211,9 @@
           "ru": "Правый клик открывает меню ресурса без открытия свойств. Удаление работающего контейнера требует подтверждения.",
           "es": "El clic derecho abre el menú del recurso sin abrir sus propiedades. Eliminar un contenedor en ejecución requiere confirmación."
         },
-        "sources": ["src/modules/docker/model.rs"]
+        "sources": [
+          "src/modules/docker/model.rs"
+        ]
       },
       {
         "id": "docker-header-search",
@@ -2703,7 +3223,9 @@
           "ru": "Фильтруйте ресурсы Docker в заголовке списка.",
           "es": "Filtra los recursos de Docker desde la cabecera de la lista."
         },
-        "sources": ["src/modules/docker/view.rs"]
+        "sources": [
+          "src/modules/docker/view.rs"
+        ]
       },
       {
         "id": "docker-resizable-properties",
@@ -2713,7 +3235,9 @@
           "ru": "Перетаскивайте границу, чтобы изменить ширину свойств. Свойства контейнера сначала занимают 30% доступной ширины.",
           "es": "Arrastra el separador para ajustar las propiedades. Las propiedades del contenedor ocupan inicialmente el 30 % del ancho disponible."
         },
-        "sources": ["src/modules/docker/view.rs"]
+        "sources": [
+          "src/modules/docker/view.rs"
+        ]
       },
       {
         "id": "docker-image-container-links",
@@ -2723,7 +3247,9 @@
           "ru": "Перейдите из контейнера к его образу или откройте вкладку запущенных контейнеров образа.",
           "es": "Abre la imagen exacta de un contenedor o consulta sus contenedores en ejecución en una pestaña."
         },
-        "sources": ["src/modules/docker/relations.rs"]
+        "sources": [
+          "src/modules/docker/relations.rs"
+        ]
       },
       {
         "id": "docker-repeat-selection",
@@ -2733,7 +3259,9 @@
           "ru": "Повторный клик по активной вкладке или ресурсу Docker сохраняет фильтр и свойства.",
           "es": "Pulsar la pestaña o el recurso activo de Docker conserva el filtro y las propiedades."
         },
-        "sources": ["src/modules/docker/mod.rs"]
+        "sources": [
+          "src/modules/docker/mod.rs"
+        ]
       },
       {
         "id": "docker-scroll-menu-position",
@@ -2743,7 +3271,9 @@
           "ru": "Меню ресурса Docker открывается у курсора после прокрутки списка.",
           "es": "Los menús de recursos de Docker se abren junto al puntero incluso después de desplazar la lista."
         },
-        "sources": ["src/ui/context_menu/mod.rs"]
+        "sources": [
+          "src/ui/context_menu/mod.rs"
+        ]
       },
       {
         "id": "git-docker-toolbars",
@@ -2753,7 +3283,9 @@
           "ru": "Панели инструментов Git и Docker используют одинаковую ширину, размеры иконок и цвета.",
           "es": "Git y Docker comparten el ancho de la barra de herramientas, el tamaño de los iconos y los colores."
         },
-        "sources": ["src/modules/git/view/mod.rs"]
+        "sources": [
+          "src/modules/git/view/mod.rs"
+        ]
       },
       {
         "id": "docker-flat-dialogs",
@@ -2763,7 +3295,9 @@
           "ru": "Диалоги Docker показывают поля под заголовком и сохраняют кнопки видимыми при прокрутке.",
           "es": "Los diálogos de Docker muestran los campos bajo el título y mantienen visibles las acciones durante el desplazamiento."
         },
-        "sources": ["src/modules/docker/view/form.rs"]
+        "sources": [
+          "src/modules/docker/view/form.rs"
+        ]
       },
       {
         "id": "docker-resource-graph",
@@ -2773,7 +3307,9 @@
           "ru": "Откройте схему связей из меню или свойств проекта Compose, чтобы увидеть его контейнеры, образы, сети и тома.",
           "es": "Abre el diagrama desde el menú contextual o las propiedades de un proyecto Compose para explorar sus contenedores, imágenes, redes y volúmenes."
         },
-        "sources": ["src/modules/docker/graph/mod.rs"]
+        "sources": [
+          "src/modules/docker/graph/mod.rs"
+        ]
       },
       {
         "id": "docker-resource-output-dialogs",
@@ -2783,7 +3319,9 @@
           "ru": "Открывайте логи и результаты инспектирования в отдельных окнах. Обновляйте и листайте вывод, сохраняя выбранный ресурс.",
           "es": "Abre los registros y los resultados de inspección en diálogos independientes. Actualiza o recorre las páginas sin perder la selección."
         },
-        "sources": ["src/modules/docker/output.rs"]
+        "sources": [
+          "src/modules/docker/output.rs"
+        ]
       },
       {
         "id": "project-terminal-sessions",
@@ -2793,7 +3331,9 @@
           "ru": "При переключении проектов команды продолжают работать. Вернитесь в проект, чтобы увидеть его вкладки и накопленный вывод.",
           "es": "Los comandos siguen ejecutándose al cambiar de proyecto. Vuelve para ver las pestañas y la salida recibida en segundo plano."
         },
-        "sources": ["src/modules/terminal/state/mod.rs"]
+        "sources": [
+          "src/modules/terminal/state/mod.rs"
+        ]
       },
       {
         "id": "terminal-tab-names",
@@ -2803,7 +3343,9 @@
           "ru": "Локальные вкладки терминала получают номера. Вкладки терминала Docker показывают имя контейнера. Вкладку можно переименовать через меню.",
           "es": "Las pestañas del terminal local se numeran. Las de Docker muestran el nombre del contenedor. Puedes cambiar el nombre desde el menú."
         },
-        "sources": ["src/modules/terminal/state/title.rs"]
+        "sources": [
+          "src/modules/terminal/state/title.rs"
+        ]
       },
       {
         "id": "terminal-output-search",
@@ -2813,7 +3355,9 @@
           "ru": "Ищите текст на экране терминала и в истории вкладки. Переходите между подсвеченными совпадениями по мере поступления вывода.",
           "es": "Busca texto en la pantalla y el historial de cada pestaña. Recorre las coincidencias resaltadas mientras llegan nuevos datos."
         },
-        "sources": ["src/modules/terminal/search/mod.rs"]
+        "sources": [
+          "src/modules/terminal/search/mod.rs"
+        ]
       },
       {
         "id": "file-tree-open-terminal",
@@ -2823,7 +3367,9 @@
           "ru": "Открывайте терминал из дерева проекта. Оболочка запускается в выбранной папке или в папке выбранного файла.",
           "es": "Abre un terminal desde el árbol del proyecto. El intérprete se inicia en la carpeta seleccionada o en la que contiene el archivo."
         },
-        "sources": ["src/app/files/operations.rs"]
+        "sources": [
+          "src/app/files/operations.rs"
+        ]
       },
       {
         "id": "mac-command-shortcut-input",
@@ -2833,8 +3379,13 @@
           "ru": "В macOS повторное нажатие сочетания с Command больше не вставляет лишние символы в текстовые поля и терминал.",
           "es": "En macOS, repetir un atajo con Comando ya no inserta caracteres adicionales en los campos de texto ni en el terminal."
         },
-        "sources": ["vendor/iced_widget/src/text_input.rs", "src/modules/terminal/view/input.rs"],
-        "platforms": ["macos"]
+        "sources": [
+          "vendor/iced_widget/src/text_input.rs",
+          "src/modules/terminal/view/input.rs"
+        ],
+        "platforms": [
+          "macos"
+        ]
       },
       {
         "id": "skip-disabled-editor-focus",
@@ -2844,7 +3395,10 @@
           "ru": "При переходе с клавиатуры фокус пропускает недоступные поля, включая многострочные.",
           "es": "La navegación con el teclado omite los campos de texto desactivados, incluidos los de varias líneas."
         },
-        "sources": ["vendor/iced_widget/src/text_input.rs", "vendor/iced_widget/src/text_editor.rs"]
+        "sources": [
+          "vendor/iced_widget/src/text_input.rs",
+          "vendor/iced_widget/src/text_editor.rs"
+        ]
       },
       {
         "id": "shared-workspace-dialogs-and-controls",
@@ -2854,7 +3408,11 @@
           "ru": "Диалоги приложения и модулей используют общую компоновку. Кнопки, поля и меню получили единые скругления и состояния в обеих темах.",
           "es": "Los diálogos del espacio de trabajo y los módulos comparten la misma disposición. Los botones, campos y menús comparten esquinas y estados en ambos temas."
         },
-        "sources": ["src/ui/modal/mod.rs", "src/ui/theme/fields.rs", "src/ui/theme/buttons.rs"]
+        "sources": [
+          "src/ui/modal/mod.rs",
+          "src/ui/theme/fields.rs",
+          "src/ui/theme/buttons.rs"
+        ]
       },
       {
         "id": "shared-controls-website-gallery",
@@ -2877,7 +3435,10 @@
           "ru": "Редактируйте Markdown, следите за изменениями при вводе или читайте готовый документ в той же вкладке.",
           "es": "Edita Markdown, consulta la vista previa mientras escribes o lee el documento con formato en la misma pestaña."
         },
-        "sources": ["src/ui/screens/workspace.rs", "src/app/tabs.rs"]
+        "sources": [
+          "src/ui/screens/workspace.rs",
+          "src/app/tabs.rs"
+        ]
       },
       {
         "id": "git-history-author-and-date",
@@ -2887,7 +3448,10 @@
           "ru": "История Git выделяет ваше имя полужирным и показывает день перед месяцем. Наведите указатель на имя автора, чтобы увидеть его полностью.",
           "es": "El historial de Git resalta tu nombre en negrita y muestra el día antes del mes. Coloca el puntero sobre un nombre para verlo completo."
         },
-        "sources": ["src/modules/git/view/mod.rs", "src/infrastructure/repository.rs"]
+        "sources": [
+          "src/modules/git/view/mod.rs",
+          "src/infrastructure/repository.rs"
+        ]
       },
       {
         "id": "borderless-source-editor",
@@ -2897,7 +3461,9 @@
           "ru": "При редактировании файла синяя рамка вокруг текста больше не появляется.",
           "es": "El editor de código conserva su aspecto sin borde mientras editas un archivo."
         },
-        "sources": ["src/ui/theme/fields.rs"]
+        "sources": [
+          "src/ui/theme/fields.rs"
+        ]
       },
       {
         "id": "space-delete-left-alignment",
@@ -2907,7 +3473,9 @@
           "ru": "В окне редактирования пространства кнопка удаления теперь находится слева. Кнопки отмены и сохранения остаются справа.",
           "es": "El editor de espacios coloca la acción de eliminar a la izquierda y las de cancelar y guardar a la derecha."
         },
-        "sources": ["src/ui/screens/space_form.rs"]
+        "sources": [
+          "src/ui/screens/space_form.rs"
+        ]
       },
       {
         "id": "context-submenu-hover",
@@ -2917,7 +3485,10 @@
           "ru": "Наведите указатель на пункт меню, чтобы открыть подменю. Панели соприкасаются по прямому краю. Переход на другой пункт закрывает подменю.",
           "es": "Coloca el puntero sobre una opción para abrir su submenú. Los paneles comparten un borde recto. Al pasar a otra opción, el submenú se cierra."
         },
-        "sources": ["src/ui/context_menu/mod.rs", "src/ui/screens/file_menu.rs"]
+        "sources": [
+          "src/ui/context_menu/mod.rs",
+          "src/ui/screens/file_menu.rs"
+        ]
       },
       {
         "id": "project-menu-hover-choices",
@@ -2927,7 +3498,9 @@
           "ru": "Наведите указатель на «Добавить проект», чтобы выбрать папку или клонировать репозиторий. Нажатие открывает диалог. При переносе проекта список пространств открывается сбоку.",
           "es": "Coloca el puntero sobre Añadir proyecto para elegir una carpeta o clonar un repositorio. Haz clic para abrir el diálogo. Al mover un proyecto, los espacios aparecen junto al menú."
         },
-        "sources": ["src/ui/screens/workspace.rs"]
+        "sources": [
+          "src/ui/screens/workspace.rs"
+        ]
       },
       {
         "id": "docker-inventory-refresh-and-registry-dialog",
@@ -2937,7 +3510,10 @@
           "ru": "Docker показывает предыдущий список во время обновления.",
           "es": "Docker conserva las listas visibles al actualizarlas."
         },
-        "sources": ["src/modules/docker/view.rs", "src/modules/docker/registry/view.rs"]
+        "sources": [
+          "src/modules/docker/view.rs",
+          "src/modules/docker/registry/view.rs"
+        ]
       },
       {
         "id": "temporarily-hide-kubernetes-module",
@@ -2961,7 +3537,10 @@
           "ru": "Раздел реестров Docker и действие публикации образа временно скрыты. IWE сохраняет подключения к реестрам.",
           "es": "El explorador de registros de Docker y la acción Publicar están ocultos temporalmente. IWE conserva las conexiones guardadas."
         },
-        "sources": ["src/modules/docker/view.rs", "src/modules/docker/registry/mod.rs"]
+        "sources": [
+          "src/modules/docker/view.rs",
+          "src/modules/docker/registry/mod.rs"
+        ]
       },
       {
         "id": "single-read-local-preview",
@@ -2971,7 +3550,9 @@
           "ru": "При открытии большого локального текстового файла IWE читает начало файла один раз.",
           "es": "IWE lee una sola vez el inicio de un archivo de texto local grande al abrir su primera página."
         },
-        "sources": ["src/infrastructure/workspace/pages.rs"]
+        "sources": [
+          "src/infrastructure/workspace/pages.rs"
+        ]
       },
       {
         "id": "compact-panel-search",
@@ -2981,7 +3562,10 @@
           "ru": "В Git и Pipelines уменьшилась высота заголовков. Сочетание клавиш поиска переводит фокус в поле выбранной панели.",
           "es": "Git y Pipelines usan cabeceras compactas. El atajo de búsqueda activa el campo del panel seleccionado."
         },
-        "sources": ["src/modules/git/view/mod.rs", "src/modules/pipelines/view/mod.rs"]
+        "sources": [
+          "src/modules/git/view/mod.rs",
+          "src/modules/pipelines/view/mod.rs"
+        ]
       },
       {
         "id": "docker-scroll-resources",
@@ -2991,7 +3575,9 @@
           "ru": "Прокрутите список Docker, чтобы увидеть больше ресурсов. При долгой загрузке внизу появляется сообщение.",
           "es": "Desplázate para ver más recursos de Docker. Las solicitudes lentas muestran un mensaje debajo de la lista."
         },
-        "sources": ["src/modules/docker/view.rs"]
+        "sources": [
+          "src/modules/docker/view.rs"
+        ]
       },
       {
         "id": "workspace-tabs-footer-and-finder-files",
@@ -3001,7 +3587,10 @@
           "ru": "Подсветка охватывает всю файловую вкладку. Строка состояния проходит под списком пространств. Дерево проекта скрывает файлы .DS_Store.",
           "es": "Las pestañas se resaltan en toda su anchura. La barra de estado se extiende bajo los espacios. El árbol oculta los archivos .DS_Store."
         },
-        "sources": ["src/ui/screens/workspace.rs", "src/infrastructure/workspace.rs"]
+        "sources": [
+          "src/ui/screens/workspace.rs",
+          "src/infrastructure/workspace.rs"
+        ]
       }
     ]
   },
@@ -3020,7 +3609,10 @@
           "ru": "Открывайте окно выбора цвета по образцу рядом со значением HEX, RGB или HSL в редакторе.",
           "es": "Abre el selector desde una muestra junto a un valor HEX, RGB o HSL en un archivo editable."
         },
-        "sources": ["src/ui/editor/color.rs", "src/domain/editor/colors/mod.rs"]
+        "sources": [
+          "src/ui/editor/color.rs",
+          "src/domain/editor/colors/mod.rs"
+        ]
       },
       {
         "id": "platform-notes-after-update",
@@ -3030,7 +3622,10 @@
           "ru": "После обновления приложение показывает общие изменения и изменения для вашей ОС. Полный список доступен на странице выпуска.",
           "es": "Tras actualizar, consulta los cambios comunes y los de tu sistema operativo. La página de la versión contiene todas las notas."
         },
-        "sources": ["src/ui/updates.rs", "src/app/updates/mod.rs"]
+        "sources": [
+          "src/ui/updates.rs",
+          "src/app/updates/mod.rs"
+        ]
       },
       {
         "id": "english-only-website",
@@ -3040,7 +3635,10 @@
           "ru": "Сайт теперь использует английский язык. Прежние русские и испанские ссылки ведут на английские страницы.",
           "es": "El sitio web ahora usa inglés. Los enlaces anteriores en ruso y español abren sus páginas en inglés."
         },
-        "sources": ["website/nuxt.config.ts", "website/app/error.vue"]
+        "sources": [
+          "website/nuxt.config.ts",
+          "website/app/error.vue"
+        ]
       }
     ]
   },
@@ -3074,7 +3672,10 @@
           "ru": "Контекстные меню слегка увеличиваются при открытии. Подменю перекрывают край родительского меню и отбрасывают тень.",
           "es": "Los menús contextuales crecen ligeramente al abrirse. Los submenús se superponen al menú principal y tienen sombra."
         },
-        "sources": ["src/ui/context_menu/mod.rs", "src/ui/theme/mod.rs"]
+        "sources": [
+          "src/ui/context_menu/mod.rs",
+          "src/ui/theme/mod.rs"
+        ]
       },
       {
         "id": "project-aware-file-types",
@@ -3084,7 +3685,10 @@
           "ru": "Меню «Создать» предлагает типы файлов проекта. Каждый тип подставляет имя и добавляет расширение при необходимости.",
           "es": "El menú Crear sugiere tipos de archivo del proyecto. Cada tipo propone un nombre y añade la extensión cuando hace falta."
         },
-        "sources": ["src/ui/screens/file_menu.rs", "src/app/files/operations.rs"]
+        "sources": [
+          "src/ui/screens/file_menu.rs",
+          "src/app/files/operations.rs"
+        ]
       },
       {
         "id": "update-url-parser-security",
@@ -3094,7 +3698,10 @@
           "ru": "Обновили обработчик ссылок, чтобы некоторые некорректные ссылки не приводили к сбою.",
           "es": "Actualizamos el analizador de enlaces para evitar un fallo con ciertos enlaces no válidos."
         },
-        "sources": ["Cargo.toml", "Cargo.lock"]
+        "sources": [
+          "Cargo.toml",
+          "Cargo.lock"
+        ]
       }
     ]
   },
@@ -3113,7 +3720,9 @@
           "ru": "Публикация этой версии была отменена.",
           "es": "Se canceló la publicación de esta versión."
         },
-        "sources": ["197c55c"]
+        "sources": [
+          "197c55c"
+        ]
       }
     ]
   },
@@ -3121,7 +3730,9 @@
     "version": "1.6.4",
     "status": "released",
     "publishedAt": "2026-11-25T22:21:56Z",
-    "tags": ["v1.6.4"],
+    "tags": [
+      "v1.6.4"
+    ],
     "source": "5f6159f1d92a96017d34036d147b408d358c5f03",
     "items": [
       {
@@ -3132,7 +3743,11 @@
           "ru": "Ссылки сайта и метаданные для поисковых систем теперь используют iwe-code.ru.",
           "es": "Los enlaces del sitio y los metadatos de búsqueda ahora usan iwe-code.ru."
         },
-        "sources": ["README.md", "website/public/sitemap.xml", "website/public/robots.txt"]
+        "sources": [
+          "README.md",
+          "website/public/sitemap.xml",
+          "website/public/robots.txt"
+        ]
       },
       {
         "id": "shared-markdown-view-mode",
@@ -3142,7 +3757,10 @@
           "ru": "Выберите режим просмотра один раз для всех файлов Markdown. IWE Code запомнит выбор после перезапуска.",
           "es": "Elige una vista para todos los archivos Markdown. IWE Code recuerda tu elección tras reiniciar."
         },
-        "sources": ["src/app/tabs/markdown.rs", "src/domain/workspace.rs"]
+        "sources": [
+          "src/app/tabs/markdown.rs",
+          "src/domain/workspace.rs"
+        ]
       },
       {
         "id": "windows-startup",
@@ -3152,8 +3770,13 @@
           "ru": "IWE Code снова открывает окно в Windows.",
           "es": "IWE Code vuelve a abrir su ventana en Windows."
         },
-        "sources": ["src/app/mod.rs", "src/infrastructure/external/windows.rs"],
-        "platforms": ["windows"]
+        "sources": [
+          "src/app/mod.rs",
+          "src/infrastructure/external/windows.rs"
+        ],
+        "platforms": [
+          "windows"
+        ]
       },
       {
         "id": "markdown-reading-layout",
@@ -3163,7 +3786,10 @@
           "ru": "Предпросмотр Markdown размещает текст по центру и выделяет заголовки, цитаты и блоки кода.",
           "es": "La vista previa de Markdown centra el texto y distingue los títulos, las citas y los bloques de código."
         },
-        "sources": ["src/ui/markdown/mod.rs", "src/ui/theme/palette.rs"]
+        "sources": [
+          "src/ui/markdown/mod.rs",
+          "src/ui/theme/palette.rs"
+        ]
       }
     ]
   },
@@ -3171,7 +3797,9 @@
     "version": "1.6.5",
     "status": "released",
     "publishedAt": "2026-11-29T18:29:07Z",
-    "tags": ["v1.6.5"],
+    "tags": [
+      "v1.6.5"
+    ],
     "source": "d19886bfee5967e5312f1b228c76f9dceea9b02e",
     "items": [
       {
@@ -3182,7 +3810,9 @@
           "ru": "Кнопка настроек выезжает при наведении на пространство.",
           "es": "El botón de configuración se desliza al pasar el cursor sobre un espacio."
         },
-        "sources": ["src/ui/screens/workspace.rs"]
+        "sources": [
+          "src/ui/screens/workspace.rs"
+        ]
       },
       {
         "id": "markdown-preview-selection",
@@ -3192,7 +3822,10 @@
           "ru": "Выделяйте и копируйте текст в предпросмотре Markdown.",
           "es": "Selecciona y copia texto en la vista previa de Markdown."
         },
-        "sources": ["src/ui/markdown/mod.rs", "src/ui/markdown/selection.rs"]
+        "sources": [
+          "src/ui/markdown/mod.rs",
+          "src/ui/markdown/selection.rs"
+        ]
       },
       {
         "id": "drag-projects-between-spaces",
@@ -3202,7 +3835,10 @@
           "ru": "Перетаскивайте проекты между пространствами в боковой панели.",
           "es": "Arrastra proyectos entre espacios en la barra lateral."
         },
-        "sources": ["src/ui/reorder/mod.rs", "src/app/spaces.rs"]
+        "sources": [
+          "src/ui/reorder/mod.rs",
+          "src/app/spaces.rs"
+        ]
       },
       {
         "id": "workspace-themes",
@@ -3226,7 +3862,10 @@
           "ru": "Выберите Islands для более холодной палитры, скруглённых элементов управления и шрифта JetBrains Mono.",
           "es": "Elige Islands para usar una paleta más fría, controles redondeados y la fuente JetBrains Mono."
         },
-        "sources": ["assets/themes/islands.json", "src/ui/theme/runtime.rs"]
+        "sources": [
+          "assets/themes/islands.json",
+          "src/ui/theme/runtime.rs"
+        ]
       },
       {
         "id": "closed-tab-cache-test-32-bit",
@@ -3236,8 +3875,13 @@
           "ru": "Тест кэша закрытых вкладок проверяет лимит памяти на 32-битных Windows и Linux.",
           "es": "La prueba de pestañas cerradas verifica el límite de memoria en Windows y Linux de 32 bits."
         },
-        "sources": ["src/app/tabs/tests.rs"],
-        "platforms": ["windows", "linux"]
+        "sources": [
+          "src/app/tabs/tests.rs"
+        ],
+        "platforms": [
+          "windows",
+          "linux"
+        ]
       },
       {
         "id": "ed25519-curve25519-security-update",
@@ -3247,7 +3891,11 @@
           "ru": "Обновили библиотеку проверки подписей, чтобы устранить уязвимость.",
           "es": "Actualizamos la biblioteca de verificación de firmas para corregir una vulnerabilidad."
         },
-        "sources": ["Cargo.toml", "Cargo.lock", "src/infrastructure/updates/mod.rs"]
+        "sources": [
+          "Cargo.toml",
+          "Cargo.lock",
+          "src/infrastructure/updates/mod.rs"
+        ]
       }
     ]
   },
@@ -3255,7 +3903,9 @@
     "version": "1.6.6",
     "status": "released",
     "publishedAt": "2026-11-29T23:33:07Z",
-    "tags": ["v1.6.6"],
+    "tags": [
+      "v1.6.6"
+    ],
     "source": "34e385d52964d9b967a3420d3e16cdd540ac71e1",
     "items": [
       {
@@ -3266,7 +3916,10 @@
           "ru": "Проект следует за курсором. Исходная строка скрывается, а пунктирная рамка отмечает место вставки. Кнопки наведения скрыты во время переноса.",
           "es": "El proyecto arrastrado sigue al cursor. La fila original se cierra y un borde discontinuo marca el lugar de inserción. Las acciones al pasar el cursor permanecen ocultas durante el arrastre."
         },
-        "sources": ["src/ui/reorder/project.rs", "src/ui/reorder/mod.rs"]
+        "sources": [
+          "src/ui/reorder/project.rs",
+          "src/ui/reorder/mod.rs"
+        ]
       },
       {
         "id": "collapse-spaces-during-reorder",
@@ -3276,7 +3929,9 @@
           "ru": "Пространства сворачиваются при перетаскивании. После перетаскивания каждое пространство возвращается в прежнее состояние.",
           "es": "Los espacios se contraen mientras los reordenas. Cada espacio recupera su estado anterior al terminar el arrastre."
         },
-        "sources": ["src/ui/reorder/mod.rs"]
+        "sources": [
+          "src/ui/reorder/mod.rs"
+        ]
       },
       {
         "id": "aligned-space-sidebar-actions",
@@ -3286,7 +3941,10 @@
           "ru": "При наведении на пространство появляются стрелка и кнопка настроек. Плюс выровнен по кнопке настроек.",
           "es": "Los espacios muestran la flecha y los ajustes al pasar el cursor. El botón de nuevo espacio se alinea con los ajustes."
         },
-        "sources": ["src/ui/screens/workspace.rs", "src/ui/hover_action.rs"]
+        "sources": [
+          "src/ui/screens/workspace.rs",
+          "src/ui/hover_action.rs"
+        ]
       },
       {
         "id": "workspace-panel-slide",
@@ -3296,7 +3954,10 @@
           "ru": "Панели рабочей области плавно появляются и скрываются со своей стороны.",
           "es": "Los paneles del espacio de trabajo se deslizan desde su borde al abrirse y cerrarse."
         },
-        "sources": ["src/ui/panel_slide.rs", "src/app/panel_motion.rs"]
+        "sources": [
+          "src/ui/panel_slide.rs",
+          "src/app/panel_motion.rs"
+        ]
       },
       {
         "id": "interface-animation-preference",
@@ -3306,7 +3967,10 @@
           "ru": "Анимации интерфейса можно отключить в общих настройках. Диалоги плавно открываются и закрываются.",
           "es": "Desactiva las animaciones de la interfaz en los ajustes generales. Los cuadros de diálogo se animan al abrirse y cerrarse."
         },
-        "sources": ["src/ui/screens/settings.rs", "src/ui/modal/transition.rs"]
+        "sources": [
+          "src/ui/screens/settings.rs",
+          "src/ui/modal/transition.rs"
+        ]
       },
       {
         "id": "fixed-workspace-toolbar",
@@ -3316,7 +3980,9 @@
           "ru": "Левая панель кнопок остаётся на месте при открытии и закрытии панелей рабочей области.",
           "es": "La barra izquierda permanece en su sitio al abrir o cerrar los paneles del espacio de trabajo."
         },
-        "sources": ["src/ui/screens/workspace.rs"]
+        "sources": [
+          "src/ui/screens/workspace.rs"
+        ]
       },
       {
         "id": "indented-space-projects",
@@ -3326,7 +3992,9 @@
           "ru": "В боковой панели проекты и кнопка «Добавить проект» отображаются с отступом под названием пространства. Значки папок убраны из списка проектов.",
           "es": "La barra lateral aplica una sangría a los proyectos y al botón Añadir proyecto de cada espacio. Las filas de proyectos omiten los iconos de carpeta."
         },
-        "sources": ["src/ui/screens/workspace.rs"]
+        "sources": [
+          "src/ui/screens/workspace.rs"
+        ]
       },
       {
         "id": "project-file-hover-preview",
@@ -3336,7 +4004,9 @@
           "ru": "Файлы проекта подсвечиваются при наведении, если включены вкладки предварительного просмотра.",
           "es": "Los archivos del proyecto se resaltan al pasar el cursor con las pestañas de vista previa activadas."
         },
-        "sources": ["src/ui/screens/workspace.rs"]
+        "sources": [
+          "src/ui/screens/workspace.rs"
+        ]
       },
       {
         "id": "docker-panel-workflow",
@@ -3360,7 +4030,10 @@
           "ru": "Выбирайте системный, быстрый или пользовательский профиль оболочки для новых вкладок терминала.",
           "es": "Elige un perfil de intérprete del sistema, rápido o personalizado para las pestañas nuevas del terminal."
         },
-        "sources": ["src/ui/screens/settings.rs", "src/modules/terminal/session/mod.rs"]
+        "sources": [
+          "src/ui/screens/settings.rs",
+          "src/modules/terminal/session/mod.rs"
+        ]
       },
       {
         "id": "docker-connection-message-wrap",
@@ -3370,7 +4043,10 @@
           "ru": "Сообщения о подключении Docker переносятся на несколько строк в узких панелях.",
           "es": "Los mensajes de conexión de Docker se ajustan en paneles estrechos."
         },
-        "sources": ["src/modules/docker/view.rs", "src/modules/docker/tests.rs"]
+        "sources": [
+          "src/modules/docker/view.rs",
+          "src/modules/docker/tests.rs"
+        ]
       }
     ]
   },
@@ -3378,7 +4054,9 @@
     "version": "1.6.7",
     "status": "released",
     "publishedAt": "2026-11-30T21:16:55Z",
-    "tags": ["v1.6.7"],
+    "tags": [
+      "v1.6.7"
+    ],
     "source": "3cfdd1c27d159bd2a44b760a46e3fec8cf0e5035",
     "items": [
       {
@@ -3389,7 +4067,10 @@
           "ru": "Высота шапки пространства теперь совпадает с шириной боковой панели инструментов.",
           "es": "La altura de la cabecera del espacio coincide con el ancho de la barra lateral de herramientas."
         },
-        "sources": ["src/ui/theme/mod.rs", "src/ui/screens/workspace.rs"]
+        "sources": [
+          "src/ui/theme/mod.rs",
+          "src/ui/screens/workspace.rs"
+        ]
       },
       {
         "id": "windows-caption-alignment",
@@ -3399,8 +4080,12 @@
           "ru": "Системные кнопки выровнены по центру шапки и расположены ближе к правому краю.",
           "es": "Los controles de ventana se alinean con el centro de la cabecera y quedan más cerca del borde derecho."
         },
-        "sources": ["src/ui/window_chrome.rs"],
-        "platforms": ["windows"]
+        "sources": [
+          "src/ui/window_chrome.rs"
+        ],
+        "platforms": [
+          "windows"
+        ]
       }
     ]
   },
@@ -3419,7 +4104,11 @@
           "ru": "Ссылки для загрузки и проверки обновлений теперь ведут в организацию IWE Code на GitHub.",
           "es": "Los enlaces de descarga y las comprobaciones de actualizaciones usan la organización IWE Code en GitHub."
         },
-        "sources": ["src/infrastructure/updates/mod.rs", "website/nuxt.config.ts"]
+        "sources": [
+          "src/infrastructure/updates/mod.rs",
+          "website/nuxt.config.ts",
+          "6499c7a7fe2e2b6755d83a0b470c1aa5880be9aa"
+        ]
       },
       {
         "id": "website-build-dependency-security",
@@ -3429,7 +4118,10 @@
           "ru": "Обновили зависимости сборки сайта, чтобы устранить уязвимости.",
           "es": "Se actualizaron las dependencias de compilación del sitio para corregir vulnerabilidades."
         },
-        "sources": ["website/package-lock.json"]
+        "sources": [
+          "website/package-lock.json",
+          "6499c7a7fe2e2b6755d83a0b470c1aa5880be9aa"
+        ]
       },
       {
         "id": "isolated-worktree-preflight",
@@ -3439,7 +4131,9 @@
           "ru": "Проверки перед отправкой в Git используют отдельные временные репозитории для тестов.",
           "es": "Las comprobaciones previas al envío usan repositorios temporales separados para las pruebas."
         },
-        "sources": [".githooks/pre-push"]
+        "sources": [
+          ".githooks/pre-push"
+        ]
       },
       {
         "id": "package-store",
@@ -3449,7 +4143,10 @@
           "ru": "Ищите модули, темы и языковые пакеты в настройках. Там же можно установить, обновить или удалить пакет.",
           "es": "Busca módulos, temas y paquetes de idiomas en Ajustes. Instala, actualiza o elimina paquetes desde la misma pantalla."
         },
-        "sources": ["src/app/store/mod.rs", "src/ui/store.rs"]
+        "sources": [
+          "src/app/store/mod.rs",
+          "src/ui/store.rs"
+        ]
       },
       {
         "id": "project-language-packages",
@@ -3459,12 +4156,17 @@
           "ru": "Языковые пакеты выбирают сервер для каждого подпроекта. Автодополнение и переход к определению работают в коде и поддерживаемых шаблонах.",
           "es": "Los paquetes de idiomas eligen un servidor por subproyecto. Completa código y abre definiciones en archivos y plantillas compatibles."
         },
-        "sources": ["src/app/editor/packs.rs", "src/infrastructure/language_server/routing/mod.rs"]
+        "sources": [
+          "src/app/editor/packs.rs",
+          "src/infrastructure/language_server/routing/mod.rs"
+        ]
       },
       {
         "id": "windows-language-tool-paths",
         "category": "fixed",
-        "platforms": ["windows"],
+        "platforms": [
+          "windows"
+        ],
         "text": {
           "en": "Vue can load the project's TypeScript SDK when IWE opens a Windows project through an extended-length path.",
           "ru": "Vue загружает TypeScript из проекта, открытого через расширенный путь Windows.",
@@ -3473,6 +4175,20 @@
         "sources": [
           "src/infrastructure/language_server/routing/mod.rs",
           "src/infrastructure/language_server/discovery.rs"
+        ]
+      },
+      {
+        "id": "independent-website-publication",
+        "category": "maintenance",
+        "text": {
+          "en": "The website publishes documentation independently. The editor and website share the same release notes.",
+          "ru": "Сайт публикует документацию независимо от выпуска редактора. Редактор и сайт используют общие описания версий.",
+          "es": "El sitio publica la documentación por separado. El editor y el sitio comparten las mismas notas de versión."
+        },
+        "sources": [
+          "docs/release-notes/releases.json",
+          ".github/workflows/bump-version.yml",
+          "docs/website.md"
         ]
       }
     ]

@@ -52,7 +52,7 @@ class PublishReleaseTests(unittest.TestCase):
         scripts = self.repo / ".github/scripts"
         scripts.mkdir(parents=True)
         shutil.copy(SCRIPTS / "release-notes.py", scripts)
-        ledger = Path("website/app/release-notes/releases.json")
+        ledger = Path("docs/release-notes/releases.json")
         (self.repo / ledger).parent.mkdir(parents=True)
         shutil.copy(ROOT / ledger, self.repo / ledger)
         self.calls = self.root / "gh-args"
@@ -91,7 +91,7 @@ class PublishReleaseTests(unittest.TestCase):
         self.assertNotIn("/es/docs/", notes)
 
     def test_unknown_release_note_platform_stops_publication(self):
-        ledger = self.repo / "website/app/release-notes/releases.json"
+        ledger = self.repo / "docs/release-notes/releases.json"
         records = json.loads(ledger.read_text())
         release = next(record for record in records if record["version"] == VERSION)
         release["items"][0]["platforms"] = ["unknown"]

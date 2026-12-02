@@ -1,20 +1,16 @@
 # Continuous integration
 
-GitHub Actions uses three workflows with English names.
+The editor repository runs two GitHub Actions workflows.
 
-- **Code Checks** runs application and website checks on main pushes. Application checks include
-  formatting, lint, type checks, dependency security, script checks, and tests. Website checks
-  include formatting, lint, type checks, dependency security, generation, and browser tests.
-- **Release New Version** manually prepares a version, builds packages, and publishes the release
-  with its tag. Its final jobs build and publish the website from the same prepared commit.
-
-- **Build and Publish Website** manually generates the website from main, uploads an artifact, and
-  publishes GitHub Pages.
+- **Code Checks** verifies formatting, lint, types, dependency security, release scripts, tests, and
+  packages on pushes to main.
+- **Release New Version** prepares a version, builds its packages, and publishes the release with
+  its tag.
 
 Code Checks uses the release runners and architecture targets listed below for Clippy, Cargo type
 checks, unit tests, and integration tests. It builds and packages all six targets after those checks
 pass. Packaging uses the release scripts and tests both Windows installers. Code Checks uses no
-release signing credentials and publishes no packages. Shared checks and website jobs run on Linux.
+release signing credentials and publishes no packages. Shared checks run on Linux.
 
 Integration tests cover the CLI, the local forwarding endpoint, external modules, and the MCP
 server. CI reports explicitly if the workspace has no integration test targets.
@@ -66,9 +62,8 @@ hook.
 
 GitHub Actions caches speed up repeated runs. Rust jobs restore the crate registry and compiled
 dependencies. They disable incremental compilation because every run starts from cached artifacts.
-The security job caches the cargo-audit binary. Website jobs cache npm packages and Playwright
-browsers. Checks and release builds share the platform link settings. Package verification and
-release builds share cached dependencies for each target.
+The security job caches the cargo-audit binary. Checks and release builds share the platform link
+settings. Package verification and release builds share cached dependencies for each target.
 
 ## Release packages
 
@@ -129,7 +124,7 @@ installs the fixture's external Vue server and invokes the editor's default defi
 4. Run the workflow. It updates Cargo.toml, Cargo.lock, and the release-note ledger.
 5. The workflow pushes the version commit and builds its packages.
 6. GitHub creates the tag when it publishes the release with all packages.
-7. Verify the GitHub release and the published website.
+7. Verify the GitHub release and its downloads. The website picks up the release on its next sync.
 
 For version 1.0.7, patch produces 1.0.8, minor produces 1.1.0, and major produces 2.0.0. For a
 development version such as 1.6.8-dev.1, patch promotes the same base version to 1.6.8. Minor and
@@ -139,15 +134,14 @@ push causes a normal push conflict. Branch protections must permit the workflow 
 commits. The workflow never force-pushes. Configure repository permissions before using this
 workflow.
 
-Code Checks runs only for main pushes. The version workflow uses needs dependencies for builds,
-publication, and website deployment. No dispatch requests or additional personal access tokens are
-required. Only version preparation and release publication receive contents write permission.
-Website deployment receives pages and id-token write permissions. The workflow checks out the
-prepared commit explicitly because the initiating event references main. The built-in token pushes
-the version commit without triggering another Code Checks run.
+The version workflow checks out the prepared commit for each build and publication job. Its built-in
+token pushes the version commit without triggering another Code Checks run. Only version preparation
+and release publication receive contents write permission.
 
-Website jobs explicitly require successful publication even when the release skips Windows
-packaging.
+The [website repository](https://github.com/iwe-code/iwe-code-website) runs its own **Website**
+workflow. It checks the public editor ledger and GitHub releases hourly and supports manual runs.
+The editor release requires no website deployment permissions or cross-repository secrets. See
+[website synchronization](website.md).
 
 The first version workflow job waits for the main push checks for the dispatched commit. These
 checks include packaging on all six targets. Preparation stops if checks fail, cancel, or time out.
@@ -161,11 +155,9 @@ must point to the prepared commit. The workflow never moves an existing tag.
 
 Start releases through Release New Version on main. Choose patch, minor, or major. Tag pushes do not
 start separate workflows. Retry failed jobs within the original run after transient build or
-deployment errors. Website failures leave the published application release available. The website
-download page lists the latest release with complete downloads for each platform. Release builds
-validate the tag, release notes, and package version. They build the prepared commit. Installer
-installation checks run when Windows packaging is enabled. All enabled builds and installers must
-succeed before publication.
+publication errors. Release builds validate the tag, release notes, and package version. They build
+the prepared commit. Installer installation checks run when Windows packaging is enabled. All
+enabled builds and installers must succeed before publication.
 
 The publication job signs one update manifest. It verifies the installation packages and update
 archives for the enabled targets, then adds SHA256SUMS. Releases include all targets by default and
@@ -183,9 +175,9 @@ IDs in release builds. These values are public identifiers, not secrets. Missing
 browser sign-in unconfigured. See [authentication setup](authentication.md) for provider
 registration.
 
-Linux builds and website browser tests share an APT setup script. If setup fails, the script
-replaces the configured Azure Ubuntu mirror with the official Ubuntu archive and retries. It
-preserves the Ubuntu release, security repositories, and signature checks.
+Linux builds use the APT setup script. If setup fails, the script replaces the configured Azure
+Ubuntu mirror with the official Ubuntu archive and retries. It preserves the Ubuntu release,
+security repositories, and signature checks.
 
 ## Naming compatibility
 
