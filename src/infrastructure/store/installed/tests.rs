@@ -8,7 +8,7 @@ fn install_at(
     archive: &Path,
     key: &[u8; 32],
 ) -> Result<Registry, Error> {
-    install_batch(root, &[(&item, archive)], key)
+    install_batch(root, &[(&item, archive)], std::slice::from_ref(key))
 }
 
 fn item(kind: Kind, version: &str, file: &Path) -> Package {
@@ -139,7 +139,12 @@ fn verifies_language_profile_and_publishes_it_only_after_authentication() {
         Err(Error::Integrity)
     ));
     assert!(Registry::load(&root).unwrap().packages.is_empty());
-    install_at(&root, item.clone(), &path, &key.verifying_key().to_bytes()).unwrap();
+    let other = SigningKey::from_bytes(&[19; 32]);
+    let trusted = [
+        other.verifying_key().to_bytes(),
+        key.verifying_key().to_bytes(),
+    ];
+    install_batch(&root, &[(&item, &path)], &trusted).unwrap();
     assert_eq!(
         fs::read(directory(&root, &item).join("assets/language.json")).unwrap(),
         data
@@ -243,7 +248,7 @@ fn invalid_second_package_rolls_back_a_group_update() {
     fs::write(&bad, b"invalid").unwrap();
     let mut broken = item(Kind::Language, "2.0.0", &bad);
     broken.id = "wrong".into();
-    assert!(install_batch(&root, &[(&next, &theme), (&broken, &bad)], &[0; 32]).is_err());
+    assert!(install_batch(&root, &[(&next, &theme), (&broken, &bad)], &[[0; 32]]).is_err());
     let loaded = Registry::load(&root).unwrap();
     assert_eq!(loaded.packages.len(), 1);
     assert_eq!(loaded.packages["sample"].package.version, first.version);

@@ -4190,6 +4190,20 @@
           ".github/workflows/bump-version.yml",
           "docs/website.md"
         ]
+      },
+      {
+        "id": "package-signing-key-rotation",
+        "category": "maintenance",
+        "text": {
+          "en": "IWE verifies new modules and language packages with the current signing key. Packages signed with the previous key remain compatible.",
+          "ru": "IWE проверяет новые модули и языковые пакеты новым ключом. Пакеты с подписью прежнего ключа остаются совместимыми.",
+          "es": "IWE verifica los módulos y paquetes de idiomas nuevos con la clave actual. Los paquetes firmados con la clave anterior siguen siendo compatibles."
+        },
+        "sources": [
+          "src/infrastructure/modules/package.rs",
+          "src/infrastructure/store/installed/mod.rs",
+          ".github/scripts/sign-module.py"
+        ]
       }
     ]
   }

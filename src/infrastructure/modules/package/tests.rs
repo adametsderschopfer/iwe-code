@@ -9,9 +9,14 @@ fn reads_a_signed_manifest_without_unpacking() {
     let archive = directory.path().join("sample.iwe-module");
     let key = testing::build_signed_package(&archive, "sample", "1.2.3", b"binary");
     let parsed =
-        manifest_with(&archive, Some(&key.verifying_key().to_bytes())).expect("read manifest");
+        manifest_with(&archive, Some(&[key.verifying_key().to_bytes()])).expect("read manifest");
     assert_eq!(parsed.id, "sample");
     assert_eq!(parsed.version.to_string(), "1.2.3");
+    let foreign = ed25519_dalek::SigningKey::from_bytes(&[99; 32]);
+    assert_eq!(
+        manifest_with(&archive, Some(&[foreign.verifying_key().to_bytes()])),
+        Err(Error::Signature)
+    );
 }
 
 #[test]
@@ -21,19 +26,38 @@ fn unsigned_packages_are_rejected() {
     testing::build_package(&archive, "sample", "1.0.0", b"binary");
     let key = testing::test_key();
     assert_eq!(
-        manifest_with(&archive, Some(&key.verifying_key().to_bytes())),
+        manifest_with(&archive, Some(&[key.verifying_key().to_bytes()])),
         Err(Error::Unsigned)
     );
 }
 
 #[test]
-fn foreign_signatures_are_rejected() {
-    let directory = tempfile::tempdir().expect("temporary directory");
-    let archive = directory.path().join("sample.iwe-module");
-    testing::build_signed_package(&archive, "sample", "1.0.0", b"binary");
-    let other = ed25519_dalek::SigningKey::from_bytes(&[99; 32]);
+fn only_intact_manifests_signed_with_trusted_keys_verify() {
+    use ed25519_dalek::{Signer, SigningKey};
+
+    let current = SigningKey::from_bytes(&[19; 32]);
+    let legacy = testing::test_key();
+    let foreign = SigningKey::from_bytes(&[99; 32]);
+    let trusted = [
+        current.verifying_key().to_bytes(),
+        legacy.verifying_key().to_bytes(),
+    ];
+    let bytes = b"original manifest";
+
+    for signer in [&current, &legacy] {
+        let signature = signer.sign(bytes).to_bytes();
+        assert_eq!(super::verify_manifest(bytes, &signature, &trusted), Ok(()));
+        assert_eq!(
+            super::verify_manifest(b"altered manifest", &signature, &trusted),
+            Err(Error::Signature)
+        );
+        assert_eq!(
+            super::verify_manifest(bytes, &signature, &[]),
+            Err(Error::Signature)
+        );
+    }
     assert_eq!(
-        manifest_with(&archive, Some(&other.to_bytes())),
+        super::verify_manifest(bytes, &foreign.sign(bytes).to_bytes(), &trusted),
         Err(Error::Signature)
     );
 }
@@ -42,7 +66,7 @@ fn foreign_signatures_are_rejected() {
 fn a_short_signature_is_rejected() {
     let key = testing::test_key();
     assert_eq!(
-        super::verify_manifest(b"{}", &[0; 32], &key.verifying_key().to_bytes()),
+        super::verify_manifest(b"{}", &[0; 32], &[key.verifying_key().to_bytes()]),
         Err(Error::Signature)
     );
 }
@@ -132,7 +156,7 @@ fn rejects_missing_archive_and_unsupported_target() {
     let key = testing::test_key();
     testing::build_signed_package_with(&archive, only_other, b"binary", &key);
     assert_eq!(
-        manifest_with(&archive, Some(&key.verifying_key().to_bytes())),
+        manifest_with(&archive, Some(&[key.verifying_key().to_bytes()])),
         Err(Error::UnsupportedTarget)
     );
 }

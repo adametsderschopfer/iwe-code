@@ -13,7 +13,7 @@ use std::{
 ///
 /// Returns the updated registry and the installed module identifier.
 pub(crate) fn install(archive: &Path) -> Result<(ModuleRegistry, String), Error> {
-    install_locked(archive, package::verification_key())
+    install_locked(archive, package::verification_keys())
 }
 
 pub(crate) fn install_from_store(
@@ -23,18 +23,18 @@ pub(crate) fn install_from_store(
     if package::digest_file(archive)? != digest {
         return Err(Error::Signature);
     }
-    install_locked(archive, Some(package::PACKAGE_KEY))
+    install_locked(archive, Some(package::PACKAGE_KEYS))
 }
 
 fn install_locked(
     archive: &Path,
-    key: Option<&[u8; 32]>,
+    keys: Option<&[[u8; 32]]>,
 ) -> Result<(ModuleRegistry, String), Error> {
     let root = super::modules_root()?;
     let registry_file = registry::path()?;
     let _lock = lock(&root)?;
     let current = registry::load_at(&registry_file)?;
-    install_into(archive, &current, &root, &registry_file, key)
+    install_into(archive, &current, &root, &registry_file, keys)
 }
 
 /// Remove an installed module and persist the updated registry.
@@ -55,9 +55,9 @@ pub(super) fn install_into(
     current: &ModuleRegistry,
     root: &Path,
     registry_file: &Path,
-    key: Option<&[u8; 32]>,
+    keys: Option<&[[u8; 32]]>,
 ) -> Result<(ModuleRegistry, String), Error> {
-    let manifest = package::manifest_with(archive, key)?;
+    let manifest = package::manifest_with(archive, keys)?;
     if let Some(installed) = current.get(&manifest.id)
         && manifest.version <= installed.manifest.version
     {

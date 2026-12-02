@@ -6,7 +6,7 @@ The script reads the Ed25519 private key from IWE_MODULE_SIGNING_KEY in PEM
 format, computes a SHA-256 digest for every packaged file except manifest.json
 and manifest.sig, stores the digests in the manifest, and signs the exact
 manifest bytes into manifest.sig. The private key must match the public key
-embedded in the application at assets/module-public-key.bin.
+embedded in the application at assets/module-release-public-key.bin.
 
 Run this script on packages intended for distribution. Development packages
 can skip signing by launching the application with IWE_ALLOW_UNSIGNED_MODULES.
@@ -26,6 +26,8 @@ MAX_PACKAGE = 128 * 1024 * 1024
 MANIFEST_NAME = "manifest.json"
 SIGNATURE_NAME = "manifest.sig"
 EXCLUDED = {MANIFEST_NAME, SIGNATURE_NAME}
+# DER SubjectPublicKeyInfo prefix for an Ed25519 raw public key (RFC 8410).
+ED25519_SPKI = bytes.fromhex("302a300506032b6570032100")
 
 
 def fail(message: str) -> int:
@@ -56,14 +58,15 @@ def valid_entry_path(path: str) -> bool:
 
 
 def public_key_path() -> Path:
-    return Path(__file__).resolve().parents[2] / "assets" / "module-public-key.bin"
+    return Path(__file__).resolve().parents[2] / "assets" / "module-release-public-key.bin"
 
 
 def sign_manifest(key_file: Path, manifest_bytes: bytes) -> bytes:
     public_der = subprocess.check_output(
         ["openssl", "pkey", "-in", str(key_file), "-pubout", "-outform", "DER"]
     )
-    if public_der[-32:] != public_key_path().read_bytes():
+    public_key = public_key_path().read_bytes()
+    if len(public_key) != 32 or public_der != ED25519_SPKI + public_key:
         raise ValueError("Signing key does not match the embedded verification key")
     with tempfile.TemporaryDirectory(prefix="iwe-signing-") as directory:
         source = Path(directory) / MANIFEST_NAME

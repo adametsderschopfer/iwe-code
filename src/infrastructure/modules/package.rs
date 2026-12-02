@@ -25,8 +25,11 @@ const SIGNATURE_BYTES: usize = 64;
 const MANIFEST_NAME: &str = "manifest.json";
 const SIGNATURE_NAME: &str = "manifest.sig";
 
-/// Public key that verifies every distributed module package.
-pub(crate) const PACKAGE_KEY: &[u8; 32] = include_bytes!("../../../assets/module-public-key.bin");
+/// Embedded release and legacy keys for signed modules and language packages.
+pub(crate) const PACKAGE_KEYS: &[[u8; 32]] = &[
+    *include_bytes!("../../../assets/module-release-public-key.bin"),
+    *include_bytes!("../../../assets/module-public-key.bin"),
+];
 
 /// Validated package content staged for installation.
 #[derive(Debug, PartialEq)]
@@ -40,17 +43,17 @@ pub(crate) struct Package {
 
 /// Read and verify only the manifest from a package archive.
 pub(crate) fn manifest(archive: &Path) -> Result<Manifest, Error> {
-    manifest_with(archive, verification_key())
+    manifest_with(archive, verification_keys())
 }
 
-/// Read a package manifest, verifying its signature with the given key.
+/// Read a package manifest, verifying its signature with the given keys.
 ///
 /// Verification is skipped only when the caller passes `None`, which the
 /// `IWE_ALLOW_UNSIGNED_MODULES` override and tests use.
-pub(crate) fn manifest_with(archive: &Path, key: Option<&[u8; 32]>) -> Result<Manifest, Error> {
-    let bytes = signed_manifest(archive, key)?;
+pub(crate) fn manifest_with(archive: &Path, keys: Option<&[[u8; 32]]>) -> Result<Manifest, Error> {
+    let bytes = signed_manifest(archive, keys)?;
     let manifest: Manifest = serde_json::from_slice(&bytes).map_err(|_| Error::Invalid)?;
-    if key.is_some() && manifest.digests.is_empty() {
+    if keys.is_some() && manifest.digests.is_empty() {
         // A signature over a manifest without digests leaves the packaged
         // binaries unprotected, so signed packages must carry digests.
         return Err(Error::Signature);
@@ -59,7 +62,7 @@ pub(crate) fn manifest_with(archive: &Path, key: Option<&[u8; 32]>) -> Result<Ma
     Ok(manifest)
 }
 
-pub(crate) fn signed_manifest(archive: &Path, key: Option<&[u8; 32]>) -> Result<Vec<u8>, Error> {
+pub(crate) fn signed_manifest(archive: &Path, keys: Option<&[[u8; 32]]>) -> Result<Vec<u8>, Error> {
     let size = fs::metadata(archive).map_err(|_| Error::Invalid)?.len();
     if size > MAX_PACKAGE {
         return Err(Error::TooLarge);
@@ -100,9 +103,9 @@ pub(crate) fn signed_manifest(archive: &Path, key: Option<&[u8; 32]>) -> Result<
         }
     }
     let bytes = bytes.ok_or(Error::Invalid)?;
-    if let Some(key) = key {
+    if let Some(keys) = keys {
         let signature = signature.as_deref().ok_or(Error::Unsigned)?;
-        verify_manifest(&bytes, signature, key).map_err(|_| Error::Signature)?;
+        verify_manifest(&bytes, signature, keys)?;
     }
     Ok(bytes)
 }
@@ -111,27 +114,26 @@ pub(crate) fn signed_manifest(archive: &Path, key: Option<&[u8; 32]>) -> Result<
 pub(crate) fn verify_manifest(
     bytes: &[u8],
     signature: &[u8],
-    public: &[u8; 32],
+    keys: &[[u8; 32]],
 ) -> Result<(), Error> {
-    if signature.len() != SIGNATURE_BYTES {
-        return Err(Error::Signature);
+    let signature = Signature::from_slice(signature).map_err(|_| Error::Signature)?;
+    if keys.iter().any(|public| {
+        VerifyingKey::from_bytes(public)
+            .is_ok_and(|key| key.verify_strict(bytes, &signature).is_ok())
+    }) {
+        Ok(())
+    } else {
+        Err(Error::Signature)
     }
-    VerifyingKey::from_bytes(public)
-        .map_err(|_| Error::Signature)?
-        .verify_strict(
-            bytes,
-            &Signature::from_slice(signature).map_err(|_| Error::Signature)?,
-        )
-        .map_err(|_| Error::Signature)
 }
 
-/// The verifying key for distributed packages, unless the development
+/// The verifying keys for distributed packages, unless the development
 /// override disables signature enforcement for this process.
-pub(crate) fn verification_key() -> Option<&'static [u8; 32]> {
+pub(crate) fn verification_keys() -> Option<&'static [[u8; 32]]> {
     if std::env::var_os("IWE_ALLOW_UNSIGNED_MODULES").is_some() {
         None
     } else {
-        Some(PACKAGE_KEY)
+        Some(PACKAGE_KEYS)
     }
 }
 
