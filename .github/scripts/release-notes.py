@@ -8,7 +8,7 @@ from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parents[2]
-LEDGER = ROOT / "website/app/release-notes/releases.json"
+LEDGER = ROOT / "docs/release-notes/releases.json"
 LANGUAGES = {"en", "ru", "es"}
 PLATFORMS = {"macos", "windows", "linux"}
 CATEGORIES = {"added": "New", "changed": "Improved", "fixed": "Fixed", "maintenance": "Maintenance"}

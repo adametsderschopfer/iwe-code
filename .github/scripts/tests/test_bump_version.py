@@ -19,7 +19,7 @@ class BumpVersionTests(unittest.TestCase):
             f'[[package]]\nname = "iwe"\nversion = "{version}"\n'
             '[[package]]\nname = "other"\nversion = "1.2.3"\n'
         )
-        ledger = root / "website/app/release-notes/releases.json"
+        ledger = root / "docs/release-notes/releases.json"
         ledger.parent.mkdir(parents=True)
         ledger.write_text(json.dumps([{
             "version": "unreleased", "status": "prepared", "source": None,
@@ -38,6 +38,27 @@ class BumpVersionTests(unittest.TestCase):
                 self.assertEqual(records[1]["items"], [])
                 self.assertIn(f'version = "{expected}"', (root / "Cargo.toml").read_text())
                 self.assertIn('name = "other"\nversion = "1.2.3"', (root / "Cargo.lock").read_text())
+
+    def test_promoting_notes_preserves_historical_sources_without_a_site_checkout(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            item = {"id": "new-note", "text": {"en": "Update", "ru": "Обновление", "es": "Actualización"}}
+            ledger = self.fixture(root, [item])
+            records = json.loads(ledger.read_text(encoding="utf-8"))
+            history = {
+                "version": "1.2.3", "status": "released", "source": "a" * 40,
+                "tags": ["v1.2.3"], "publishedAt": "2025-11-30T10:00:00Z",
+                "items": [{"id": "old-note", "sources": ["website/app/page.vue"]}],
+            }
+            ledger.write_text(json.dumps([history, *records]), encoding="utf-8")
+
+            BUMP.prepare(root, "patch")
+
+            historical, prepared, unreleased = json.loads(ledger.read_text(encoding="utf-8"))
+            self.assertEqual(historical, history)
+            self.assertEqual(prepared["items"], [item])
+            self.assertEqual(unreleased["items"], [])
+            self.assertFalse((root / "website").exists())
 
     def test_empty_notes_leave_files_unchanged(self):
         with tempfile.TemporaryDirectory() as directory:

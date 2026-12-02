@@ -151,8 +151,8 @@ failure.
 External modules add capabilities without recompiling the application. A module is a separate
 operating-system process. The host exchanges one JSON document per line with the process over stdin
 and stdout. The protocol version is `api: 1`. See [ADR 0002](adr/0002-external-modules.md) for the
-decision record and the module development guide on the website for the protocol and package
-reference.
+decision record. The [module development guide](https://iwe-code.ru/docs/module-development/)
+documents the protocol and package format.
 
 A package is a gzipped tar archive with the `.iwe-module` extension. It contains `manifest.json`, a
 `manifest.sig` signature, one executable per platform under `binaries/<target>/`, and optional

@@ -1,7 +1,9 @@
 # Repository transfer and recovery
 
 The source repository is `adametsderschopfer/iwe-code`. The destination is `iwe-code/iwe-code`. The
-stable GitHub repository ID is `1450467678`. The custom Pages domain is `iwe-code.ru`.
+stable GitHub repository ID is `1450467678`. At transfer time, the editor repository hosted
+`iwe-code.ru`. The [website repository](https://github.com/iwe-code/iwe-code-website) now owns the
+domain and deploys the website.
 
 ## Before transfer
 
@@ -50,11 +52,11 @@ repository workflows operate independently of these installations.
 
 ## Recovery
 
-Restore Pages settings and redeploy a known-good revision if the site fails. If GitHub reports a
-domain ownership conflict, verify the domain with the destination organization using its supplied
-DNS record. Preserve the previous release tags and assets throughout recovery. Inspect GitHub
-redirects if older clients lose access. An affected published client uses its embedded endpoint
-until it receives an update. Escalate a missing repository redirect to GitHub before reusing the
-previous namespace.
+Restore Pages settings in the website repository and redeploy a known-good revision if the site
+fails. See [website delivery](website.md). If GitHub reports a domain ownership conflict, verify the
+domain with the destination organization using its supplied DNS record. Preserve the previous
+release tags and assets throughout recovery. Inspect GitHub redirects if older clients lose access.
+An affected published client uses its embedded endpoint until it receives an update. Escalate a
+missing repository redirect to GitHub before reusing the previous namespace.
 
 [GitHub repository transfer behavior](https://docs.github.com/en/repositories/creating-and-managing-repositories/transferring-a-repository)
