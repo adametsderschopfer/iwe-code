@@ -4090,7 +4090,7 @@
     ]
   },
   {
-    "version": "1.6.8",
+    "version": "unreleased",
     "status": "prepared",
     "publishedAt": null,
     "tags": [],
@@ -4204,15 +4204,23 @@
           "src/infrastructure/store/installed/mod.rs",
           ".github/scripts/sign-module.py"
         ]
+      },
+      {
+        "id": "windows-installer-test-profile-cleanup",
+        "category": "maintenance",
+        "platforms": [
+          "windows"
+        ],
+        "text": {
+          "en": "Windows installer checks retry temporary profile cleanup when Windows reports a nonempty directory. Persistent errors list the remaining files.",
+          "ru": "Проверка установщика в Windows повторяет удаление временного профиля, если папка ещё не пуста. При повторяющейся ошибке показывает оставшиеся файлы.",
+          "es": "La prueba del instalador de Windows reintenta eliminar el perfil temporal si quedan archivos. Si el error persiste, muestra los archivos restantes."
+        },
+        "sources": [
+          ".github/scripts/test-windows-installer.ps1",
+          ".github/scripts/remove-installer-test-profile.ps1"
+        ]
       }
     ]
-  },
-  {
-    "version": "unreleased",
-    "status": "prepared",
-    "publishedAt": null,
-    "tags": [],
-    "source": null,
-    "items": []
   }
 ]

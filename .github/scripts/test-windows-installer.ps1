@@ -54,7 +54,7 @@ try {
 } finally {
     $process = Start-Process "$directory/unins000.exe" -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART') -Wait -PassThru
     if ($process.ExitCode -ne 0) { throw 'Uninstallation failed.' }
-    if (Test-Path $data) { Remove-Item $data -Recurse -Force }
 }
 for ($attempt = 0; $attempt -lt 100 -and (Test-Path $directory); $attempt++) { Start-Sleep -Milliseconds 100 }
 if (Test-Path $directory) { throw 'Uninstallation left application files behind.' }
+& "$PSScriptRoot/remove-installer-test-profile.ps1" -Path $data
