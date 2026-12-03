@@ -2877,14 +2877,22 @@ async fn typescript_actions_keep_edits_and_targets_in_the_owning_project() {
         crate::app::shortcuts::command_message(Command::ParameterInfo).unwrap(),
     )
     .await;
-    let card = app
-        .editor
-        .documentation
-        .as_ref()
-        .and_then(|r| r.card.as_ref())
-        .unwrap();
-    assert!(card.title.contains("displayName("));
-    assert!(matches!(&card.blocks[0],documentation::Body::Plain(label) if label.contains("age")));
+    let request = app.editor.documentation.as_ref().unwrap();
+    let card = request.card.as_ref().unwrap();
+    assert_eq!(card.title, "displayName(name: string, age: number): string");
+    assert_eq!(card.note, Some(Key::ActiveParameter));
+    let Some(documentation::Body::Code { source, .. }) = card.blocks.first() else {
+        panic!("expected a code block for the active parameter");
+    };
+    assert_eq!(source, "age: number");
+    let theme = app.theme();
+    let heading = card.snippets.spans(&request.language, &card.title, &theme);
+    assert!(
+        heading
+            .iter()
+            .any(|span| span.text.as_ref() == "displayName"
+                && span.color == Some(crate::ui::theme::syntax::FUNCTION.resolve(&theme)))
+    );
 }
 
 #[tokio::test]

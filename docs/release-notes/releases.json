@@ -4533,7 +4533,8 @@
         "sources": [
           "src/app/editor/definition.rs",
           "src/app/editor/documentation/mod.rs",
-          "src/ui/screens/settings.rs"
+          "src/ui/screens/settings.rs",
+          "src/app/editor/tests.rs"
         ]
       },
       {
