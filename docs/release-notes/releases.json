@@ -4519,7 +4519,8 @@
         },
         "sources": [
           "src/app/editor/menu/workspace.rs",
-          "src/infrastructure/editor/workspace_edits/mod.rs"
+          "src/infrastructure/editor/workspace_edits/mod.rs",
+          "src/infrastructure/language_server/service/tests.rs"
         ]
       },
       {

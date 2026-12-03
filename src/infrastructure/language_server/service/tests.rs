@@ -1,5 +1,14 @@
 use super::*;
 
+fn existing_file_from_uri(uri: &str) -> PathBuf {
+    url::Url::parse(uri)
+        .unwrap()
+        .to_file_path()
+        .unwrap()
+        .canonicalize()
+        .unwrap()
+}
+
 #[tokio::test]
 async fn asset_definitions_use_the_current_draft_without_a_language_server() {
     let project = tempfile::tempdir().unwrap();
@@ -940,9 +949,7 @@ async fn mobile_style_rename_and_unsaved_theme_definition() {
         );
     }
     let packages = PathBuf::from(std::env::var_os("IWE_LANGUAGE_PACK_SOURCES").unwrap());
-    let workspace = PathBuf::from(std::env::var_os("IWE_LANGUAGE_PACK_FIXTURES").unwrap())
-        .canonicalize()
-        .unwrap();
+    let workspace = PathBuf::from(std::env::var_os("IWE_LANGUAGE_PACK_FIXTURES").unwrap());
     let profiles = routing::load(vec![(
         packages.join("packages/typescript/language.json"),
         PathBuf::new(),
@@ -957,7 +964,7 @@ async fn mobile_style_rename_and_unsaved_theme_definition() {
             character: prefix.rsplit('\n').next().unwrap().encode_utf16().count() as u32,
         }
     };
-    let native = workspace.join("react-native");
+    let native = workspace.join("react-native").canonicalize().unwrap();
     let app = native.join("App.tsx");
     let styles = native.join("styles.ts");
     let source = std::fs::read_to_string(&app).unwrap();
@@ -975,7 +982,7 @@ async fn mobile_style_rename_and_unsaved_theme_definition() {
         .unwrap();
     let mut changed_files = std::collections::BTreeSet::new();
     let mut inspect = |uri: &str, edits: &Value| {
-        let file = url::Url::parse(uri).unwrap().to_file_path().unwrap();
+        let file = existing_file_from_uri(uri);
         let original = std::fs::read_to_string(&file).unwrap();
         for edit in edits.as_array().unwrap() {
             assert_eq!(edit["newText"], "headingStyle");
@@ -1001,7 +1008,10 @@ async fn mobile_style_rename_and_unsaved_theme_definition() {
     }
     assert_eq!(changed_files, [app, styles].into_iter().collect());
 
-    let uni = workspace.join("react-native-unistyles");
+    let uni = workspace
+        .join("react-native-unistyles")
+        .canonicalize()
+        .unwrap();
     let style = uni.join("styles.ts");
     let theme = uni.join("theme.ts");
     let style_text = std::fs::read_to_string(&style)
@@ -1034,7 +1044,7 @@ async fn mobile_style_rename_and_unsaved_theme_definition() {
             .as_str()
             .or_else(|| hit["targetUri"].as_str())
             .unwrap();
-        assert_eq!(url::Url::parse(uri).unwrap().to_file_path().unwrap(), theme);
+        assert_eq!(existing_file_from_uri(uri), theme);
         let range: crate::domain::language::Range = serde_json::from_value(
             hit.get("targetSelectionRange")
                 .unwrap_or(&hit["range"])
@@ -1077,7 +1087,7 @@ async fn react_prop_rename_edits_typed_and_javascript_callers_without_touching_u
     let fixtures = PathBuf::from(std::env::var_os("IWE_LANGUAGE_PACK_FIXTURES").unwrap())
         .canonicalize()
         .unwrap();
-    let root = fixtures.join("react");
+    let root = fixtures.join("react").canonicalize().unwrap();
     let package = PathBuf::from(std::env::var_os("IWE_LANGUAGE_PACK_SOURCES").unwrap())
         .join("packages/typescript/language.json");
     let profiles = Arc::new(routing::load(vec![(package, PathBuf::new(), true)]).unwrap());
@@ -1114,7 +1124,7 @@ async fn react_prop_rename_edits_typed_and_javascript_callers_without_touching_u
     }
     assert_eq!(edits.len(), 3);
     for (uri, entry) in edits {
-        let file = url::Url::parse(&uri).unwrap().to_file_path().unwrap();
+        let file = existing_file_from_uri(&uri);
         let before = std::fs::read_to_string(&file).unwrap();
         let edits = serde_json::from_value::<Vec<TextEdit>>(entry).unwrap();
         let after = apply_edits(&before, &edits).unwrap();
