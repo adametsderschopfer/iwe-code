@@ -65,6 +65,43 @@ impl Selection {
     pub(crate) fn lane(&self) -> Option<Lane> {
         self.lane
     }
+    /// Map the caret of a plain paged preview back to its position in the source file.
+    pub(crate) fn source_caret(
+        &self,
+        document: &Document,
+    ) -> Option<crate::domain::language::Position> {
+        if self.fingerprint != Some(document.fingerprint) || self.lane != Some(Lane::Unified) {
+            return None;
+        }
+        let position = self.focus?;
+        let original = document.source_lines.get(position.row)?;
+        let offset = source_offset(original, position.byte, false);
+        Some(crate::domain::language::Position {
+            line: document
+                .line_info
+                .get(position.row)?
+                .number
+                .checked_sub(1)?
+                .try_into()
+                .ok()?,
+            character: original
+                .get(..offset)?
+                .encode_utf16()
+                .count()
+                .try_into()
+                .ok()?,
+        })
+    }
+
+    pub(crate) fn reveal_caret(&mut self, document: &Document, row: usize, source_byte: usize) {
+        let prefix = &document.source_lines[row][..source_byte];
+        let byte = prefix.len() + 3 * prefix.bytes().filter(|byte| *byte == b'\t').count();
+        let position = Position { row, byte };
+        self.update(Action::Start(Lane::Unified, position), document);
+        self.update(Action::End, document);
+        self.highlighted_row = Some(row);
+    }
+
     pub(crate) fn highlights_line(&self, document: &Document, lane: Lane, row: usize) -> bool {
         self.fingerprint == Some(document.fingerprint)
             && self.lane == Some(lane)

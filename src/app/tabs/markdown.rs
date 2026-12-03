@@ -75,6 +75,7 @@ impl App {
         self.workspace.preferences.markdown_view_mode = mode;
         self.editor.menu = None;
         self.editor.rename = None;
+        self.editor.renames.preview = None;
         self.editor.suggestions = None;
         self.editor.definitions.clear();
         let focus = if mode == MarkdownViewMode::Preview {

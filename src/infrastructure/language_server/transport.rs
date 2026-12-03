@@ -5,7 +5,7 @@ use std::io;
 use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
 const MAX_HEADER_BYTES: usize = 8 * 1024;
-const MAX_MESSAGE_BYTES: usize = 16 * 1024 * 1024;
+pub(crate) const MAX_MESSAGE_BYTES: usize = 16 * 1024 * 1024;
 
 pub(super) async fn read(reader: &mut (impl AsyncBufRead + Unpin)) -> io::Result<Value> {
     let mut length = None;

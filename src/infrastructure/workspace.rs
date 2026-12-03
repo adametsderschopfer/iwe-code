@@ -7,6 +7,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
+pub(crate) mod file_facts;
 pub(crate) mod images;
 pub(crate) mod pages;
 
@@ -27,6 +28,7 @@ pub(crate) fn config_path() -> Result<PathBuf, Failure> {
 
 pub(crate) async fn load() -> Result<(Workspace, Option<PathBuf>), Failure> {
     tokio::task::spawn_blocking(|| {
+        super::editor::workspace_edits::recover().map_err(|_| Failure::Storage)?;
         let _ = std::fs::create_dir_all(super::project_clone::default_parent());
         let path = config_path()?;
         let mut workspace = load_at(&path)?;
@@ -50,6 +52,7 @@ pub(crate) async fn load() -> Result<(Workspace, Option<PathBuf>), Failure> {
 /// Load the workspace metadata without applying launch-argument selection.
 pub(crate) async fn load_metadata() -> Result<Workspace, Failure> {
     tokio::task::spawn_blocking(|| {
+        super::editor::workspace_edits::recover().map_err(|_| Failure::Storage)?;
         let path = config_path()?;
         let mut workspace = load_at(&path)?;
         workspace.normalize();

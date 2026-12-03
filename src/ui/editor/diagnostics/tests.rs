@@ -40,7 +40,7 @@ fn real_hover_keeps_wrapped_diagnostic_text_inside_the_editor() {
             .padding(super::super::TEXT_PADDING)
             .height(Length::Fill)
             .size(16),
-        view::<()>(&content, &diagnostics),
+        view::<()>(&content, &diagnostics, true),
     ])
     .id("test-editor")
     .width(Length::Fill)
@@ -137,7 +137,7 @@ fn a_long_diagnostic_scrolls_in_place_inside_a_short_editor() {
             .padding(super::super::TEXT_PADDING)
             .size(16)
             .height(Length::Fill),
-        view::<()>(&content, &diagnostics),
+        view::<()>(&content, &diagnostics, true),
     ];
     let mut ui = iced_test::Simulator::with_size(Default::default(), (260., 145.), editor);
     let mut anchor = None;

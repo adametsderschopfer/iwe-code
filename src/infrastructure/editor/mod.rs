@@ -1,5 +1,7 @@
 //! Save local snapshots without truncating the destination on write failure.
 
+pub(crate) mod workspace_edits;
+
 use crate::domain::editor::LIMIT;
 use std::{
     fs,
@@ -13,6 +15,30 @@ pub(crate) enum Error {
     Changed,
     TooLarge,
     Symlink,
+}
+
+/// Resolve matching EditorConfig sections on the file loading worker.
+pub(crate) fn indentation(path: &Path) -> crate::domain::editor::indentation::Indentation {
+    use crate::domain::editor::indentation::Indentation;
+    use ec4rs::property::{IndentSize, IndentStyle, TabWidth};
+    let mut result = Indentation::for_path(path);
+    let Ok(properties) = ec4rs::properties_of(path) else {
+        return result;
+    };
+    if let Ok(style) = properties.get::<IndentStyle>() {
+        result.tabs = style == IndentStyle::Tabs;
+    }
+    let width = match properties.get::<IndentSize>() {
+        Ok(IndentSize::Value(width @ 1..=256)) => Some(width),
+        _ => None,
+    };
+    let tab_width = match properties.get::<TabWidth>() {
+        Ok(TabWidth::Value(width @ 1..=256)) => Some(width),
+        _ => None,
+    };
+    result.tab_width = tab_width.or(width).unwrap_or(result.tab_width);
+    result.width = width.or(tab_width).unwrap_or(result.width);
+    result
 }
 
 pub(crate) fn save(path: &Path, expected: &str, text: &str) -> Result<(), Error> {

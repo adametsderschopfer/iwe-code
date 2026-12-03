@@ -795,14 +795,27 @@ keys across keyboard layouts. Undo uses Command+Z or Ctrl+Z. Add Shift for redo.
 
 A background worker opens editable files while other tabs remain available. The editor lays out
 visible text when its viewport appears. A background worker colors lines through the visible region.
-It resumes from unchanged blocks when you edit or scroll. You can switch tabs or continue typing
-while it prepares colors. The editor supports selection, cut, copy, paste, multiline syntax
-highlighting, and line navigation. See [code assistance](language-servers.md) for completion,
-definitions, diagnostics, and local language server configuration. Tab inserts four spaces. Line
-numbers follow the editor's layout and scrolling, including cursor navigation. The line-number
-preference controls their visibility. The separate save and saved-version toolbar is removed. The
-tab marks unsaved changes and shows save errors in its tooltip. Errors also appear in notifications.
-Failed saves stop automatic retries, including after further edits.
+JSX and TSX keep their syntax colors after multiline component attributes and when scrolling to
+later declarations. It resumes from unchanged blocks when you edit or scroll. You can switch tabs or
+continue typing while it prepares colors. The editor supports selection, cut, copy, paste, multiline
+syntax highlighting, and line navigation. See [code assistance](language-servers.md) for completion,
+definitions, diagnostics, and local language server configuration. Line numbers follow the editor's
+layout and scrolling, including cursor navigation. The line-number preference controls their
+visibility. The separate save and saved-version toolbar is removed. The tab marks unsaved changes
+and shows save errors in its tooltip. Errors also appear in notifications. Failed saves stop
+automatic retries, including after further edits.
+
+Enter keeps the current indentation. After an opening delimiter, Enter adds one level. Between
+matching delimiters, Enter moves the closing delimiter onto its own line. The editor recognizes
+opening tags, Python block headers, and common Sass and Stylus selectors. Plain text keeps its
+leading whitespace. Undo restores the previous selection. Redo restores the edited position.
+
+Tab inserts one indentation level. Local files use matching EditorConfig sections when opening.
+Closer configurations override individual properties from parent directories. A configuration with
+`root = true` ends the search. The editor reads `indent_style`, `indent_size`, and `tab_width`.
+Language defaults supply missing settings. Common web formats use two spaces. Go uses tabs. Other
+files default to four spaces. Remote files use their language defaults. Configured external
+formatters follow their own project settings.
 
 Color swatches appear beside HEX, RGB, and HSL values in editable files. Click a swatch to open the
 color picker. You can also open the editor context menu on a color value and choose **Edit color**.
@@ -920,3 +933,18 @@ zoom control. When the scale changes, the new percentage appears in the center o
 The percentage appears immediately and starts fading after 1.2 seconds. If interface animations are
 off, it disappears after 1.2 seconds. Zoom ranges from 75 to 200 percent and persists with workspace
 preferences.
+
+### File origin and permissions
+
+The active file displays applicable labels above its content. The file tab tooltip repeats these
+labels in text.
+
+- **Dependency** identifies a path inside a `node_modules` directory.
+- **Generated file** identifies an explicit generated-code header or a recognized Next.js output
+  path.
+- **Ignored by Git** uses the repository status for the file or its ignored parent directory.
+- **Read-only file** describes filesystem write permissions. The large-file page controls describe
+  the separate reading mode.
+
+A dependency may be writable. An authored declaration file may be ignored. QIWE evaluates each
+condition independently.

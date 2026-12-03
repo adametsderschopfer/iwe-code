@@ -1,11 +1,20 @@
 //! Run language servers through their standard input and output streams.
 
+pub(crate) mod asset_paths;
+mod assets;
 pub(crate) mod client;
+mod completions;
+pub(crate) mod css;
 pub(crate) mod discovery;
 mod environment;
+mod fixes;
 pub(crate) mod routing;
 pub(crate) mod service;
+mod tagged_styles;
 mod transport;
+pub(crate) mod usage_previews;
+pub(crate) use transport::MAX_MESSAGE_BYTES;
+mod vue_events;
 
 use serde_json::{Value, json};
 use std::{io, path::Path, process::Stdio, time::Duration};

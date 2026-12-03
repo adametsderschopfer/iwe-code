@@ -171,7 +171,7 @@ pub(crate) fn run(root: &Path, repositories: &[PathBuf], request: &Request) -> R
     Ok(())
 }
 
-fn checked_entry(root: &Path, path: &Path) -> Result<fs::Metadata, Error> {
+pub(super) fn checked_entry(root: &Path, path: &Path) -> Result<fs::Metadata, Error> {
     let relative = path.strip_prefix(root).map_err(|_| Error::Protected)?;
     let mut current = root.to_path_buf();
     let mut metadata = fs::symlink_metadata(root)?;

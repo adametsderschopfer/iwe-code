@@ -63,6 +63,16 @@ pub(super) struct Roots {
     dependencies: HashMap<PathBuf, Value>,
 }
 
+pub(super) fn read_manifest(path: &Path) -> Value {
+    let mut bytes = Vec::new();
+    fs::File::open(path)
+        .and_then(|f| f.take(1_048_577).read_to_end(&mut bytes))
+        .ok()
+        .filter(|size| *size <= 1_048_576)
+        .and_then(|_| serde_json::from_slice(&bytes).ok())
+        .unwrap_or_default()
+}
+
 impl Roots {
     fn root(&mut self, workspace: &Path, path: &Path, route: &Route) -> Option<PathBuf> {
         let ancestors = path
@@ -83,15 +93,7 @@ impl Roots {
                 let package = self
                     .dependencies
                     .entry(dir.join("package.json"))
-                    .or_insert_with_key(|path| {
-                        let mut bytes = Vec::new();
-                        fs::File::open(path)
-                            .and_then(|f| f.take(1_048_577).read_to_end(&mut bytes))
-                            .ok()
-                            .filter(|len| *len <= 1_048_576)
-                            .and_then(|_| serde_json::from_slice(&bytes).ok())
-                            .unwrap_or_default()
-                    });
+                    .or_insert_with_key(|path| read_manifest(path));
                 let matches = [
                     "dependencies",
                     "devDependencies",
@@ -201,6 +203,7 @@ pub(super) struct Launch {
     pub server: discovery::Server,
     pub initialization: Value,
     pub settings: Value,
+    pub sass_change_after_open: bool,
 }
 
 impl Provider {
@@ -212,11 +215,24 @@ impl Provider {
         }
     }
 
-    pub(super) fn supports_unadvertised(&self, method: &str) -> bool {
-        matches!(self.key.source, Source::Legacy(_))
-            && self
-                .legacy
-                .is_some_and(|lang| lang.provider().unadvertised_methods.contains(&method))
+    pub(super) fn supports_unadvertised(&self, method: &str, profiles: &[Installed]) -> bool {
+        // The HTML, CSS, and JSON servers omit completionProvider when snippetSupport is false.
+        // They still answer with plain items and documentation. The editor filters snippet edits.
+        let profile = match self.key.source {
+            Source::Legacy(_) => self.legacy.map(Language::provider),
+            Source::Package(package, route) => {
+                let program = profiles[package].profile.routes[route]
+                    .server
+                    .program
+                    .as_deref();
+                program.and_then(|name| {
+                    crate::domain::language::compatibility()
+                        .iter()
+                        .find(|entry| entry.program == Some(name))
+                })
+            }
+        };
+        profile.is_some_and(|entry| entry.unadvertised_methods.contains(&method))
     }
 
     pub fn launch(
@@ -247,8 +263,15 @@ impl Provider {
             })?;
             return Ok(Launch {
                 server,
-                initialization: json!({"provideFormatter":true}),
-                settings: Value::Null,
+                sass_change_after_open: false,
+                initialization: server_initialization(
+                    language.server_command().map(|(program, _)| program),
+                    json!({"provideFormatter":true}),
+                ),
+                settings: server_settings(
+                    language.server_command().map(|(program, _)| program),
+                    Value::Null,
+                ),
             });
         };
         let installed = &profiles[p];
@@ -353,10 +376,40 @@ impl Provider {
         }
         Ok(Launch {
             server,
-            initialization: expand_value(&spec.initialization_options, &expand).unwrap_or_default(),
-            settings: expand_value(&spec.settings, &expand).unwrap_or_default(),
+            sass_change_after_open: spec.program.as_deref() == Some("some-sass-language-server"),
+            initialization: server_initialization(
+                spec.program.as_deref(),
+                expand_value(&spec.initialization_options, &expand).unwrap_or_default(),
+            ),
+            settings: server_settings(
+                spec.program.as_deref(),
+                expand_value(&spec.settings, &expand).unwrap_or_default(),
+            ),
         })
     }
+}
+
+fn server_initialization(program: Option<&str>, mut options: Value) -> Value {
+    // The syntax-only worker returns partial project renames and completions during cold startup.
+    if program == Some("typescript-language-server")
+        && (options.is_null() || options.is_object())
+        && (options["tsserver"].is_null() || options["tsserver"].is_object())
+        && options["tsserver"]["useSyntaxServer"].is_null()
+    {
+        options["tsserver"]["useSyntaxServer"] = json!("never");
+    }
+    options
+}
+
+fn server_settings(program: Option<&str>, mut settings: Value) -> Value {
+    if program == Some("vscode-css-language-server") {
+        for language in ["css", "scss", "less"] {
+            if settings[language].is_null() {
+                settings[language] = json!({});
+            }
+        }
+    }
+    settings
 }
 
 fn expand_value(value: &Value, expand: &impl Fn(&str) -> Option<String>) -> Option<Value> {

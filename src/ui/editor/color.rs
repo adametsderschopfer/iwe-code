@@ -28,6 +28,7 @@ fn iced_color(rgba: Rgba) -> Color {
 }
 
 pub(super) struct Markers<'a> {
+    pub variables: Option<&'a crate::infrastructure::language_server::css::Colors>,
     pub content: &'a text_editor::Content,
     pub tab: u64,
 }
@@ -37,7 +38,7 @@ impl Markers<'_> {
         &self,
         bounds: Rectangle,
         hit_y: Option<f32>,
-        mut visit: impl FnMut(Rectangle, text_editor::Position, Rgba),
+        mut visit: impl FnMut(Rectangle, text_editor::Position, Rgba, bool),
     ) {
         use super::TEXT_PADDING as PAD;
         self.content.with_editor(|editor| {
@@ -72,9 +73,17 @@ impl Markers<'_> {
                     .rev()
                     .find(|&index| run.text.is_char_boundary(index))
                     .unwrap_or(end);
-                for (range, color) in colors::literals(&run.text[from..to]) {
-                    let start = from + range.start;
-                    let end = from + range.end;
+                let literals = colors::literals(&run.text[from..to])
+                    .map(|(range, color)| (from + range.start..from + range.end, color, false));
+                let variables = self
+                    .variables
+                    .and_then(|cache| cache.lines.get(&run.line_i))
+                    .into_iter()
+                    .flatten()
+                    .filter(|marker| marker.bytes.start < to && marker.bytes.end > from)
+                    .map(|marker| (marker.bytes.clone(), marker.color, true));
+                for (range, color, variable) in literals.chain(variables) {
+                    let (start, end) = (range.start, range.end);
                     let mut right = f32::NEG_INFINITY;
                     for glyph in visible
                         .iter()
@@ -135,6 +144,7 @@ impl Markers<'_> {
                                 column: start,
                             },
                             color,
+                            variable,
                         );
                     }
                 }
@@ -146,12 +156,12 @@ impl Markers<'_> {
         &self,
         bounds: Rectangle,
         cursor: mouse::Cursor,
-    ) -> Option<(Rectangle, text_editor::Position)> {
+    ) -> Option<(Rectangle, text_editor::Position, bool)> {
         let point = cursor.position_in(bounds)?;
         let mut hit = None;
-        self.visible(bounds, Some(point.y), |area, position, _| {
+        self.visible(bounds, Some(point.y), |area, position, _, variable| {
             if area.contains(point) {
-                hit = Some((area, position));
+                hit = Some((area, position, variable));
             }
         });
         hit
@@ -174,7 +184,25 @@ impl canvas::Program<Message, Theme> for Markers<'_> {
         ) {
             return None;
         }
-        let (area, position) = self.hit(bounds, cursor)?;
+        let (area, position, variable) = self.hit(bounds, cursor)?;
+        if variable {
+            let marker = self
+                .variables?
+                .lines
+                .get(&position.line)?
+                .iter()
+                .find(|marker| marker.bytes.start == position.column)?;
+            let symbol = editor::definition::Symbol {
+                line: position.line,
+                bytes: marker.bytes.clone(),
+            };
+            return Some(
+                canvas::Action::publish(Message::Editor(editor::Event::ClickDefinition(
+                    self.tab, symbol,
+                )))
+                .and_capture(),
+            );
+        }
         let anchor = Point::new(bounds.x + area.x, bounds.y + area.y + area.height + 5.);
         Some(
             canvas::Action::publish(message(Event::Open(self.tab, anchor, position))).and_capture(),
@@ -204,7 +232,7 @@ impl canvas::Program<Message, Theme> for Markers<'_> {
     ) -> Vec<canvas::Geometry> {
         let mut frame = canvas::Frame::new(renderer, bounds.size());
         frame.with_clip(Rectangle::with_size(bounds.size()), |frame| {
-            self.visible(bounds, None, |area, _, color| {
+            self.visible(bounds, None, |area, _, color, _| {
                 swatch(frame, area, color, theme)
             });
         });

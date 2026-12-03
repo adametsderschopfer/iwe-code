@@ -57,3 +57,88 @@ async fn renderer_requests_visible_blocks_and_preserves_multiline_state_after_ed
         first.blocks[0].lines[BLOCK - 1]
     );
 }
+
+#[tokio::test]
+async fn sass_stylus_and_postcss_render_stylesheet_tokens_in_the_editor() {
+    use iced::futures::StreamExt;
+    use std::path::Path;
+    for (file, expected, sample) in [
+        ("palette.sass", "Sass", "$brand: #abc"),
+        ("palette.styl", "Stylus", "brand = #abc"),
+        ("theme.pcss", "CSS", ".card { color: red; }"),
+        ("theme.postcss", "CSS", ".card { color: red; }"),
+    ] {
+        let language = crate::ui::code::syntax_for(Path::new(file));
+        let grammar = crate::ui::code::SYNTAXES
+            .find_syntax_by_token(&language)
+            .unwrap();
+        assert_eq!(grammar.name, expected);
+        let cache = Cache::default();
+        let text = Arc::new(sample.to_owned());
+        let mut settings = cache.settings(&text, language);
+        let mut renderer = Highlighter::new(&settings);
+        let _ = renderer.highlight_line(sample).count();
+        let mut stream = Box::pin(worker::stream(&(3, settings.clone())));
+        let (_, prepared) = stream.next().await.unwrap();
+        settings.cache.prepared = Some(prepared);
+        renderer.update(&settings);
+        assert!(renderer.highlight_line(sample).count() > 0, "{file}");
+    }
+}
+
+#[tokio::test]
+async fn scrolling_past_a_multiline_jsx_attribute_highlights_late_component_exports() {
+    use crate::ui::theme::syntax;
+    use iced::futures::StreamExt;
+    let export = "export const Preview = () => <Swatch />;";
+    let text = Arc::new(format!(
+        "const panel = () => (\r\n{}  <Panel\r\n    className={{colors['акцент']}}\r\n  />\r\n);\r\n{}{export}",
+        "\r\n".repeat(BLOCK - 2),
+        "\r\n".repeat(272),
+    ));
+    let mut settings = Cache::default().settings(&text, "tsx".into());
+    let mut renderer = Highlighter::new(&settings);
+    let mut stream = Box::pin(worker::stream(&(5, settings.clone())));
+    let _ = renderer
+        .highlight_line(text.lines().next().unwrap())
+        .count();
+    let (_, first) = stream.next().await.unwrap();
+    assert_eq!(first.blocks.len(), 1);
+    settings.cache.prepared = Some(first);
+    renderer.update(&settings);
+    assert!(
+        renderer
+            .highlight_line(text.lines().next().unwrap())
+            .any(|(range, tone)| range.contains(&0) && tone == syntax::KEYWORD)
+    );
+
+    // Scrolling asks Iced to highlight through the last visible line.
+    for line in text.lines().skip(renderer.current_line()) {
+        let _ = renderer.highlight_line(line).count();
+    }
+    let (_, last) = stream.next().await.unwrap();
+    settings.cache.prepared = Some(last);
+    renderer.update(&settings);
+    let mut last_spans = Vec::new();
+    for line in text.lines().skip(renderer.current_line()) {
+        last_spans = renderer.highlight_line(line).collect();
+        assert!(
+            last_spans
+                .iter()
+                .all(|(range, _)| line.get(range.clone()).is_some())
+        );
+    }
+    for (token, expected) in [
+        ("export", syntax::KEYWORD),
+        ("Preview", syntax::FUNCTION),
+        ("Swatch", syntax::FIELD),
+    ] {
+        let byte = export.find(token).unwrap();
+        assert!(
+            last_spans
+                .iter()
+                .any(|(range, tone)| range.contains(&byte) && *tone == expected),
+            "{token}: {last_spans:?}"
+        );
+    }
+}

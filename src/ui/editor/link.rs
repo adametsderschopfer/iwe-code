@@ -25,7 +25,7 @@ pub(super) struct Link<'a> {
 #[derive(Default)]
 pub(super) struct State {
     command: Option<bool>,
-    reported: Option<(u64, Weak<String>, Symbol)>,
+    reported: Option<(u64, Weak<String>, Symbol, bool)>,
 }
 
 fn symbol_range(line: &str, index: usize) -> Option<Range<usize>> {
@@ -49,8 +49,16 @@ fn symbol_range(line: &str, index: usize) -> Option<Range<usize>> {
 }
 
 impl Link<'_> {
-    fn hit(&self, bounds: Rectangle, cursor: mouse::Cursor) -> Option<(Symbol, Rectangle)> {
-        if !self.enabled || !matches!(self.buffer.target, Target::Local(_)) {
+    fn hit(
+        &self,
+        bounds: Rectangle,
+        cursor: mouse::Cursor,
+        command: bool,
+    ) -> Option<(Symbol, Rectangle)> {
+        let Target::Local(path) = &self.buffer.target else {
+            return None;
+        };
+        if !self.enabled {
             return None;
         }
         let point = cursor.position_in(bounds)?;
@@ -70,7 +78,20 @@ impl Link<'_> {
                 .glyphs
                 .iter()
                 .find(|glyph| (glyph.x..glyph.x + glyph.w).contains(&x))?;
-            let bytes = symbol_range(run.text, glyph.start)?;
+            let stylesheet = crate::domain::language::hover::is_stylesheet(path);
+            let asset =
+                command && (stylesheet || crate::domain::language::asset_literal::supports(path));
+            let bytes = asset
+                .then(|| crate::domain::language::asset_literal::candidate(run.text, glyph.start))
+                .flatten()
+                .or_else(|| {
+                    if stylesheet {
+                        crate::domain::language::hover::word(run.text, glyph.start, true)
+                            .filter(|range| range.contains(&glyph.start))
+                    } else {
+                        symbol_range(run.text, glyph.start)
+                    }
+                })?;
             let mut left = f32::INFINITY;
             let mut right = f32::NEG_INFINITY;
             for glyph in run
@@ -106,7 +127,7 @@ impl Link<'_> {
         let resolved = self
             .resolved
             .filter(|_| state.command.unwrap_or(self.command))?;
-        let (symbol, area) = self.hit(bounds, cursor)?;
+        let (symbol, area) = self.hit(bounds, cursor, true)?;
         (&symbol == resolved).then_some(area)
     }
 }
@@ -125,7 +146,15 @@ impl canvas::Program<Message, Theme> for Link<'_> {
             canvas::Event::Keyboard(keyboard::Event::ModifiersChanged(modifiers)) => {
                 state.command = Some(*modifiers == keyboard::Modifiers::COMMAND);
             }
-            canvas::Event::Window(window::Event::Unfocused) => state.command = Some(false),
+            canvas::Event::Window(window::Event::Unfocused) => {
+                state.command = Some(false);
+                clear = true;
+            }
+            canvas::Event::Mouse(
+                mouse::Event::CursorMoved { .. } | mouse::Event::WheelScrolled { .. },
+            ) if cursor.is_levitating() => {
+                return None;
+            }
             canvas::Event::Mouse(mouse::Event::CursorLeft | mouse::Event::WheelScrolled { .. }) => {
                 clear = true
             }
@@ -133,7 +162,7 @@ impl canvas::Program<Message, Theme> for Link<'_> {
             canvas::Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left))
                 if state.command.unwrap_or(self.command) =>
             {
-                let (symbol, _) = self.hit(bounds, cursor)?;
+                let (symbol, _) = self.hit(bounds, cursor, true)?;
                 return Some(
                     canvas::Action::publish(Message::Editor(Event::ClickDefinition(
                         self.tab, symbol,
@@ -143,11 +172,13 @@ impl canvas::Program<Message, Theme> for Link<'_> {
             }
             _ => return None,
         }
-        let hit = (state.command.unwrap_or(self.command) && !clear)
-            .then(|| self.hit(bounds, cursor))
+        let command = state.command.unwrap_or(self.command);
+        let hit = (!clear)
+            .then(|| self.hit(bounds, cursor, command))
             .flatten()
             .map(|(symbol, _)| symbol);
-        if let Some((tab, snapshot, symbol)) = &state.reported
+        if let Some((tab, snapshot, symbol, mode)) = &state.reported
+            && *mode == command
             && *tab == self.tab
             && snapshot.ptr_eq(&Arc::downgrade(&self.buffer.document.text))
             && Some(symbol) == hit.as_ref()
@@ -157,16 +188,27 @@ impl canvas::Program<Message, Theme> for Link<'_> {
         if hit.is_none() && state.reported.is_none() {
             return None;
         }
+        let definition = if hit.is_none() {
+            state.reported.as_ref().is_some_and(|r| r.3)
+        } else {
+            command
+        };
         state.reported = hit.as_ref().map(|symbol| {
             (
                 self.tab,
                 Arc::downgrade(&self.buffer.document.text),
                 symbol.clone(),
+                command,
             )
         });
-        Some(canvas::Action::publish(Message::Editor(
-            Event::PointAtDefinition(self.tab, hit),
-        )))
+        let event = if definition {
+            Event::PointAtDefinition(self.tab, hit)
+        } else {
+            Event::Documentation(crate::app::editor::documentation::Event::Point(
+                self.tab, hit,
+            ))
+        };
+        Some(canvas::Action::publish(Message::Editor(event)))
     }
 
     fn mouse_interaction(

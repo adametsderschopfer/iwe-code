@@ -468,6 +468,13 @@ where
         internal.restore_scroll = Some((top.min(last_line), read_scroll));
     }
 
+    /// Restore a saved viewport after layout has revealed the current cursor.
+    pub fn restore_top_line(&mut self, top: usize, read_scroll: fn(&R::Editor) -> usize) {
+        let internal = self.0.get_mut();
+        let last = internal.editor.line_count().saturating_sub(1);
+        internal.restore_scroll = Some((top.min(last), read_scroll));
+    }
+
     /// Performs an [`Action`] on the [`Content`].
     pub fn perform(&mut self, action: Action) {
         let internal = self.0.get_mut();

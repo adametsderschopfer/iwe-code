@@ -342,6 +342,42 @@ fn view_for(app: &App, deployment: Option<bool>) -> Element<'_, Message> {
                 ],
             ),
             shortcut_group(
+                t(Key::NavigationAndDocumentation),
+                "settings-shortcuts-navigation",
+                vec![
+                    setting(
+                        t(Key::NavigateBack),
+                        t(Key::NavigateBackDescription),
+                        shortcut_control(app, Command::NavigateBack),
+                    ),
+                    setting(
+                        t(Key::NavigateForward),
+                        t(Key::NavigateForwardDescription),
+                        shortcut_control(app, Command::NavigateForward),
+                    ),
+                    setting(
+                        t(Key::QuickDocumentation),
+                        t(Key::QuickDocumentationDescription),
+                        shortcut_control(app, Command::QuickDocumentation),
+                    ),
+                    setting(
+                        t(Key::GoToTypeDefinition),
+                        t(Key::GoToTypeDefinitionDescription),
+                        shortcut_control(app, Command::GoToTypeDefinition),
+                    ),
+                    setting(
+                        t(Key::GoToImplementation),
+                        t(Key::GoToImplementationDescription),
+                        shortcut_control(app, Command::GoToImplementation),
+                    ),
+                    setting(
+                        t(Key::ParameterInfo),
+                        t(Key::ParameterInfoDescription),
+                        shortcut_control(app, Command::ParameterInfo),
+                    ),
+                ],
+            ),
+            shortcut_group(
                 t(Key::Deployment),
                 "settings-shortcuts-deployment",
                 vec![

@@ -15,11 +15,15 @@ pub(crate) mod color;
 mod completion;
 pub(crate) mod definition;
 mod diagnostics;
+pub(crate) mod documentation;
 mod formatting;
+mod indent;
 mod loading;
 pub(crate) mod marks;
 pub(crate) mod menu;
+mod navigation_history;
 mod packs;
+mod semantic_source;
 
 #[derive(Debug, Clone)]
 pub(crate) enum Target {
@@ -32,6 +36,7 @@ pub(crate) struct Buffer {
     pub document: Document,
     pub content: text_editor::Content,
     pub target: Target,
+    pub(crate) indentation: crate::domain::editor::indentation::Indentation,
     pub marks: marks::Marks,
     pub syntax: crate::ui::editor::syntax::Cache,
     pub saving: bool,
@@ -44,6 +49,7 @@ pub(crate) struct Buffer {
 impl Buffer {
     pub(crate) fn new(text: String, target: Target) -> Self {
         Self {
+            indentation: crate::domain::editor::indentation::Indentation::for_path(target.path()),
             content: loading::content(&text),
             document: Document::new(text),
             target,
@@ -65,15 +71,23 @@ impl Buffer {
 pub(crate) struct State {
     pub menu: Option<menu::Menu>,
     color: Option<color::Picker>,
+    variable_colors: Option<color::Previews>,
+    variable_colors_busy: bool,
     pub rename: Option<menu::Rename>,
+    pub renames: menu::workspace::State,
     pub server_checks: std::collections::BTreeMap<String, bool>,
     pub diagnostics: Option<diagnostics::Report>,
+    pub documentation: Option<documentation::Request>,
+    documentation_revision: u64,
     diagnostics_busy: bool,
     pub definitions: Vec<definition::Definition>,
+    pub usage_symbol: Option<String>,
     definition_hover: Option<definition::Hover>,
     definition_revision: u64,
-    definition_click: Option<(u64, u64)>,
-    definition_target: Option<(u64, u64, definition::Definition)>,
+    definition_request: Option<(u64, u64)>,
+    definition_target: Option<navigation_history::Pending>,
+    history: navigation_history::History,
+    pub definition_selected: usize,
     completion_revision: u64,
     completion_cancel: Option<tokio_util::sync::CancellationToken>,
     pub suggestions: Option<completion::Suggestions>,
@@ -104,11 +118,12 @@ impl State {
 #[derive(Debug, Clone)]
 pub(crate) enum Event {
     Menu(menu::Event),
+    Documentation(documentation::Event),
     Color(color::Event),
     Marks(marks::Event),
     DuplicateLine,
     Format,
-    Formatted(formatting::Report),
+    DocumentEdits(formatting::Report),
     CompletionFrame,
     LanguagesMaintained,
     Recommended(u64, Vec<String>),
@@ -127,18 +142,26 @@ pub(crate) enum Event {
     RefreshDiagnostics,
     Diagnostics(diagnostics::Report),
     Definition,
+    NavigateTo(definition::Location),
     PointAtDefinition(u64, Option<definition::Symbol>),
     ClickDefinition(u64, definition::Symbol),
     Definitions(
         u64,
         u64,
-        Arc<String>,
+        semantic_source::Snapshot,
         definition::Origin,
-        Result<Vec<definition::Definition>, Key>,
+        Result<definition::Locations, Key>,
     ),
     OpenDefinition(usize),
+    DefinitionPage(
+        u64,
+        Result<Option<super::line_navigation::LoadedPage>, crate::domain::Failure>,
+    ),
+    StepDefinition(bool),
+    NavigateHistory(bool),
     CompleteAfter(u64, u64),
     AcceptCompletion(usize),
+    ResolvedCompletion(completion::Suggestions, Option<serde_json::Value>),
     SelectCompletion(bool),
     DismissCompletion,
     Complete(u64),
@@ -437,15 +460,17 @@ impl App {
         match buffer.target.clone() {
             Target::Local(path) => Task::perform(
                 async move {
-                    tokio::task::spawn_blocking(move || editor::save(&path, &expected, &text))
-                        .await
-                        .unwrap_or(Err(editor::Error::Access))
-                        .map_err(|error| match error {
-                            editor::Error::Changed => Key::EditorConflict,
-                            editor::Error::TooLarge => Key::EditorTooLarge,
-                            editor::Error::Symlink => Key::EditorSymlink,
-                            editor::Error::Access => Key::EditorSaveFailed,
-                        })
+                    tokio::task::spawn_blocking(move || {
+                        editor::workspace_edits::save_coordinated(&path, &expected, &text)
+                    })
+                    .await
+                    .unwrap_or(Err(editor::Error::Access))
+                    .map_err(|error| match error {
+                        editor::Error::Changed => Key::EditorConflict,
+                        editor::Error::TooLarge => Key::EditorTooLarge,
+                        editor::Error::Symlink => Key::EditorSymlink,
+                        editor::Error::Access => Key::EditorSaveFailed,
+                    })
                 },
                 move |result| Message::Editor(Event::Saved(token, result)),
             ),
@@ -485,6 +510,33 @@ impl App {
     }
 
     pub(super) fn update_editor(&mut self, event: Event) -> Task<Message> {
+        if let Event::Menu(menu::Event::Committed(id, plan, direction, result)) = event {
+            return self.finish_rename(id, plan, direction, result);
+        }
+        if let Some(plan) = &self.editor.renames.active {
+            let target = match &event {
+                Event::Action(tab, _)
+                | Event::Replace(tab, _)
+                | Event::Undo(tab, _)
+                | Event::Autosave(tab, _) => Some(*tab),
+                Event::DuplicateLine | Event::Save | Event::AcceptCompletion(_) => {
+                    Some(self.preview().id)
+                }
+                Event::ResolvedCompletion(suggestions, _) => Some(suggestions.tab),
+                Event::Menu(menu::Event::ApplyRename | menu::Event::RenameSubmit) => {
+                    return Task::none();
+                }
+                _ => None,
+            };
+            if let Some(id) = target
+                && let Some(tab) = self.tabs.files.iter().find(|tab| tab.id == id)
+                && let Some(buffer) = &tab.editor
+                && let Target::Local(path) = &buffer.target
+                && plan.files.iter().any(|file| file.path == *path)
+            {
+                return Task::none();
+            }
+        }
         if let Event::SessionResult(revision, event) = event {
             if revision == self.editor.session_revision {
                 return self.update_editor(*event);
@@ -561,26 +613,39 @@ impl App {
             | Event::SessionResult(..) => {}
             Event::Color(event) => return self.update_editor_color(event),
             Event::Menu(event) => return self.update_editor_menu(event),
+            Event::Documentation(event) => return self.update_documentation(event),
             Event::Marks(event) => return self.update_marks(event),
             Event::DuplicateLine => return self.duplicate_editor_line(),
-            Event::Format => return self.request_formatting(),
-            Event::Formatted(report) => return self.apply_formatting(report),
+            Event::Format => return self.request_document_edits(false),
+            Event::DocumentEdits(report) => return self.apply_document_edits(report),
             Event::CompletionFrame => {}
             Event::PacksLoaded(request, root, result) => {
                 return self.apply_language_packs(request, root, result);
             }
             Event::LanguagesMaintained => self.editor.diagnostics_busy = false,
-            Event::DismissDefinitions => self.editor.definitions.clear(),
-            Event::RefreshDiagnostics => return self.refresh_diagnostics(),
+            Event::DismissDefinitions => {
+                self.editor.definition_request = None;
+                self.editor.definitions.clear();
+            }
+            Event::RefreshDiagnostics => {
+                return Task::batch([self.refresh_variable_colors(), self.refresh_diagnostics()]);
+            }
             Event::Diagnostics(report) => {
                 self.editor.diagnostics_busy = false;
                 if report.matches(self) {
                     self.editor.diagnostics = Some(report);
                 }
             }
-            Event::Definition => return self.request_locations(false),
+            Event::Definition => return self.request_locations(definition::Location::Definition),
+            Event::NavigateTo(location) => return self.request_locations(location),
+            Event::StepDefinition(next) => return self.step_definition(next),
+            Event::NavigateHistory(forward) => return self.navigate_history(forward),
+            Event::DefinitionPage(request, result) => {
+                return self.receive_definition_page(request, result);
+            }
             Event::OpenDefinition(index) => return self.open_definition(index),
             Event::PointAtDefinition(tab, symbol) => {
+                self.editor.documentation = None;
                 return self.point_at_definition(tab, symbol, false);
             }
             Event::ClickDefinition(tab, symbol) => {
@@ -588,6 +653,9 @@ impl App {
             }
             Event::Definitions(generation, tab, text, origin, definitions) => {
                 return self.receive_definitions(generation, tab, text, origin, definitions);
+            }
+            Event::ResolvedCompletion(suggestions, item) => {
+                return self.apply_completion(suggestions, item);
             }
             Event::AcceptCompletion(index) => return self.accept_completion(index),
             Event::DismissCompletion => {
@@ -657,6 +725,7 @@ impl App {
                 ]);
             }
             Event::Action(id, action) => {
+                self.editor.documentation = None;
                 self.editor.invalidate_completion();
                 self.editor.suggestions = None;
                 let edited = action.is_edit();
@@ -676,7 +745,12 @@ impl App {
                     .find(|tab| tab.id == id)
                     .and_then(|tab| tab.editor.as_mut())
                 {
-                    buffer.content.perform(action);
+                    let before = indent::selection(buffer.content.cursor());
+                    if !matches!(action, text_editor::Action::Edit(text_editor::Edit::Enter))
+                        || !buffer.enter()
+                    {
+                        buffer.content.perform(action);
+                    }
                     if edited {
                         let text = buffer.content.text();
                         if text.len() > crate::domain::editor::LIMIT {
@@ -684,7 +758,10 @@ impl App {
                             buffer.error = Some(Key::EditorTooLarge);
                             self.notifications.error(Key::EditorTooLarge, None);
                         } else {
-                            buffer.document.edit(text);
+                            buffer.document.edit_with_selection(
+                                text,
+                                Some((before, indent::selection(buffer.content.cursor()))),
+                            );
                         }
                     }
                 }
@@ -701,19 +778,28 @@ impl App {
                 }
             }
             Event::Undo(id, redo) if self.editor.pending.is_none() => {
+                if let Some(task) = self.undo_workspace(id, redo) {
+                    return task;
+                }
                 if let Some(buffer) = self
                     .tabs
                     .files
                     .iter_mut()
                     .find(|tab| tab.id == id)
                     .and_then(|tab| tab.editor.as_mut())
-                    && buffer.document.undo(redo)
                 {
+                    let cursor = buffer.document.history_selection(redo);
+                    if !buffer.document.undo(redo) {
+                        return Task::none();
+                    }
                     buffer
                         .content
                         .replace_text_preserving_scroll(&buffer.document.text, |editor| {
                             editor.buffer().scroll().line
                         });
+                    if let Some(cursor) = cursor {
+                        indent::restore(&mut buffer.content, cursor);
+                    }
                     return Task::batch([
                         self.schedule_autosave(id),
                         if self.file_search().is_some() {

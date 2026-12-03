@@ -173,7 +173,7 @@ impl Source {
                 if page.cursor.offset != cursor.offset {
                     history.clear();
                 }
-                if document.line_info.iter().any(|info| info.number == line) {
+                if document.paged_line_index(line).is_some() {
                     return Ok(Some((document, history)));
                 }
                 let Some(next) = page.next else {
@@ -245,6 +245,7 @@ pub(crate) enum PageDirection {
 
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Preview {
+    pub file_facts: crate::domain::changes::FileFacts,
     pub language_suggestions_dismissed: bool,
     pub temporary: bool,
     pub svg_source: bool,
@@ -614,29 +615,19 @@ impl App {
     }
 
     pub(super) fn load_search_page(&self, id: u64, serial: u64, line: usize) -> Task<Message> {
-        let Some(source) = self
-            .preview()
-            .source
-            .clone()
-            .filter(|_| self.preview().id == id)
-        else {
-            return Task::none();
-        };
-        Task::perform(source.read_line(line), move |result| {
-            Message::TextSearch(super::text_search::Event::Page(
-                id,
-                serial,
-                result.map(|page| {
-                    page.map(|(document, history)| super::line_navigation::LoadedPage {
-                        document: Box::new(document),
-                        history,
-                    })
-                }),
-            ))
+        self.load_line_preview(id, line, move |result| {
+            Message::TextSearch(super::text_search::Event::Page(id, serial, result))
         })
     }
 
-    pub(super) fn load_line_preview(&self, id: u64, request: u64, line: usize) -> Task<Message> {
+    pub(super) fn load_line_preview(
+        &self,
+        id: u64,
+        line: usize,
+        message: impl FnOnce(Result<Option<super::line_navigation::LoadedPage>, Failure>) -> Message
+        + Send
+        + 'static,
+    ) -> Task<Message> {
         let Some(source) = self
             .preview()
             .source
@@ -645,19 +636,13 @@ impl App {
         else {
             return Task::none();
         };
-        let generation = self.generation;
         Task::perform(source.read_line(line), move |result| {
-            Message::GoToLine(super::line_navigation::Event::Loaded(
-                generation,
-                id,
-                request,
-                result.map(|page| {
-                    page.map(|(document, history)| super::line_navigation::LoadedPage {
-                        document: Box::new(document),
-                        history,
-                    })
-                }),
-            ))
+            message(result.map(|page| {
+                page.map(|(document, history)| super::line_navigation::LoadedPage {
+                    document: Box::new(document),
+                    history,
+                })
+            }))
         })
     }
 
@@ -681,7 +666,6 @@ impl App {
         &self.tabs.files[self.tabs.active]
     }
 
-    #[cfg(test)]
     pub(super) fn preview_mut(&mut self) -> &mut Preview {
         &mut self.tabs.files[self.tabs.active]
     }
@@ -927,6 +911,27 @@ impl App {
     }
 
     fn read_preview_mode(&self, id: u64, source: Source, svg_source: bool) -> Task<Message> {
+        let facts = if let Source::Working { root, path, .. } = &source {
+            let (root, path) = (root.clone(), path.clone());
+            let generation = self.generation;
+            Task::perform(
+                async move {
+                    tokio::task::spawn_blocking(move || {
+                        crate::infrastructure::workspace::file_facts::inspect(&root, &path)
+                    })
+                    .await
+                    .ok()
+                    .flatten()
+                },
+                move |facts| Message::FileFacts(generation, id, facts),
+            )
+        } else {
+            Task::none()
+        };
+        Task::batch([facts, self.read_contents(id, source, svg_source)])
+    }
+
+    fn read_contents(&self, id: u64, source: Source, svg_source: bool) -> Task<Message> {
         let generation = self.generation;
         if let Source::Working {
             root,
@@ -960,7 +965,12 @@ impl App {
                             && document.text.len() <= crate::domain::editor::LIMIT =>
                     {
                         match tokio::task::spawn_blocking(move || {
-                            let buffer = super::editor::Buffer::new(document.text.clone(), target);
+                            let mut buffer =
+                                super::editor::Buffer::new(document.text.clone(), target);
+                            if let super::editor::Target::Local(path) = &buffer.target {
+                                buffer.indentation =
+                                    crate::infrastructure::editor::indentation(path);
+                            }
                             (document, Box::new(buffer))
                         })
                         .await
@@ -1309,6 +1319,7 @@ impl App {
         if self.preview().id != id {
             self.editor.menu = None;
             self.editor.rename = None;
+            self.editor.renames.preview = None;
         }
         self.tabs.active = index;
         if self.preview().revision.is_none() {

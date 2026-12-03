@@ -43,11 +43,30 @@ pub(super) fn discover(root: &Path, path: &Path) -> io::Result<Option<Plan>> {
                 | Language::Toml
         )
     );
+    let extension = path
+        .extension()
+        .and_then(|value| value.to_str())
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    let web = web
+        || matches!(
+            extension.as_str(),
+            "scss"
+                | "less"
+                | "pcss"
+                | "postcss"
+                | "sass"
+                | "styl"
+                | "stylus"
+                | "vue"
+                | "svelte"
+                | "astro"
+        );
     if !python && !web {
         return Ok(None);
     }
     for directory in &directories {
-        let selected = configured(directory, language)?;
+        let selected = configured(directory, path)?;
         if let Some(tool) = selected {
             return plan(tool, directory, path, &directories).map(Some);
         }
@@ -59,7 +78,7 @@ pub(super) fn discover(root: &Path, path: &Path) -> io::Result<Option<Plan>> {
                 (Tool::Prettier, "prettier"),
                 (Tool::Biome, "@biomejs/biome"),
             ] {
-                if supports_defaults(tool, language)
+                if supports_defaults(tool, path)
                     && directory
                         .join("node_modules")
                         .join(package)
@@ -95,8 +114,8 @@ pub(super) fn ancestors(root: &Path, path: &Path) -> io::Result<Vec<PathBuf>> {
     Ok(result)
 }
 
-pub(super) fn configured(directory: &Path, language: Option<Language>) -> io::Result<Option<Tool>> {
-    if language == Some(Language::Python) {
+pub(super) fn configured(directory: &Path, path: &Path) -> io::Result<Option<Tool>> {
+    if Language::for_path(path) == Some(Language::Python) {
         if ["ruff.toml", ".ruff.toml"]
             .iter()
             .any(|name| directory.join(name).is_file())
@@ -117,7 +136,7 @@ pub(super) fn configured(directory: &Path, language: Option<Language>) -> io::Re
         }
         return Ok(None);
     }
-    if supports_defaults(Tool::Biome, language)
+    if supports_defaults(Tool::Biome, path)
         && ["biome.json", "biome.jsonc"]
             .iter()
             .any(|name| directory.join(name).is_file())
@@ -170,11 +189,24 @@ pub(super) fn configured(directory: &Path, language: Option<Language>) -> io::Re
     Ok(None)
 }
 
-// PHP and TOML require Prettier plugins and are not supported by Biome.
-// An explicit Prettier configuration may enable those plugins.
-fn supports_defaults(tool: Tool, language: Option<Language>) -> bool {
-    !matches!(tool, Tool::Prettier | Tool::Biome)
-        || !matches!(language, Some(Language::Php | Language::Toml))
+// Projects can explicitly enable Prettier plugins for additional file types.
+fn supports_defaults(tool: Tool, path: &Path) -> bool {
+    if let Some(language) = Language::for_path(path) {
+        return !matches!(language, Language::Php | Language::Toml);
+    }
+    let extension = path
+        .extension()
+        .and_then(|value| value.to_str())
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    match tool {
+        Tool::Prettier => matches!(
+            extension.as_str(),
+            "scss" | "less" | "pcss" | "postcss" | "vue"
+        ),
+        Tool::Biome => matches!(extension.as_str(), "vue" | "svelte" | "astro" | "scss"),
+        _ => false,
+    }
 }
 
 fn plan(tool: Tool, directory: &Path, path: &Path, directories: &[PathBuf]) -> io::Result<Plan> {

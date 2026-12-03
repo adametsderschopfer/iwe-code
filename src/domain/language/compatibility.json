@@ -173,6 +173,9 @@
     "filenames": [],
     "name": "HTML",
     "program": "vscode-html-language-server",
+    "unadvertisedMethods": [
+      "textDocument/completion"
+    ],
     "args": [
       "--stdio"
     ],
@@ -188,6 +191,9 @@
     "filenames": [],
     "name": "CSS",
     "program": "vscode-css-language-server",
+    "unadvertisedMethods": [
+      "textDocument/completion"
+    ],
     "args": [
       "--stdio"
     ],

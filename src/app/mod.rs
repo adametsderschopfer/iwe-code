@@ -422,6 +422,7 @@ pub(crate) enum Message {
     CodeSelection(u64, crate::ui::code::selection::Action),
     ReadFilePart(u64, tabs::PageDirection),
     OpenCommitFile(usize),
+    FileFacts(u64, u64, Option<crate::domain::changes::FileFacts>),
     FileLoaded(u64, u64, Result<Document, Failure>),
     ToggleSvgSource(u64),
     SetMarkdownViewMode(u64, MarkdownViewMode),
@@ -636,6 +637,7 @@ impl App {
         );
         self.dismiss_stale_color_picker();
         self.dismiss_stale_definition_hover();
+        self.dismiss_stale_documentation();
         self.sync_file_recommendations(task)
     }
 
@@ -665,7 +667,15 @@ impl App {
             let _ = reply.try_send(external::window_snapshot(self, *include_text));
             return Task::none();
         }
+        if self.editor.renames.active.is_some()
+            && let Some(request) = files::operations::request(&message)
+            && request.operation != crate::infrastructure::file_operations::Operation::Reveal
+        {
+            self.notifications.error(Key::FileBusy, None);
+            return Task::none();
+        }
         let file_transaction = self.files.operations.busy
+            || self.editor.renames.active.is_some()
             || self
                 .editor
                 .pending
@@ -1279,6 +1289,9 @@ impl App {
             Message::Space(message) => return self.update_space(message),
             Message::ProjectAdd(message) => return self.update_project_add(message),
             Message::DismissDialog => {
+                if self.editor.documentation.take().is_some() {
+                    return Task::none();
+                }
                 if self.text_search.project.is_some() {
                     return self.update_text_search(text_search::Event::Close(true));
                 }
@@ -1597,6 +1610,7 @@ impl App {
                         }
                     }
                 }
+                return self.reveal_definition();
             }
             Message::EditorFileRead(generation, request, document, buffer)
                 if generation == self.generation =>
@@ -1613,6 +1627,11 @@ impl App {
                 }
                 let task = self.continue_preview(request, tabs::Preparation::Text, Ok(document));
                 return Task::batch([task, self.reveal_definition()]);
+            }
+            Message::FileFacts(generation, id, facts) if generation == self.generation => {
+                if let Some(preview) = self.preview_for_request(id) {
+                    preview.file_facts = facts.unwrap_or_default();
+                }
             }
             Message::FilePrepared(generation, request, stage, result)
                 if generation == self.generation =>
@@ -2327,6 +2346,7 @@ impl App {
             self.modules.git.git_actions.pending = false;
             self.editor.menu = None;
             self.editor.rename = None;
+            self.editor.renames = Default::default();
             self.modules.docker.reset();
             self.modules.pipelines.query.clear();
             self.modules.pipelines.job_query.clear();

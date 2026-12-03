@@ -8,6 +8,7 @@ pub(crate) mod overview;
 mod preparation;
 mod rows;
 pub(crate) mod selection;
+pub(crate) mod snippets;
 
 pub(crate) use rows::{view as rows, visible_range as visible_rows};
 
@@ -19,11 +20,36 @@ use std::{
     collections::{HashMap, HashSet},
     sync::{Arc, LazyLock},
 };
-use two_face::re_exports::syntect::{highlighting::Theme, parsing::SyntaxSet};
+use two_face::re_exports::syntect::{
+    easy::HighlightLines, highlighting::Theme, parsing::SyntaxSet,
+};
 
-pub(crate) static SYNTAXES: LazyLock<SyntaxSet> =
-    LazyLock::new(two_face::syntax::extra_no_newlines);
+pub(crate) static SYNTAXES: LazyLock<SyntaxSet> = LazyLock::new(two_face::syntax::extra_newlines);
 pub(crate) static PALETTE: LazyLock<Theme> = LazyLock::new(syntax::palette);
+
+/// Feed the grammar a line ending, but keep visible spans within the original line.
+pub(crate) fn highlight_line(
+    parser: &mut HighlightLines<'_>,
+    content: &str,
+    scratch: &mut String,
+) -> Vec<(std::ops::Range<usize>, Tone)> {
+    scratch.clear();
+    scratch.push_str(content);
+    scratch.push('\n');
+    let Ok(parts) = parser.highlight_line(scratch, &SYNTAXES) else {
+        return vec![(0..content.len(), syntax::TEXT)];
+    };
+    let mut start = 0;
+    parts
+        .into_iter()
+        .filter_map(|(style, part)| {
+            let end = (start + part.len()).min(content.len());
+            let range = start..end;
+            start = end;
+            (!range.is_empty()).then(|| (range, syntax::tone(style.foreground)))
+        })
+        .collect()
+}
 
 #[derive(Debug, Clone)]
 pub(crate) struct Document {
@@ -90,6 +116,19 @@ impl Document {
             },
             AsRef::as_ref,
         )
+    }
+
+    /// A page ending at a newline leaves the following source line on the next page.
+    pub(crate) fn paged_line_index(&self, line: usize) -> Option<usize> {
+        if self
+            .page
+            .and_then(|page| page.next)
+            .is_some_and(|next| next.line == line)
+            && self.text.ends_with('\n')
+        {
+            return None;
+        }
+        self.line_info.iter().position(|info| info.number == line)
     }
 
     pub(crate) fn with_page(mut self, page: Option<crate::domain::changes::TextPage>) -> Self {
@@ -203,9 +242,11 @@ pub(crate) fn syntax_for(path: &std::path::Path) -> String {
         return "cpp".to_owned();
     }
     match token.to_ascii_lowercase().as_str() {
+        "jsx" | "tsx" => "tsx".to_owned(),
         "cpp" | "cc" | "cxx" | "c++" | "h" | "hpp" | "hh" | "hxx" | "h++" | "ipp" | "tpp"
         | "inl" | "ixx" | "cppm" | "cxxm" => "cpp".to_owned(),
         "cs" | "csx" => "cs".to_owned(),
+        "pcss" | "postcss" => "css".to_owned(),
         _ => token.to_owned(),
     }
 }

@@ -109,11 +109,13 @@ impl Route {
             && self.methods.iter().all(|method| {
                 matches!(
                     method.as_str(),
-                    "textDocument/definition"
+                    "textDocument/hover"
+                        | "textDocument/definition"
                         | "textDocument/references"
                         | "textDocument/completion"
                         | "textDocument/rename"
                         | "textDocument/diagnostic"
+                        | "textDocument/codeAction"
                         | "textDocument/formatting"
                 )
             })

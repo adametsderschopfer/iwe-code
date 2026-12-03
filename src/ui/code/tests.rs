@@ -5,12 +5,33 @@ use crate::ui::theme::iced;
 fn syntax_selection_covers_extensions_and_named_build_files() {
     for (path, syntax) in [
         ("src/app.tsx", "tsx"),
+        ("src/app.jsx", "tsx"),
+        ("src/theme.pcss", "css"),
+        ("src/style.postcss", "css"),
         ("Dockerfile", "Dockerfile"),
         ("Makefile", "Makefile"),
         (".gitignore", ".gitignore"),
     ] {
         assert_eq!(syntax_for(std::path::Path::new(path)), syntax);
     }
+}
+
+#[test]
+fn jsx_preview_keeps_visible_text_and_resumes_after_multiline_attributes() {
+    let source = "const tile = () => (\n  <Tile\n    className={colors['акцент']}\n  />\n);\nexport const Preview = () => <Swatch />;";
+    let language = syntax_for(std::path::Path::new("Preview.jsx"));
+    let document = Document::new(source.to_owned(), &language);
+    for (line, rendered) in source.lines().zip(&document.lines) {
+        assert_eq!(
+            rendered
+                .iter()
+                .map(|(part, _)| part.as_str())
+                .collect::<String>(),
+            line
+        );
+    }
+    assert_eq!(color_at(&document, 5, "export"), syntax::KEYWORD);
+    assert_eq!(color_at(&document, 5, "Swatch"), syntax::FIELD);
 }
 
 #[test]

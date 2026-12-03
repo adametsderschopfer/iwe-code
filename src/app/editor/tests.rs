@@ -35,6 +35,39 @@ fn screen(app: &App) -> iced_test::Simulator<'_, Message, iced::Theme> {
     iced_test::Simulator::with_size(iced::Settings::default(), (1600., 900.), app.view())
 }
 
+#[test]
+fn a_late_usage_list_at_the_same_caret_cannot_replace_the_latest_command() {
+    let mut app = app();
+    let tab = app.preview().id;
+    let caret = app.editor_buffer().unwrap().content.cursor().position;
+    let source =
+        semantic_source::Snapshot::Editor(app.editor_buffer().unwrap().document.text.clone());
+    let generation = app.generation;
+    let reply = |revision| {
+        Message::Editor(Event::Definitions(
+            generation,
+            tab,
+            source.clone(),
+            definition::Origin::Caret(caret, revision),
+            Ok(definition::Locations {
+                targets: Vec::new(),
+                usages: Some("old".into()),
+            }),
+        ))
+    };
+    let first = app.update_editor(Event::Definition);
+    drop(first);
+    let revision = app.editor.definition_revision;
+    let old = reply(revision);
+    let _ = app.update_editor(Event::NavigateTo(definition::Location::Type));
+    let _ = app.update(old);
+    assert!(app.editor.usage_symbol.is_none());
+    let late = reply(app.editor.definition_revision);
+    let _ = app.update_editor(Event::DismissDefinitions);
+    let _ = app.update(late);
+    assert!(app.editor.usage_symbol.is_none());
+}
+
 fn app() -> App {
     let mut app = App::new(Rc::new(I18n::new(Language::English)));
     app.workspace.create_space(
@@ -65,6 +98,354 @@ fn editing_cancels_the_previous_completion_before_another_request_starts() {
     edit(&mut app, "changed");
     assert!(cancellation.is_cancelled());
     assert!(app.editor.completion_cancel.is_none());
+}
+
+#[tokio::test]
+async fn plain_glyph_click_focuses_the_editor_and_types_at_the_pointer_with_or_without_documentation()
+ {
+    use iced::{Event as Input, keyboard::Modifiers, mouse};
+    use iced_test::{
+        core::{clipboard, renderer::Headless},
+        runtime::{UserInterface, user_interface},
+    };
+    let mut renderer =
+        iced_test::renderer::Renderer::new(crate::ui::theme::font(), 16.into(), Some("tiny-skia"))
+            .await
+            .unwrap();
+    let size = iced::Size::new(1600., 900.);
+    let text = "/* comment word */\n.card { box-sizing: border-box; }";
+    for (line, word, card_visible) in [
+        (0, "comment", false),
+        (1, "box-sizing", false),
+        (1, "box-sizing", true),
+    ] {
+        let mut app = app();
+        let _ = app.open_file(PathBuf::from("project/style.css"));
+        let tab = app.preview().id;
+        let _ = app.finish_preview(tab, Ok(Document::new(text.to_owned(), "css")));
+        let start = text.lines().nth(line).unwrap().find(word).unwrap();
+        let point = {
+            let mut ui = screen(&app);
+            let bounds = ui
+                .find(iced::widget::Id::from(format!("text-editor-{tab}")))
+                .unwrap()
+                .bounds();
+            app.editor_buffer().unwrap().content.with_editor(|editor| {
+                let run = editor
+                    .buffer()
+                    .layout_runs()
+                    .find(|r| r.line_i == line)
+                    .unwrap();
+                let glyph = run.glyphs.iter().find(|g| g.start == start + 2).unwrap();
+                iced::Point::new(
+                    bounds.x + 12. + glyph.x + glyph.w * 0.2,
+                    bounds.y + 12. + run.line_top + run.line_height * 0.5,
+                )
+            })
+        };
+        let events = [
+            Input::Window(iced::window::Event::Focused),
+            Input::Keyboard(iced::keyboard::Event::ModifiersChanged(Modifiers::empty())),
+            Input::Mouse(mouse::Event::CursorMoved { position: point }),
+            Input::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)),
+            Input::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)),
+        ];
+        let mut cache = user_interface::Cache::default();
+        for event in events
+            .into_iter()
+            .chain(iced_test::simulator::typewrite("Z"))
+        {
+            let mut ui = UserInterface::build(app.view(), size, cache, &mut renderer);
+            let mut messages = Vec::new();
+            ui.update(
+                std::slice::from_ref(&event),
+                mouse::Cursor::Available(point),
+                &mut renderer,
+                &mut clipboard::Null,
+                &mut messages,
+            );
+            cache = ui.into_cache();
+            assert!(
+                !messages
+                    .iter()
+                    .any(|m| matches!(m, Message::Editor(Event::ClickDefinition(..))))
+            );
+            for message in messages {
+                let _ = app.update(message);
+            }
+            if matches!(event, Input::Mouse(mouse::Event::CursorMoved { .. })) && card_visible {
+                let request = app
+                    .editor
+                    .documentation
+                    .as_mut()
+                    .expect("hover from the pointer event");
+                assert_eq!(request.symbol.bytes, start..start + word.len());
+                request.card = Some(documentation::Card {
+                    snippets: Default::default(),
+                    title: word.to_owned(),
+                    note: None,
+                    blocks: vec![documentation::Body::Plain("Box dimensions".to_owned())],
+                    color: None,
+                });
+            }
+        }
+        let mut expected = text.to_owned();
+        expected.insert(text.find(word).unwrap() + 2, 'Z');
+        assert_eq!(
+            app.editor_buffer().unwrap().document.text.as_str(),
+            expected,
+            "{word}, card={card_visible}"
+        );
+        assert_eq!(app.preview().id, tab);
+    }
+}
+
+#[tokio::test]
+#[ignore = "requires the frontend fixture projects and their installed language servers"]
+async fn frontend_diagnostics_follow_unsaved_edits_and_clear_after_undo() {
+    use crate::infrastructure::language_server::routing;
+    use iced::futures::StreamExt;
+
+    async fn check(app: &mut App, message: &str, expected: bool, project: &str) {
+        let mut messages = Vec::new();
+        for _ in 0..12 {
+            if let Some(mut stream) =
+                iced_test::runtime::task::into_stream(app.update_editor(Event::RefreshDiagnostics))
+            {
+                while let Some(action) = stream.next().await {
+                    if let iced_test::runtime::Action::Output(message) = action {
+                        let _ = app.update(message);
+                    }
+                }
+            }
+            if let Some(report) = &app.editor.diagnostics
+                && report.matches(app)
+                && !report.failed
+            {
+                messages = report
+                    .diagnostics
+                    .iter()
+                    .map(|d| d.message.clone())
+                    .collect();
+                if messages.iter().any(|m| m.contains(message)) == expected {
+                    if project == "css" && !expected {
+                        assert!(messages.is_empty(), "clean nested CSS: {messages:?}");
+                    }
+                    return;
+                }
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(180)).await;
+        }
+        panic!("{project}: expected {message:?} present={expected}, got {messages:?}");
+    }
+    let fixtures = PathBuf::from(std::env::var_os("IWE_LANGUAGE_PACK_FIXTURES").unwrap());
+    let packages =
+        PathBuf::from(std::env::var_os("IWE_LANGUAGE_PACK_SOURCES").unwrap()).join("packages");
+    for (project, provider, file, valid, invalid, expected) in [
+        (
+            "css",
+            "css",
+            "src/containers.css",
+            "display: grid",
+            "display grid",
+            "colon expected",
+        ),
+        (
+            "react",
+            "typescript",
+            "src/App.tsx",
+            "displayName=\"Ada\"",
+            "displayName={42}",
+            "string",
+        ),
+        (
+            "next",
+            "typescript",
+            "app/page.tsx",
+            "href=\"/home\"",
+            "href={42}",
+            "not assignable",
+        ),
+        (
+            "vue",
+            "vue",
+            "src/App.vue",
+            "displayName=\"Ada\"",
+            ":displayName=\"42\"",
+            "string",
+        ),
+        (
+            "nuxt",
+            "typescript",
+            "nuxt.config.ts",
+            "'2025-05-15'",
+            "true",
+            "not assignable",
+        ),
+        (
+            "angular",
+            "angular",
+            "src/app.html",
+            "[rank]=\"1\"",
+            "[rank]=\"title\"",
+            "number",
+        ),
+        (
+            "svelte",
+            "svelte",
+            "src/App.svelte",
+            "displayName=\"Ada\"",
+            "displayName={42}",
+            "string",
+        ),
+        (
+            "sveltekit",
+            "svelte",
+            "src/routes/+page.svelte",
+            "data.title",
+            "data.missingField",
+            "missingField",
+        ),
+        (
+            "astro",
+            "astro",
+            "index.astro",
+            "displayName={person}",
+            "displayName={42}",
+            "string",
+        ),
+        (
+            "react-native",
+            "typescript",
+            "styles.ts",
+            "paddingHorizontal:",
+            "float:",
+            "float",
+        ),
+        (
+            "expo",
+            "typescript",
+            "styles.ts",
+            "'600'",
+            "'unknownWeight'",
+            "unknownWeight",
+        ),
+        (
+            "react-native-unistyles",
+            "typescript",
+            "styles.ts",
+            "theme.colors.primary",
+            "theme.colors.missingToken",
+            "missingToken",
+        ),
+        (
+            "unistyles-v2",
+            "typescript",
+            "App.tsx",
+            "styles.title",
+            "styles.missingStyle",
+            "missingStyle",
+        ),
+    ] {
+        let root = fixtures.join(project).canonicalize().unwrap();
+        let path = root.join(file);
+        let original = std::fs::read_to_string(&path).unwrap();
+        assert!(original.contains(valid), "{project} {valid}");
+        let mut app = App::new(Rc::new(I18n::new(Language::English)));
+        app.workspace
+            .create_space("Work".into(), vec![root.clone()]);
+        app.loaded = true;
+        let _ = app.apply_language_packs(
+            0,
+            root,
+            routing::load(vec![(
+                packages.join(provider).join("language.json"),
+                PathBuf::new(),
+                true,
+            )])
+            .map_err(|_| Key::EditorLanguageUnavailable),
+        );
+        let _ = app.open_file(path.clone());
+        let id = app.preview().id;
+        let _ = app.finish_preview(
+            id,
+            Ok(Document::new(
+                original.clone(),
+                path.extension().unwrap().to_str().unwrap(),
+            )),
+        );
+        edit(&mut app, &original.replacen(valid, invalid, 1));
+        check(&mut app, expected, true, project).await;
+        let _ = app.update_editor(Event::Undo(id, false));
+        assert_eq!(
+            app.editor_buffer().unwrap().document.text.as_str(),
+            original
+        );
+        check(&mut app, expected, false, project).await;
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), original);
+        eprintln!("Verified {project}: unsaved {expected:?} diagnostic and recovery");
+    }
+}
+
+#[test]
+fn definition_history_restores_unicode_positions_and_discards_the_abandoned_branch() {
+    use crate::domain::language::Position;
+
+    let mut app = app();
+    let source = app.preview().id;
+    let second = PathBuf::from("project/second.css");
+    let _ = app.open_file(second.clone());
+    let target_tab = app.preview().id;
+    let _ = app.finish_preview(target_tab, Ok(Document::new("🌱blue".into(), "css")));
+    let _ = app.select_tab(source);
+    edit(&mut app, "é🌱 here");
+    let source_column = "é🌱".len();
+    app.preview_for_request(source)
+        .unwrap()
+        .editor
+        .as_mut()
+        .unwrap()
+        .content
+        .move_to(text_editor::Cursor {
+            position: text_editor::Position {
+                line: 0,
+                column: source_column,
+            },
+            selection: None,
+        });
+    let jump = |app: &mut App, character| {
+        app.editor.definitions = vec![definition::Definition {
+            excerpt: None,
+            context: None,
+            path: second.clone(),
+            range: crate::domain::language::Range {
+                start: Position { line: 0, character },
+                end: Position { line: 0, character },
+            },
+        }];
+        let _ = app.update_editor(Event::OpenDefinition(0));
+    };
+    jump(&mut app, 2);
+    assert_eq!(app.preview().id, target_tab);
+    let cursor = |app: &App| {
+        app.editor_buffer()
+            .unwrap()
+            .content
+            .cursor()
+            .position
+            .column
+    };
+    assert_eq!(cursor(&app), "🌱".len());
+    let _ = app.update_editor(Event::NavigateHistory(false));
+    assert_eq!(app.preview().id, source);
+    assert_eq!(cursor(&app), source_column);
+    let _ = app.update_editor(Event::NavigateHistory(true));
+    assert_eq!(app.preview().id, target_tab);
+    assert_eq!(cursor(&app), "🌱".len());
+    let _ = app.update_editor(Event::NavigateHistory(false));
+    jump(&mut app, 3);
+    let _ = app.update_editor(Event::NavigateHistory(true));
+    assert_eq!(cursor(&app), "🌱b".len());
 }
 
 #[tokio::test]
@@ -297,15 +678,25 @@ fn definition_hover_discards_replies_after_leaving_editing_or_switching_tabs() {
             Box::new(Event::Definitions(
                 app.generation,
                 tab,
-                app.editor_buffer().unwrap().document.text.clone(),
+                semantic_source::Snapshot::Editor(
+                    app.editor_buffer().unwrap().document.text.clone(),
+                ),
                 Origin::Hover(revision),
-                Ok(vec![Definition {
+                Ok(definition::Locations::definitions(vec![Definition {
+                    excerpt: None,
+                    context: None,
                     path: PathBuf::from("project/other.txt"),
-                    position: crate::domain::language::Position {
-                        line: 0,
-                        character: 0,
+                    range: crate::domain::language::Range {
+                        start: crate::domain::language::Position {
+                            line: 0,
+                            character: 0,
+                        },
+                        end: crate::domain::language::Position {
+                            line: 0,
+                            character: 8,
+                        },
                     },
-                }]),
+                }])),
             )),
         ))
     };
@@ -708,6 +1099,7 @@ fn language_overlays_preserve_editor_widget_state() {
     // Detect replacement of the allocation that owns focus and drag selection.
     leaf.state = tree::State::new(927_u64);
     app.editor.suggestions = Some(completion::Suggestions {
+        resolver: None,
         opened: std::time::Instant::now(),
         revision: 0,
         tab: app.preview().id,
@@ -750,7 +1142,7 @@ fn language_overlays_preserve_editor_widget_state() {
 }
 
 #[test]
-fn tab_accepts_the_selected_completion_instead_of_inserting_spaces() {
+fn enter_and_tab_accept_the_selected_completion_without_editing_the_buffer() {
     use iced::{
         Event as Input,
         keyboard::{self, Key as KeyboardKey, Modifiers, key},
@@ -758,6 +1150,7 @@ fn tab_accepts_the_selected_completion_instead_of_inserting_spaces() {
     let mut app = app();
     let id = app.preview().id;
     app.editor.suggestions = Some(completion::Suggestions {
+        resolver: None,
         opened: std::time::Instant::now(),
         revision: 0,
         tab: id,
@@ -769,28 +1162,33 @@ fn tab_accepts_the_selected_completion_instead_of_inserting_spaces() {
         ],
         selected: 1,
     });
-    let mut ui =
-        iced_test::Simulator::with_size(iced::Settings::default(), (1080., 720.), app.view());
-    ui.click(iced::widget::Id::from(format!("text-editor-{id}")))
-        .unwrap();
-    ui.simulate([Input::Keyboard(keyboard::Event::KeyPressed {
-        key: KeyboardKey::Named(key::Named::Tab),
-        modified_key: KeyboardKey::Named(key::Named::Tab),
-        physical_key: key::Physical::Code(key::Code::Tab),
-        location: keyboard::Location::Standard,
-        modifiers: Modifiers::empty(),
-        repeat: false,
-        text: None,
-    })]);
-    let messages: Vec<_> = ui.into_messages().collect();
-    assert!(
-        messages
-            .iter()
-            .any(|message| matches!(message, Message::Editor(Event::AcceptCompletion(1))))
-    );
-    assert!(!messages.iter().any(
+    for (named, code) in [
+        (key::Named::Tab, key::Code::Tab),
+        (key::Named::Enter, key::Code::Enter),
+    ] {
+        let mut ui =
+            iced_test::Simulator::with_size(iced::Settings::default(), (1080., 720.), app.view());
+        ui.click(iced::widget::Id::from(format!("text-editor-{id}")))
+            .unwrap();
+        ui.simulate([Input::Keyboard(keyboard::Event::KeyPressed {
+            key: KeyboardKey::Named(named),
+            modified_key: KeyboardKey::Named(named),
+            physical_key: key::Physical::Code(code),
+            location: keyboard::Location::Standard,
+            modifiers: Modifiers::empty(),
+            repeat: false,
+            text: None,
+        })]);
+        let messages: Vec<_> = ui.into_messages().collect();
+        assert!(
+            messages
+                .iter()
+                .any(|message| matches!(message, Message::Editor(Event::AcceptCompletion(1))))
+        );
+        assert!(!messages.iter().any(
         |message| matches!(message, Message::Editor(Event::Action(_, action)) if action.is_edit())
     ));
+    }
 }
 
 #[test]
@@ -832,6 +1230,7 @@ fn formatting_rejects_changed_text_and_undoes_in_one_step() {
     edit(&mut app, "a");
     let id = app.preview().id;
     let report = formatting::Report {
+        fixes: false,
         generation: app.generation,
         tab: id,
         snapshot: Arc::new("a".into()),
@@ -850,13 +1249,13 @@ fn formatting_rejects_changed_text_and_undoes_in_one_step() {
         }]),
     };
     edit(&mut app, "changed");
-    let _ = app.update_editor(Event::Formatted(report.clone()));
+    let _ = app.update_editor(Event::DocumentEdits(report.clone()));
     assert_eq!(
         app.editor_buffer().unwrap().document.text.as_str(),
         "changed"
     );
     edit(&mut app, "a");
-    let _ = app.update_editor(Event::Formatted(report));
+    let _ = app.update_editor(Event::DocumentEdits(report));
     assert_eq!(
         app.editor_buffer().unwrap().document.text.as_str(),
         "formatted"
@@ -983,6 +1382,7 @@ fn completion_popup_fits_and_insertion_is_one_undo_step() {
         selection: None,
     });
     app.editor.suggestions = Some(completion::Suggestions {
+        resolver: None,
         opened: std::time::Instant::now() - crate::ui::theme::COMPLETION_APPEAR,
         revision: app.editor.completion_revision,
         tab: id,
@@ -2127,4 +2527,1127 @@ fn an_open_picker_cannot_replace_a_color_in_an_obsolete_snapshot() {
         app.editor_buffer().unwrap().document.text.as_str(),
         "#abcdef"
     );
+}
+
+#[test]
+fn smart_enter_from_keyboard_preserves_crlf_and_restores_the_selection_on_undo() {
+    use iced::keyboard::{self, Key, key};
+    use text_editor::{Cursor, Position};
+    let mut app = app();
+    let path = PathBuf::from("project/theme.css");
+    let _ = app.open_file(path);
+    let id = app.preview().id;
+    let before = "/*theme*/\r\n  .é {replace }\r\n";
+    let _ = app.finish_preview(id, Ok(Document::new(before.to_owned(), "css")));
+    let start = "  .é {".len();
+    let selection = Cursor {
+        position: Position {
+            line: 1,
+            column: start,
+        },
+        selection: Some(Position {
+            line: 1,
+            column: start + "replace".len(),
+        }),
+    };
+    app.preview_for_request(id)
+        .unwrap()
+        .editor
+        .as_mut()
+        .unwrap()
+        .content
+        .move_to(selection);
+    let mut ui = screen(&app);
+    ui.click(iced::widget::Id::from(format!("text-editor-{id}")))
+        .unwrap();
+    ui.simulate([iced::Event::Keyboard(keyboard::Event::KeyPressed {
+        key: Key::Named(key::Named::Enter),
+        modified_key: Key::Named(key::Named::Enter),
+        physical_key: key::Physical::Code(key::Code::Enter),
+        location: keyboard::Location::Standard,
+        modifiers: keyboard::Modifiers::empty(),
+        repeat: false,
+        text: Some("\r".into()),
+    })]);
+    let enter = ui
+        .into_messages()
+        .find(|message| {
+            matches!(
+                message,
+                Message::Editor(Event::Action(
+                    _,
+                    text_editor::Action::Edit(text_editor::Edit::Enter)
+                ))
+            )
+        })
+        .unwrap();
+    let _ = app.update(enter);
+    let after = "/*theme*/\r\n  .é {\r\n    \r\n  }\r\n";
+    let entered = Cursor {
+        position: Position { line: 2, column: 4 },
+        selection: None,
+    };
+    let buffer = app.editor_buffer().unwrap();
+    assert_eq!(buffer.document.text.as_str(), after);
+    assert_eq!(buffer.content.cursor(), entered);
+    assert_ne!(buffer.autosave, 0);
+    let _ = app.update_editor(Event::Undo(id, false));
+    let buffer = app.editor_buffer().unwrap();
+    assert_eq!(buffer.document.text.as_str(), before);
+    assert_eq!(buffer.content.cursor(), selection);
+    let _ = app.update_editor(Event::Undo(id, true));
+    let buffer = app.editor_buffer().unwrap();
+    assert_eq!(buffer.document.text.as_str(), after);
+    assert_eq!(buffer.content.cursor(), entered);
+}
+
+#[tokio::test]
+async fn css_variable_marker_navigates_to_its_source_and_can_replace_one_use() {
+    use iced::futures::StreamExt;
+    use iced_test::runtime::{Action, task};
+
+    fn set_color(app: &mut App, tab: u64, hex: &str) {
+        let _ = app.update_editor_menu(menu::Event::Open(tab, iced::Point::ORIGIN, None));
+        assert!(
+            app.editor_menu_items(app.editor.menu.as_ref().unwrap())
+                .contains(&menu::Action::EditColor)
+        );
+        let _ = app.update_editor_menu(menu::Event::Choose(menu::Action::EditColor));
+        assert!(app.color_picker().is_some());
+        let _ = app.update_editor(Event::Color(color::Event::Field(4, hex.into())));
+        let _ = app.update_editor(Event::Color(color::Event::Apply));
+    }
+    let directory = tempfile::tempdir().unwrap();
+    let root = dunce::canonicalize(directory.path()).unwrap();
+    let theme = root.join("theme.css");
+    let source = root.join("globals.css");
+    let declarations = ":root { --ink: #abc; }";
+    let css = "@import './theme.css';\r\na { color: var(--ink, red); background: var(--ink); }";
+    std::fs::write(&theme, declarations).unwrap();
+    std::fs::write(&source, css).unwrap();
+    let mut app = App::new(Rc::new(I18n::new(Language::English)));
+    app.workspace.create_space("Style".into(), vec![root]);
+    app.loaded = true;
+    for (file, text) in [(&theme, declarations), (&source, css)] {
+        let _ = app.open_file(file.clone());
+        let _ = app.finish_preview(app.preview().id, Ok(Document::new(text.into(), "css")));
+    }
+    let tab = app.preview().id;
+    let mut results = task::into_stream(app.refresh_variable_colors()).expect("CSS color lookup");
+    while let Some(action) = results.next().await {
+        if let Action::Output(update) = action {
+            let _ = app.update(update);
+        }
+    }
+    let marker = &app.variable_markers().unwrap().lines[&1][0];
+    assert_eq!(marker.color.css(""), "#aabbcc");
+    let column = marker.bytes.start;
+    app.preview_for_request(tab)
+        .unwrap()
+        .editor
+        .as_mut()
+        .unwrap()
+        .content
+        .move_to(text_editor::Cursor {
+            position: text_editor::Position { line: 1, column },
+            selection: None,
+        });
+    let _ = app.update_editor_menu(menu::Event::Open(tab, iced::Point::ORIGIN, None));
+    let menu = app.editor.menu.as_ref().unwrap();
+    assert!(
+        app.editor_menu_items(menu)
+            .contains(&menu::Action::ReplaceColorVariable)
+    );
+    let _ = app.update_editor_menu(menu::Event::Choose(menu::Action::ReplaceColorVariable));
+    assert_eq!(
+        app.editor_buffer().unwrap().document.text.as_str(),
+        css.replacen("var(--ink, red)", "#aabbcc", 1)
+    );
+    let literal = css.replacen("var(--ink, red)", "#aabbcc", 1);
+    set_color(&mut app, tab, "#2468ac");
+    assert_eq!(
+        app.editor_buffer().unwrap().document.text.as_str(),
+        css.replacen("var(--ink, red)", "#2468ac", 1)
+    );
+    let shared_tab = app
+        .tabs
+        .files
+        .iter()
+        .find(|tab| tab.path.as_ref() == Some(&theme))
+        .unwrap();
+    assert_eq!(
+        shared_tab.editor.as_ref().unwrap().document.text.as_str(),
+        declarations
+    );
+    assert!(!shared_tab.editor.as_ref().unwrap().document.dirty());
+    let _ = app.update_editor(Event::Undo(tab, false));
+    assert_eq!(app.editor_buffer().unwrap().document.text.as_str(), literal);
+    let _ = app.update_editor(Event::Undo(tab, false));
+    assert_eq!(app.editor_buffer().unwrap().document.text.as_str(), css);
+    let symbol = definition::Symbol {
+        line: 1,
+        bytes: column..column + "--ink".len(),
+    };
+    let mut results =
+        task::into_stream(app.update_editor(Event::ClickDefinition(tab, symbol))).unwrap();
+    while let Some(action) = results.next().await {
+        if let Action::Output(update) = action {
+            let _ = app.update(update);
+        }
+    }
+    assert_eq!(app.preview().path.as_ref(), Some(&theme));
+    assert_eq!(
+        app.editor_buffer()
+            .unwrap()
+            .content
+            .cursor()
+            .position
+            .column,
+        declarations.find("--ink").unwrap()
+    );
+    let shared = app.preview().id;
+    let buffer = app.preview_mut().editor.as_mut().unwrap();
+    buffer.content.move_to(text_editor::Cursor {
+        position: text_editor::Position {
+            line: 0,
+            column: declarations.find("#abc").unwrap(),
+        },
+        selection: None,
+    });
+    set_color(&mut app, shared, "#3579bd");
+    assert_eq!(app.preview().path.as_ref(), Some(&theme));
+    assert_eq!(
+        app.editor_buffer().unwrap().document.text.as_str(),
+        declarations.replace("#abc", "#3579bd")
+    );
+    let _ = app.select_tab(tab);
+    assert_eq!(app.editor_buffer().unwrap().document.text.as_str(), css);
+    let work = app.refresh_variable_colors();
+    finish_language_action(&mut app, work).await;
+    let markers = &app.variable_markers().unwrap().lines[&1];
+    assert_eq!(
+        markers
+            .iter()
+            .map(|marker| marker.color.css(""))
+            .collect::<Vec<_>>(),
+        ["#3579bd", "#3579bd"]
+    );
+    assert_eq!(std::fs::read_to_string(theme).unwrap(), declarations);
+    assert_eq!(std::fs::read_to_string(source).unwrap(), css);
+}
+
+#[tokio::test]
+#[ignore = "requires the official React and TypeScript projects and TypeScript language server"]
+async fn typescript_actions_keep_edits_and_targets_in_the_owning_project() {
+    use crate::domain::shortcuts::Command;
+    use crate::infrastructure::language_server::routing;
+    use iced::futures::StreamExt;
+
+    async fn dispatch(app: &mut App, message: Message) {
+        let Some(mut stream) = iced_test::runtime::task::into_stream(app.update(message)) else {
+            return;
+        };
+        while let Some(action) = stream.next().await {
+            if let iced_test::runtime::Action::Output(message) = action {
+                let _ = app.update(message);
+            }
+        }
+    }
+    fn place(app: &mut App, needle: &str, offset: usize) {
+        let tab = app.preview().id;
+        let buffer = app
+            .preview_for_request(tab)
+            .unwrap()
+            .editor
+            .as_mut()
+            .unwrap();
+        let text = &buffer.document.text;
+        let before = &text[..text.find(needle).unwrap() + offset];
+        buffer.content.move_to(text_editor::Cursor {
+            position: text_editor::Position {
+                line: before.bytes().filter(|c| *c == b'\n').count(),
+                column: before.rsplit('\n').next().unwrap().len(),
+            },
+            selection: None,
+        });
+    }
+    let var = |key| PathBuf::from(std::env::var_os(key).unwrap());
+    let root = var("IWE_LANGUAGE_PACK_FIXTURES").canonicalize().unwrap();
+    let profile = var("IWE_LANGUAGE_PACK_SOURCES").join("packages/typescript/language.json");
+    let mut app = App::new(Rc::new(I18n::new(Language::English)));
+    app.workspace
+        .create_space("Work".into(), vec![root.clone()]);
+    app.loaded = true;
+    let _ = app.apply_language_packs(
+        0,
+        root.clone(),
+        routing::load(vec![(profile, PathBuf::new(), true)])
+            .map_err(|_| Key::EditorLanguageUnavailable),
+    );
+    let open = |app: &mut App, rel: &str| {
+        let file = root.join(rel);
+        let text = std::fs::read_to_string(&file).unwrap();
+        let _ = app.open_file(file.clone());
+        let tab = app.preview().id;
+        let _ = app.finish_preview(
+            tab,
+            Ok(Document::new(
+                text,
+                file.extension().unwrap().to_str().unwrap(),
+            )),
+        );
+        tab
+    };
+    let tab = open(&mut app, "react/src/Suggestions.tsx");
+    place(&mut app, "<UserCa", 7);
+    let mut found = None;
+    for _ in 0..12 {
+        dispatch(&mut app, Message::Editor(Event::Complete(tab))).await;
+        found = app
+            .editor
+            .suggestions
+            .as_ref()
+            .and_then(|s| s.items.iter().position(|item| item["label"] == "UserCard"));
+        if found.is_some() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+    }
+    dispatch(
+        &mut app,
+        Message::Editor(Event::AcceptCompletion(
+            found.expect("React auto-import candidate"),
+        )),
+    )
+    .await;
+    let buffer = app.editor_buffer().unwrap();
+    assert!(buffer.document.text.contains("import { UserCard } from"));
+    assert!(buffer.document.text.contains("<UserCard />"));
+    let caret = buffer.content.cursor().position;
+    let row = buffer.content.line(caret.line).unwrap();
+    assert!(row.text[..caret.column].ends_with("<UserCard"));
+    let _ = app.update_editor(Event::Undo(tab, false));
+    assert_eq!(
+        *app.editor_buffer().unwrap().document.text,
+        std::fs::read_to_string(root.join("react/src/Suggestions.tsx")).unwrap()
+    );
+    let source = open(&mut app, "typescript/src/app.ts");
+    let target = open(&mut app, "typescript/src/contract.ts");
+    for (command, needle, offset, expected) in [
+        (
+            Command::GoToTypeDefinition,
+            "service.format",
+            2,
+            "interface Formatter",
+        ),
+        (
+            Command::GoToImplementation,
+            "service.format",
+            10,
+            "format(value",
+        ),
+    ] {
+        let _ = app.open_file(root.join("typescript/src/app.ts"));
+        assert_eq!(app.preview().id, source);
+        place(&mut app, needle, offset);
+        dispatch(
+            &mut app,
+            crate::app::shortcuts::command_message(command).unwrap(),
+        )
+        .await;
+        assert_eq!(app.preview().id, target);
+        let buffer = app.editor_buffer().unwrap();
+        assert!(
+            buffer
+                .content
+                .line(buffer.content.cursor().position.line)
+                .unwrap()
+                .text
+                .contains(expected)
+        );
+    }
+    let _ = app.open_file(root.join("typescript/src/app.ts"));
+    place(
+        &mut app,
+        "displayName('Ada', 42)",
+        "displayName('Ada', ".len(),
+    );
+    dispatch(
+        &mut app,
+        crate::app::shortcuts::command_message(Command::ParameterInfo).unwrap(),
+    )
+    .await;
+    let card = app
+        .editor
+        .documentation
+        .as_ref()
+        .and_then(|r| r.card.as_ref())
+        .unwrap();
+    assert!(card.title.contains("displayName("));
+    assert!(matches!(&card.blocks[0],documentation::Body::Plain(label) if label.contains("age")));
+}
+
+#[tokio::test]
+#[ignore = "requires the Stylelint fixture and installed language server"]
+async fn stylelint_file_fixes_use_the_nearest_configuration_and_undo_in_one_step() {
+    use crate::infrastructure::language_server::routing;
+    use iced::futures::StreamExt;
+
+    let fixture = PathBuf::from(std::env::var_os("IWE_LANGUAGE_PACK_FIXTURES").unwrap())
+        .join("stylelint")
+        .canonicalize()
+        .unwrap();
+    let profile = PathBuf::from(std::env::var_os("IWE_LANGUAGE_PACK_SOURCES").unwrap())
+        .join("packages/stylelint/language.json");
+    let mut app = App::new(Rc::new(I18n::new(Language::English)));
+    app.workspace
+        .create_space("Work".into(), vec![fixture.clone()]);
+    app.loaded = true;
+    let _ = app.apply_language_packs(
+        0,
+        fixture.clone(),
+        routing::load(vec![(profile, PathBuf::new(), true)])
+            .map_err(|_| Key::EditorLanguageUnavailable),
+    );
+    for (file, bad, good) in [
+        ("theme.css", "#aabbcc", "#abc"),
+        ("nested/theme.css", "#abc", "#aabbcc"),
+    ] {
+        let path = fixture.join(file);
+        let baseline = std::fs::read_to_string(&path).unwrap();
+        let _ = app.open_file(path.clone());
+        let id = app.preview().id;
+        let _ = app.finish_preview(id, Ok(Document::new(baseline.clone(), "css")));
+        let invalid = format!(".a {{ color: {bad}; }}\n.b {{ color: {bad}; }}\n");
+        edit(&mut app, &invalid);
+        let _ = app.update_editor(Event::Menu(menu::Event::Open(
+            id,
+            iced::Point::ORIGIN,
+            None,
+        )));
+        let task = app.update_editor(Event::Menu(menu::Event::Choose(menu::Action::FixFile)));
+        let mut stream = iced_test::runtime::task::into_stream(task).expect("enabled fix command");
+        while let Some(action) = stream.next().await {
+            if let iced_test::runtime::Action::Output(message) = action {
+                let _ = app.update(message);
+            }
+        }
+        assert_eq!(
+            app.editor_buffer().unwrap().document.text.as_str(),
+            invalid.replace(bad, good)
+        );
+        let _ = app.update_editor(Event::Undo(id, false));
+        assert_eq!(app.editor_buffer().unwrap().document.text.as_str(), invalid);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), baseline);
+    }
+}
+
+#[tokio::test]
+async fn css_theme_draft_moves_recompute_color_and_rename_retargets_the_editor_jump() {
+    use crate::{
+        app::files::operations,
+        infrastructure::file_operations::{Operation, Request},
+    };
+    use iced::futures::StreamExt;
+    use iced_test::runtime::{Action, task};
+    async fn finish(app: &mut App, task: iced::Task<Message>) {
+        let Some(mut stream) = task::into_stream(task) else {
+            return;
+        };
+        while let Some(action) = stream.next().await {
+            if let Action::Output(update) = action {
+                let _ = app.update(update);
+            }
+        }
+    }
+    async fn color(app: &mut App) -> Option<String> {
+        let work = app.refresh_variable_colors();
+        finish(app, work).await;
+        app.variable_markers()?
+            .lines
+            .values()
+            .flatten()
+            .next()
+            .map(|m| m.color.css(""))
+    }
+    let temp = tempfile::tempdir().unwrap();
+    let root = dunce::canonicalize(temp.path()).unwrap();
+    let theme = root.join("theme.css");
+    let renamed = root.join("palette.css");
+    let globals = root.join("globals.css");
+    let source = "@import './theme.css';\na { outline: 2px solid var(--ui); }";
+    let original = ":root { --ui:var(--brand); --brand: red; }";
+    let draft = "/* 🎨 */\r\n:root {\r\n  --ui:var(--brand);\r\n  --brand: #abc;\r\n}";
+    std::fs::write(&theme, original).unwrap();
+    std::fs::write(&globals, source).unwrap();
+    let mut app = App::new(Rc::new(I18n::new(Language::English)));
+    app.workspace.create_space("theme".into(), vec![root]);
+    app.loaded = true;
+    let mut tabs = Vec::new();
+    for (path, text) in [(&theme, original), (&globals, source)] {
+        let _ = app.open_file(path.clone());
+        let id = app.preview().id;
+        let _ = app.finish_preview(id, Ok(Document::new(text.into(), "css")));
+        app.preview_for_request(id).unwrap().temporary = false;
+        tabs.push(id);
+    }
+    assert_eq!(color(&mut app).await.as_deref(), Some("#ff0000"));
+    let _ = app.select_tab(tabs[0]);
+    edit(&mut app, draft);
+    assert_eq!(std::fs::read_to_string(&theme).unwrap(), original);
+    let _ = app.select_tab(tabs[1]);
+    assert_eq!(color(&mut app).await.as_deref(), Some("#aabbcc"));
+    let _ = app.select_tab(tabs[0]);
+    edit(
+        &mut app,
+        &format!("{draft}\n[data-theme='dark'] {{ --brand: blue; }}"),
+    );
+    let _ = app.select_tab(tabs[1]);
+    assert_eq!(color(&mut app).await, None);
+    let _ = app.select_tab(tabs[0]);
+    let alias_line = draft.lines().nth(2).unwrap();
+    let column = alias_line.find("--brand").unwrap();
+    let click = app.update_editor(Event::ClickDefinition(
+        tabs[0],
+        definition::Symbol {
+            line: 2,
+            bytes: column..column + 7,
+        },
+    ));
+    finish(&mut app, click).await;
+    assert_eq!(app.editor.definitions.len(), 2);
+    assert!(app.editor.definitions.iter().all(|item| item.path == theme));
+    assert_eq!(app.editor.definitions[0].context.as_deref(), Some(":root"));
+    assert!(
+        app.editor.definitions[1]
+            .context
+            .as_deref()
+            .unwrap()
+            .contains("data-theme")
+    );
+    let _ = app.update_editor(Event::StepDefinition(true));
+    let chosen = app.editor.definition_selected;
+    let dark_line = app.editor.definitions[chosen].range.start.line as usize;
+    let _ = app.update_editor(Event::OpenDefinition(chosen));
+    assert_eq!(
+        app.editor_buffer().unwrap().content.cursor().position.line,
+        dark_line
+    );
+    let _ = app.select_tab(tabs[0]);
+    let _ = app.update_editor(Event::Undo(tabs[0], false));
+    let save = app.update_editor(Event::Save);
+    finish(&mut app, save).await;
+    assert_eq!(std::fs::read_to_string(&theme).unwrap(), draft);
+    let request = operations::message(operations::Event::Run(Request {
+        operation: Operation::Move,
+        source: Some(theme.clone()),
+        destination: Some(renamed.clone()),
+    }));
+    let move_file = app.update(request);
+    finish(&mut app, move_file).await;
+    assert_eq!(std::fs::read_to_string(&renamed).unwrap(), draft);
+    let _ = app.select_tab(tabs[1]);
+    assert_eq!(color(&mut app).await, None);
+    edit(&mut app, &source.replace("./theme.css", "./palette.css"));
+    assert_eq!(color(&mut app).await.as_deref(), Some("#aabbcc"));
+    let bytes = app.variable_markers().unwrap().lines[&1][0].bytes.clone();
+    let jump = app.update_editor(Event::ClickDefinition(
+        tabs[1],
+        definition::Symbol { line: 1, bytes },
+    ));
+    finish(&mut app, jump).await;
+    assert_eq!(app.preview().path.as_ref(), Some(&renamed));
+    assert_eq!(
+        app.editor_buffer().unwrap().content.cursor().position,
+        text_editor::Position { line: 2, column: 2 }
+    );
+}
+
+/// Deliver the requested language operation without running deferred editor autosaves.
+async fn finish_language_action(app: &mut App, work: Task<Message>) {
+    use iced::futures::StreamExt;
+    let Some(mut actions) = iced_test::runtime::task::into_stream(work) else {
+        return;
+    };
+    while let Some(action) = actions.next().await {
+        if let iced_test::runtime::Action::Output(message) = action {
+            let _ = app.update(message);
+        }
+    }
+}
+
+fn project_tools_app(project: &str, profile: &str) -> (App, PathBuf) {
+    use crate::infrastructure::language_server::routing;
+    let root = PathBuf::from(std::env::var_os("IWE_LANGUAGE_PACK_FIXTURES").unwrap())
+        .join(project)
+        .canonicalize()
+        .unwrap();
+    let descriptor = PathBuf::from(std::env::var_os("IWE_LANGUAGE_PACK_SOURCES").unwrap())
+        .join("packages")
+        .join(profile)
+        .join("language.json");
+    let mut app = App::new(Rc::new(I18n::new(Language::English)));
+    app.workspace
+        .create_space("Work".into(), vec![root.clone()]);
+    app.loaded = true;
+    let profiles = routing::load(vec![(descriptor, PathBuf::new(), true)]).unwrap();
+    let _ = app.apply_language_packs(0, root.clone(), Ok(profiles));
+    (app, root)
+}
+
+#[tokio::test]
+#[ignore = "requires the official Sass and Stylus fixtures, their servers, dprint and the Malva plugin"]
+async fn sass_and_stylus_report_syntax_errors_clear_them_and_format_drafts() {
+    for (project, file, declaration, invalid, message) in [
+        (
+            "sass",
+            "Check.sass",
+            "color: blue",
+            "color: (",
+            ") expected",
+        ),
+        (
+            "stylus",
+            "Check.styl",
+            "color blue",
+            "color (",
+            "expected \")\"",
+        ),
+    ] {
+        let (mut app, root) = project_tools_app(project, project);
+        let path = root.join(file);
+        let baseline = std::fs::read_to_string(&path).unwrap();
+        let _ = app.open_file(path.clone());
+        let tab = app.preview().id;
+        let _ = app.finish_preview(
+            tab,
+            Ok(Document::new(
+                baseline.clone(),
+                path.extension().unwrap().to_str().unwrap(),
+            )),
+        );
+        let invalid = baseline.replace(declaration, invalid);
+        for (draft, expect_error) in [(&invalid, true), (&baseline, false)] {
+            edit(&mut app, draft);
+            let snapshot = app.editor_buffer().unwrap().document.text.clone();
+            let check = async {
+                loop {
+                    let refresh = app.update_editor(Event::RefreshDiagnostics);
+                    finish_language_action(&mut app, refresh).await;
+                    if let Some(report) = &app.editor.diagnostics
+                        && !report.failed
+                        && report.text == snapshot
+                        && report
+                            .diagnostics
+                            .iter()
+                            .any(|d| d.message.contains(message))
+                            == expect_error
+                    {
+                        break;
+                    }
+                    tokio::time::sleep(std::time::Duration::from_millis(150)).await;
+                }
+            };
+            tokio::time::timeout(std::time::Duration::from_secs(12), check)
+                .await
+                .unwrap_or_else(|_| {
+                    panic!(
+                        "{project} diagnostic expected {expect_error}; busy={}, report={:?}",
+                        app.editor.diagnostics_busy, app.editor.diagnostics
+                    )
+                });
+        }
+        let unformatted = baseline
+            .lines()
+            .map(|line| {
+                let spaces = line.len() - line.trim_start_matches(' ').len();
+                format!("{}{}\n", " ".repeat(spaces * 2), &line[spaces..])
+            })
+            .collect::<String>();
+        edit(&mut app, &unformatted);
+        let action = app.update_editor(Event::Format);
+        finish_language_action(&mut app, action).await;
+        assert_eq!(
+            app.editor_buffer().unwrap().document.text.as_str(),
+            baseline,
+            "{project} formatting"
+        );
+        let _ = app.update_editor(Event::Undo(tab, false));
+        assert_eq!(
+            app.editor_buffer().unwrap().document.text.as_str(),
+            unformatted
+        );
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), baseline);
+    }
+}
+
+#[tokio::test]
+#[ignore = "requires the ESLint fixture, ESLint and its language server"]
+async fn eslint_file_fixes_use_the_nearest_configuration_and_keep_unfixable_problems() {
+    let (mut app, root) = project_tools_app("eslint", "eslint");
+    for (file, bad, good) in [("app.js", "", ";"), ("nested/app.js", ";", "")] {
+        let path = root.join(file);
+        let baseline = std::fs::read_to_string(&path).unwrap();
+        let _ = app.open_file(path.clone());
+        let id = app.preview().id;
+        let _ = app.finish_preview(id, Ok(Document::new(baseline.clone(), "js")));
+        let source =
+            |semi| format!("export const a = 1{semi}\nexport const b = 2{semi}\ndebugger{good}\n");
+        edit(&mut app, &source(bad));
+        for _ in 0..2 {
+            let _ = app.update_editor(Event::Menu(menu::Event::Open(
+                id,
+                iced::Point::ORIGIN,
+                None,
+            )));
+            let work = app.update_editor(Event::Menu(menu::Event::Choose(menu::Action::FixFile)));
+            finish_language_action(&mut app, work).await;
+            assert_eq!(
+                app.editor_buffer().unwrap().document.text.as_str(),
+                source(good)
+            );
+        }
+        let work = app.update_editor(Event::RefreshDiagnostics);
+        finish_language_action(&mut app, work).await;
+        let report = app.editor.diagnostics.as_ref().unwrap();
+        assert!(!report.failed);
+        assert!(
+            report
+                .diagnostics
+                .iter()
+                .any(|d| d.message.contains("debugger"))
+        );
+        let _ = app.update_editor(Event::Undo(id, false));
+        assert_eq!(
+            app.editor_buffer().unwrap().document.text.as_str(),
+            source(bad)
+        );
+        assert_eq!(std::fs::read_to_string(path).unwrap(), baseline);
+    }
+}
+
+#[tokio::test]
+#[ignore = "requires the Vite fixture and TypeScript language server"]
+async fn missing_server_and_restarted_service_use_the_same_unsaved_snapshot() {
+    use crate::{
+        domain::language::Language as CodeLanguage, infrastructure::language_server::routing,
+    };
+    let (mut app, root) = project_tools_app("vite-aliases", "typescript");
+    let path = root.join("entry.ts");
+    let baseline = std::fs::read_to_string(&path).unwrap();
+    let _ = app.open_file(path.clone());
+    let tab = app.preview().id;
+    let _ = app.finish_preview(tab, Ok(Document::new(baseline.clone(), "ts")));
+    let source = format!("{baseline}const draftNumber: number = 'draft';\n");
+    edit(&mut app, &source);
+    let caret = app.editor_buffer().unwrap().content.cursor();
+    let missing = root.join("absent-language-server");
+    assert!(!missing.exists());
+    app.workspace
+        .preferences
+        .language_servers
+        .insert("typescript".into(), missing.display().to_string());
+    let work = app.update_editor(Event::RefreshDiagnostics);
+    finish_language_action(&mut app, work).await;
+    assert_eq!(
+        app.language_status(),
+        Some((Key::PackProgramMissing, Some("typescript-language-server")))
+    );
+    let assert_draft = |app: &App| {
+        let buffer = app.editor_buffer().unwrap();
+        assert!(buffer.document.dirty());
+        assert_eq!(buffer.document.text.as_str(), source);
+        assert_eq!(buffer.content.cursor(), caret);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), baseline);
+    };
+    assert_draft(&app);
+    let server = root.join("node_modules/.bin").join(if cfg!(windows) {
+        "typescript-language-server.cmd"
+    } else {
+        "typescript-language-server"
+    });
+    assert!(server.is_file());
+    #[cfg(unix)]
+    let tracker = tempfile::tempdir().unwrap();
+    #[cfg(unix)]
+    let server = {
+        use std::os::unix::fs::{PermissionsExt, symlink};
+        let wrapper = tracker.path().join("tracked-language-server");
+        symlink(&server, tracker.path().join("server")).unwrap();
+        std::fs::write(
+            &wrapper,
+            r#"#!/bin/sh
+tracker=${0%/*}
+echo "$$" > "$tracker/pid"
+exec "$tracker/server" "$@"
+"#,
+        )
+        .unwrap();
+        std::fs::set_permissions(&wrapper, std::fs::Permissions::from_mode(0o700)).unwrap();
+        wrapper
+    };
+    app.workspace
+        .preferences
+        .language_servers
+        .insert("typescript".into(), server.display().to_string());
+    let detect = app.update(Message::DetectLanguageServer(CodeLanguage::TypeScript));
+    let mut detection = iced_test::runtime::task::into_stream(detect).expect("executable check");
+    use iced::futures::StreamExt;
+    while let Some(action) = detection.next().await {
+        if let iced_test::runtime::Action::Output(message) = action {
+            assert!(matches!(
+                &message,
+                Message::LanguageServerDetected(_, _, true)
+            ));
+            let retry = app.update(message);
+            finish_language_action(&mut app, retry).await;
+        }
+    }
+    async fn await_draft_diagnostics(app: &mut App) {
+        for _ in 0..24 {
+            if app.editor.diagnostics.as_ref().is_some_and(|r| {
+                r.diagnostics
+                    .iter()
+                    .any(|d| d.message.contains("not assignable"))
+            }) {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+            let work = app.update_editor(Event::RefreshDiagnostics);
+            finish_language_action(app, work).await;
+        }
+        let report = app
+            .editor
+            .diagnostics
+            .as_ref()
+            .expect("diagnostics completed for the draft");
+        assert!(!report.failed, "{:?}", report.issue);
+        assert!(
+            report
+                .diagnostics
+                .iter()
+                .any(|d| d.message.contains("not assignable")),
+            "{:?}",
+            report.diagnostics
+        );
+        assert!(
+            report
+                .diagnostics
+                .iter()
+                .any(|d| d.message.contains("@only/token"))
+        );
+        assert!(report.diagnostics.iter().all(
+            |d| !d.message.contains("@shared/token") && !d.message.contains("@collision/token")
+        ));
+        assert!(app.language_status().is_none());
+    }
+    await_draft_diagnostics(&mut app).await;
+    #[cfg(unix)]
+    {
+        let pid = std::fs::read_to_string(tracker.path().join("pid")).unwrap();
+        let pid: u32 = pid
+            .trim()
+            .parse()
+            .expect("isolated TypeScript child process");
+        assert!(
+            std::process::Command::new("kill")
+                .args(["-TERM", &pid.to_string()])
+                .status()
+                .unwrap()
+                .success()
+        );
+        // A definition request reaches the process even when it published diagnostics before exiting.
+        let work = app.update_editor(Event::Definition);
+        finish_language_action(&mut app, work).await;
+        assert_draft(&app);
+        for _ in 0..24 {
+            let work = app.update_editor(Event::RefreshDiagnostics);
+            finish_language_action(&mut app, work).await;
+            let active = std::fs::read_to_string(tracker.path().join("pid")).unwrap();
+            if active
+                .trim()
+                .parse::<u32>()
+                .ok()
+                .is_some_and(|value| value != pid)
+            {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+        }
+        let restarted = std::fs::read_to_string(tracker.path().join("pid")).unwrap();
+        assert_ne!(restarted.trim().parse::<u32>().unwrap(), pid);
+        await_draft_diagnostics(&mut app).await;
+        assert_draft(&app);
+    }
+    let descriptor = PathBuf::from(std::env::var_os("IWE_LANGUAGE_PACK_SOURCES").unwrap())
+        .join("packages/typescript/language.json");
+    let previous = app.editor.session_cancel.clone();
+    let work = app.apply_language_packs(
+        app.editor.pack_request,
+        root,
+        Ok(routing::load(vec![(descriptor, PathBuf::new(), true)]).unwrap()),
+    );
+    finish_language_action(&mut app, work).await;
+    assert!(previous.is_cancelled());
+    assert_draft(&app);
+    await_draft_diagnostics(&mut app).await;
+    let _ = app.update_editor(Event::Undo(tab, false));
+    assert_eq!(
+        app.editor_buffer().unwrap().document.text.as_str(),
+        baseline
+    );
+}
+
+#[tokio::test]
+async fn css_definition_uses_the_recorded_shortcut_and_modifier_click_after_remapping() {
+    use crate::{
+        app::{SettingsTab, shortcuts},
+        domain::shortcuts::Command,
+    };
+    use iced::{
+        keyboard::{self, Modifiers, key},
+        widget::Id,
+    };
+    let directory = tempfile::tempdir().unwrap();
+    let root = dunce::canonicalize(directory.path()).unwrap();
+    let theme = root.join("theme.css");
+    let source = root.join("globals.css");
+    let declarations = ":root { --brand: #369; --ui-primary: var(--brand); }";
+    let css = "@import './theme.css';\na { outline-color: var(--ui-primary); }";
+    std::fs::write(&theme, declarations).unwrap();
+    std::fs::write(&source, css).unwrap();
+    let mut app = App::new(Rc::new(I18n::new(Language::English)));
+    app.workspace.create_space("Style".into(), vec![root]);
+    app.loaded = true;
+    for (path, content) in [(&theme, declarations), (&source, css)] {
+        let _ = app.open_file(path.clone());
+        let _ = app.finish_preview(app.preview().id, Ok(Document::new(content.into(), "css")));
+    }
+    let tab = app.preview().id;
+    let offset = css.lines().nth(1).unwrap().find("--ui-primary").unwrap() + 4;
+    let keypress = |ch: &str, code| keyboard::Event::KeyPressed {
+        key: keyboard::Key::Character(ch.into()),
+        modified_key: keyboard::Key::Character(ch.into()),
+        physical_key: key::Physical::Code(code),
+        location: keyboard::Location::Standard,
+        modifiers: Modifiers::COMMAND,
+        repeat: false,
+        text: None,
+    };
+    let binding = |app: &App, event| {
+        let mut ui = screen(app);
+        ui.click(Id::from(format!("text-editor-{tab}"))).unwrap();
+        ui.simulate([iced::Event::Keyboard(event)]);
+        ui.into_messages()
+            .find(|message| matches!(message, Message::Editor(Event::Definition)))
+    };
+    let assert_target = |app: &App| {
+        assert_eq!(app.preview().path.as_ref(), Some(&theme));
+        assert_eq!(
+            app.editor_buffer().unwrap().content.cursor().position,
+            text_editor::Position {
+                line: 0,
+                column: declarations.find("--ui-primary").unwrap()
+            }
+        );
+    };
+    let place = |app: &mut App, column| {
+        app.preview_mut()
+            .editor
+            .as_mut()
+            .unwrap()
+            .content
+            .move_to(text_editor::Cursor {
+                position: text_editor::Position { line: 1, column },
+                selection: None,
+            });
+    };
+    place(&mut app, offset);
+    let default =
+        binding(&app, keypress("b", key::Code::KeyB)).expect("default definition shortcut");
+    let work = app.update(default);
+    finish_language_action(&mut app, work).await;
+    assert_target(&app);
+    let _ = app.update_editor(Event::NavigateHistory(false));
+    let settings = iced::window::Id::unique();
+    app.windows.settings = Some(settings);
+    app.settings_tab = SettingsTab::Shortcuts;
+    let _ = app.update(Message::Shortcut(shortcuts::Event::Record(
+        Command::GoToDefinition,
+    )));
+    let _ = app.update(Message::Shortcut(shortcuts::Event::Key(
+        settings,
+        keypress("k", key::Code::KeyK),
+        iced::event::Status::Ignored,
+    )));
+    assert_eq!(
+        app.workspace
+            .preferences
+            .shortcuts
+            .binding(Command::GoToDefinition)
+            .key,
+        "K"
+    );
+    app.windows.settings = None;
+    assert!(binding(&app, keypress("b", key::Code::KeyB)).is_none());
+    let custom =
+        binding(&app, keypress("k", key::Code::KeyK)).expect("recorded definition shortcut");
+    let work = app.update(custom);
+    finish_language_action(&mut app, work).await;
+    assert_target(&app);
+    let _ = app.update_editor(Event::NavigateHistory(false));
+    place(&mut app, 0);
+    let mut ui = screen(&app);
+    let bounds = ui
+        .find(Id::from(format!("text-editor-{tab}")))
+        .unwrap()
+        .bounds();
+    let point = app.editor_buffer().unwrap().content.with_editor(|editor| {
+        let run = editor
+            .buffer()
+            .layout_runs()
+            .find(|run| run.line_i == 1)
+            .unwrap();
+        let glyph = run
+            .glyphs
+            .iter()
+            .find(|glyph| glyph.start == offset)
+            .unwrap();
+        iced::Point::new(
+            bounds.x + 12. + glyph.x + glyph.w / 2.,
+            bounds.y + 12. + run.line_top + run.line_height / 2.,
+        )
+    });
+    ui.point_at(point);
+    ui.simulate([iced::Event::Keyboard(keyboard::Event::ModifiersChanged(
+        Modifiers::COMMAND,
+    ))]);
+    ui.simulate(iced_test::simulator::click());
+    let click = ui.into_messages().find(|message| matches!(message, Message::Editor(Event::ClickDefinition(_, symbol)) if symbol.line == 1 && symbol.bytes.contains(&offset))).expect("system modifier click on the CSS name");
+    let work = app.update(click);
+    finish_language_action(&mut app, work).await;
+    assert_target(&app);
+}
+
+#[tokio::test]
+async fn setup_notice_changes_preserve_editor_focus_for_russian_undo_and_redo_after_enter() {
+    use crate::infrastructure::language_server::routing::SetupIssue;
+    use iced::{
+        keyboard::{self, Modifiers, key},
+        mouse,
+    };
+    use iced_test::{
+        core::{clipboard, renderer::Headless},
+        runtime::{UserInterface, user_interface},
+    };
+    let mut app = app();
+    let before = ".card {}";
+    let after = ".card {\n  \n}";
+    let _ = app.open_file(PathBuf::from("project/styles.css"));
+    let tab = app.preview().id;
+    let _ = app.finish_preview(tab, Ok(Document::new(before.into(), "css")));
+    let missing = |app: &mut App| {
+        let report = diagnostics::Report {
+            generation: app.generation,
+            tab,
+            text: app.editor_buffer().unwrap().document.text.clone(),
+            diagnostics: vec![],
+            failed: true,
+            issue: Some(SetupIssue::Program("vscode-css-language-server".into())),
+        };
+        let _ = app.update_editor(Event::Diagnostics(report));
+        assert!(app.language_status().is_some());
+    };
+    missing(&mut app);
+    let point = screen(&app)
+        .find(iced::widget::Id::from(format!("text-editor-{tab}")))
+        .unwrap()
+        .bounds()
+        .center();
+    let mut renderer =
+        iced_test::renderer::Renderer::new(crate::ui::theme::font(), 16.into(), Some("tiny-skia"))
+            .await
+            .unwrap();
+    let mut cache = user_interface::Cache::default();
+    let mut input = |app: &mut App, event| {
+        let mut ui = UserInterface::build(
+            app.view(),
+            iced::Size::new(1600., 900.),
+            std::mem::take(&mut cache),
+            &mut renderer,
+        );
+        let mut messages = Vec::new();
+        ui.update(
+            &[event],
+            mouse::Cursor::Available(point),
+            &mut renderer,
+            &mut clipboard::Null,
+            &mut messages,
+        );
+        cache = ui.into_cache();
+        for message in messages {
+            let _ = app.update(message);
+        }
+    };
+    input(&mut app, iced::Event::Window(iced::window::Event::Focused));
+    input(
+        &mut app,
+        iced::Event::Keyboard(keyboard::Event::ModifiersChanged(Modifiers::empty())),
+    );
+    input(
+        &mut app,
+        iced::Event::Mouse(mouse::Event::CursorMoved { position: point }),
+    );
+    for event in iced_test::simulator::click() {
+        input(&mut app, event);
+    }
+    app.preview_mut()
+        .editor
+        .as_mut()
+        .unwrap()
+        .content
+        .move_to(text_editor::Cursor {
+            position: text_editor::Position { line: 0, column: 7 },
+            selection: None,
+        });
+    let press = |key: keyboard::Key, physical, modifiers| {
+        iced::Event::Keyboard(keyboard::Event::KeyPressed {
+            modified_key: key.clone(),
+            key,
+            physical_key: key::Physical::Code(physical),
+            location: keyboard::Location::Standard,
+            modifiers,
+            repeat: false,
+            text: None,
+        })
+    };
+    input(
+        &mut app,
+        press(
+            keyboard::Key::Named(key::Named::Enter),
+            key::Code::Enter,
+            Modifiers::empty(),
+        ),
+    );
+    assert_eq!(app.editor_buffer().unwrap().document.text.as_str(), after);
+    assert!(app.language_status().is_none());
+    input(
+        &mut app,
+        press(
+            keyboard::Key::Character("я".into()),
+            key::Code::KeyZ,
+            Modifiers::COMMAND,
+        ),
+    );
+    assert_eq!(app.editor_buffer().unwrap().document.text.as_str(), before);
+    missing(&mut app);
+    input(
+        &mut app,
+        press(
+            keyboard::Key::Character("Я".into()),
+            key::Code::KeyZ,
+            Modifiers::COMMAND | Modifiers::SHIFT,
+        ),
+    );
+    assert_eq!(app.editor_buffer().unwrap().document.text.as_str(), after);
 }

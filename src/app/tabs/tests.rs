@@ -736,6 +736,10 @@ async fn opening_changes_displays_text_before_highlighting_and_comparison() {
         let mut stream = task::into_stream(next).unwrap();
         let message = loop {
             if let Action::Output(message) = stream.next().await.expect("next preparation stage") {
+                if matches!(message, Message::FileFacts(_, _, _)) {
+                    let _ = app.update(message);
+                    continue;
+                }
                 break message;
             }
         };

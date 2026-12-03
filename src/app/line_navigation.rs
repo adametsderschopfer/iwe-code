@@ -142,7 +142,10 @@ impl App {
                     };
                     let request = dialog.request;
                     dialog.loading = true;
-                    return self.load_line_preview(id, request, line);
+                    let generation = self.generation;
+                    return self.load_line_preview(id, line, move |result| {
+                        Message::GoToLine(Event::Loaded(generation, id, request, result))
+                    });
                 }
                 if let Some(dialog) = &mut self.line_navigation {
                     dialog.error = Some(Key::LineNumberNotFound);

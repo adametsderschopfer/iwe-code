@@ -57,7 +57,9 @@ fn all_catalogs_have_the_complete_key_set_and_resolve_without_errors() {
             let mut args = FluentArgs::new();
             match key {
                 Key::WindowZoomPercentage => args.set("zoom", 110),
-                Key::StoreCount | Key::LanguageServerCount => args.set("count", 3),
+                Key::StoreCount | Key::LanguageServerCount | Key::EditorUsageLocations => {
+                    args.set("count", 3)
+                }
                 Key::StoreRemovePrompt | Key::StoreWorkingPackage => args.set("name", "Vue"),
                 Key::StoreInstalledVersion => args.set("version", "1.0.0"),
                 Key::DockerProjectGraph => args.set("project", "demo-stack"),
@@ -208,8 +210,8 @@ fn all_catalogs_have_the_complete_key_set_and_resolve_without_errors() {
                 }
                 _ => {}
             }
-            let value =
-                format(&bundle, key, &args).expect("Translation must resolve without fallback");
+            let value = format(&bundle, key, &args)
+                .unwrap_or_else(|| panic!("Translation must resolve without fallback: {key:?}"));
             assert!(!value.trim().is_empty());
             if key == Key::DockerProjectGraph {
                 assert!(value.contains("demo-stack"));

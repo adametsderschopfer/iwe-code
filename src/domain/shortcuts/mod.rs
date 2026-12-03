@@ -7,8 +7,14 @@ use std::collections::BTreeMap;
 pub(crate) enum Command {
     DuplicateLine,
     FormatCode,
+    QuickDocumentation,
     GoToDefinition,
+    GoToTypeDefinition,
+    GoToImplementation,
+    ParameterInfo,
     GoToLine,
+    NavigateBack,
+    NavigateForward,
     GoToFile,
     Search,
     FindInFiles,
@@ -22,11 +28,17 @@ pub(crate) enum Command {
 }
 
 impl Command {
-    pub(crate) const ALL: [Self; 14] = [
+    pub(crate) const ALL: [Self; 20] = [
         Self::DuplicateLine,
         Self::FormatCode,
+        Self::QuickDocumentation,
         Self::GoToDefinition,
+        Self::GoToTypeDefinition,
+        Self::GoToImplementation,
+        Self::ParameterInfo,
         Self::GoToLine,
+        Self::NavigateBack,
+        Self::NavigateForward,
         Self::GoToFile,
         Self::Search,
         Self::FindInFiles,
@@ -44,9 +56,13 @@ impl Command {
             key: match self {
                 Self::DuplicateLine => "D",
                 Self::FormatCode => "L",
-                Self::GoToDefinition => "B",
+                Self::QuickDocumentation => "Q",
+                Self::GoToDefinition | Self::GoToTypeDefinition | Self::GoToImplementation => "B",
+                Self::ParameterInfo => "P",
                 Self::GoToLine if cfg!(target_os = "macos") => "L",
                 Self::GoToLine => "G",
+                Self::NavigateBack => "BracketLeft",
+                Self::NavigateForward => "BracketRight",
                 Self::GoToFile if cfg!(target_os = "macos") => "O",
                 Self::GoToFile => "N",
                 Self::Search | Self::FindInFiles => "F",
@@ -57,12 +73,13 @@ impl Command {
                 Self::ReopenTab => "T",
             }
             .to_owned(),
-            control: !cfg!(target_os = "macos"),
-            super_key: cfg!(target_os = "macos"),
-            alt: self == Self::FormatCode,
+            control: self == Self::QuickDocumentation || !cfg!(target_os = "macos"),
+            super_key: self != Self::QuickDocumentation && cfg!(target_os = "macos"),
+            alt: matches!(self, Self::FormatCode | Self::GoToImplementation),
             shift: matches!(
                 self,
-                Self::FindInFiles
+                Self::GoToTypeDefinition
+                    | Self::FindInFiles
                     | Self::GoToFile
                     | Self::ReopenTab
                     | Self::DeploymentCompare
@@ -84,8 +101,8 @@ pub(crate) struct Binding {
 impl Binding {
     pub(crate) fn valid(&self) -> bool {
         let key = self.key.as_bytes();
-        let supported = (key.len() == 1
-            && (key[0].is_ascii_uppercase() || key[0].is_ascii_digit()))
+        let supported = matches!(self.key.as_str(), "BracketLeft" | "BracketRight")
+            || (key.len() == 1 && (key[0].is_ascii_uppercase() || key[0].is_ascii_digit()))
             || self
                 .key
                 .strip_prefix('F')
@@ -137,7 +154,11 @@ impl Binding {
         if self.shift {
             parts.push("Shift");
         }
-        parts.push(&self.key);
+        parts.push(match self.key.as_str() {
+            "BracketLeft" => "[",
+            "BracketRight" => "]",
+            key => key,
+        });
         parts.join(" + ")
     }
 }
@@ -153,8 +174,14 @@ pub(crate) enum Rejection {
 
 impl Shortcuts {
     pub(crate) fn conflict(&self, command: Command) -> bool {
-        command == Command::FindInFiles
-            && !self.0.contains_key(&command)
+        matches!(
+            command,
+            Command::FindInFiles
+                | Command::QuickDocumentation
+                | Command::GoToTypeDefinition
+                | Command::GoToImplementation
+                | Command::ParameterInfo
+        ) && !self.0.contains_key(&command)
             && self
                 .0
                 .iter()

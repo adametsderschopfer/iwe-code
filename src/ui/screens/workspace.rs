@@ -1673,6 +1673,10 @@ fn file_tabs_bar(app: &App, available_width: f32) -> Element<'_, Message> {
             } else {
                 preview.title.clone()
             };
+            for label in file_status_labels(app, preview) {
+                description.push('\n');
+                description.push_str(&app.i18n.text(label));
+            }
             if preview
                 .document
                 .as_ref()
@@ -2343,7 +2347,18 @@ fn preview(app: &App) -> Element<'_, Message> {
         .files
         .iter()
         .any(|preview| !preview.title.is_empty());
-    let content = super::text_search::file_panel(app, file_panes(app));
+    let body = file_panes(app);
+    let body = if app
+        .preview()
+        .document
+        .as_ref()
+        .is_some_and(|d| d.page.is_some())
+    {
+        crate::ui::editor::paged_language_overlays(app, body)
+    } else {
+        body
+    };
+    let content = super::text_search::file_panel(app, body);
     // Keep the editor subtree in place when a recommendation or setup issue changes.
     let content = column![crate::ui::editor::language_support::view(app), content]
         .height(Length::Fill)
@@ -2383,14 +2398,42 @@ fn preview(app: &App) -> Element<'_, Message> {
     }
 }
 
+fn file_status_labels(app: &App, preview: &crate::app::tabs::Preview) -> impl Iterator<Item = Key> {
+    let ignored = !preview.remote
+        && preview.revision.is_none()
+        && preview.path.as_ref().is_some_and(|path| {
+            app.changes.status.status(path, false)
+                == Some(crate::domain::changes::FileStatus::Ignored)
+        });
+    let facts = preview.file_facts;
+    [
+        (facts.dependency, Key::PackageFile),
+        (facts.generated, Key::GeneratedFile),
+        (ignored, Key::FileIgnored),
+        (facts.read_only, Key::FileReadOnly),
+    ]
+    .into_iter()
+    .filter_map(|(applies, key)| applies.then_some(key))
+}
+
 fn file_part_controls(app: &App) -> Element<'_, Message> {
+    let mut status = Column::new();
+    let labels = file_status_labels(app, app.preview())
+        .map(|k| app.i18n.text(k))
+        .collect::<Vec<_>>()
+        .join(" · ");
+    if !labels.is_empty() {
+        status = status
+            .push(container(text(labels).size(12).style(theme::MUTED.text())).padding([4, 12]));
+    }
+
     let Some(page) = app
         .preview()
         .document
         .as_ref()
         .and_then(|document| document.page)
     else {
-        return Column::new().into();
+        return status.into();
     };
     let id = app.preview().id;
     let ready = !app.preview().loading;
@@ -2400,27 +2443,30 @@ fn file_part_controls(app: &App) -> Element<'_, Message> {
             .on_press_maybe((ready && enabled).then_some(Message::ReadFilePart(id, direction)))
             .style(theme::action(false))
     };
-    container(
-        column![
-            text(app.i18n.text(Key::FilePartsNotice))
-                .size(12)
-                .style(theme::MUTED.text()),
-            row![
-                control(
-                    Key::PreviousFilePart,
-                    PageDirection::Previous,
-                    page.cursor.offset > 0
-                ),
-                control(Key::NextFilePart, PageDirection::Next, page.next.is_some()),
-                control(Key::Refresh, PageDirection::Refresh, true),
-            ]
-            .spacing(4),
-        ]
-        .spacing(4),
-    )
-    .padding([6, 12])
-    .width(Length::Fill)
-    .into()
+    status
+        .push(
+            container(
+                column![
+                    text(app.i18n.text(Key::FilePartsNotice))
+                        .size(12)
+                        .style(theme::MUTED.text()),
+                    row![
+                        control(
+                            Key::PreviousFilePart,
+                            PageDirection::Previous,
+                            page.cursor.offset > 0
+                        ),
+                        control(Key::NextFilePart, PageDirection::Next, page.next.is_some()),
+                        control(Key::Refresh, PageDirection::Refresh, true),
+                    ]
+                    .spacing(4),
+                ]
+                .spacing(4),
+            )
+            .padding([6, 12])
+            .width(Length::Fill),
+        )
+        .into()
 }
 
 fn vertical_toolbar<'a>(

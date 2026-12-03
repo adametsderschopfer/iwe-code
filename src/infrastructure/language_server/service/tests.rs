@@ -1,5 +1,80 @@
 use super::*;
 
+#[tokio::test]
+async fn asset_definitions_use_the_current_draft_without_a_language_server() {
+    let project = tempfile::tempdir().unwrap();
+    let root = project.path();
+    std::fs::create_dir(root.join("public")).unwrap();
+    let image = root.join("public/badge logo.svg");
+    std::fs::write(&image, "<svg/>").unwrap();
+    let mut service = Service::default();
+    for (name, text) in [
+        (
+            "view.tsx",
+            "const icon = <img src='/badge%20logo.svg?raw#mark' />;",
+        ),
+        (
+            "app.css",
+            "a { background: url('/badge%20logo.svg?raw#mark') }",
+        ),
+        (
+            "app.scss",
+            ".card { .logo { background: url(/badge%20logo.svg?raw#mark) } }",
+        ),
+        (
+            "app.vue",
+            "<template><img src='/badge%20logo.svg?raw#mark'></template>",
+        ),
+    ] {
+        let file = root.join(name);
+        std::fs::write(&file, "").unwrap();
+        let position = Position {
+            line: 0,
+            character: text.find("logo.svg").unwrap() as u32,
+        };
+        let found = service
+            .request(root, &file, text, position, "textDocument/definition")
+            .await
+            .unwrap_or_else(|error| panic!("{name}: {error}"));
+        assert_eq!(
+            url::Url::parse(found[0]["uri"].as_str().unwrap())
+                .unwrap()
+                .to_file_path()
+                .unwrap(),
+            dunce::canonicalize(&image).unwrap(),
+            "{name}"
+        );
+        let missing = text.replace("logo.svg", "gone.svg");
+        let found = service
+            .request(root, &file, &missing, position, "textDocument/definition")
+            .await
+            .unwrap();
+        assert_eq!(found, json!([]), "{name}");
+    }
+    assert!(service.clients.is_empty());
+}
+
+#[test]
+fn diagnostics_merge_matching_rules_across_sources_and_preserve_distinct_warnings() {
+    let warning = json!({
+        "range":{"start":{"line":1,"character":4},"end":{"line":1,"character":8}},
+        "message":"Unsupported property","severity":2,"code":"unsupported","source":"css"
+    });
+    let mut second = warning.clone();
+    second["source"] = json!("stylelint");
+    let mut other_rule = second.clone();
+    other_rule["code"] = json!("project-browser");
+    let mut other_line = second.clone();
+    other_line["range"]["start"]["line"] = json!(2);
+    other_line["range"]["end"]["line"] = json!(2);
+    let mut target = vec![warning.clone()];
+    merge_diagnostics(
+        &mut target,
+        &[second, other_rule.clone(), other_line.clone()],
+    );
+    assert_eq!(target, [warning, other_rule, other_line]);
+}
+
 #[cfg(target_os = "macos")]
 #[tokio::test]
 #[ignore = "requires the Go language pack, gopls, and a local Go toolchain"]
@@ -373,6 +448,93 @@ async fn installed_servers_resolve_definitions_in_other_project_files() {
 }
 
 #[tokio::test]
+#[ignore = "requires the official TypeScript pack and typescript-language-server"]
+async fn typescript_follows_declaration_maps_when_the_package_ships_the_source() {
+    let packages = PathBuf::from(std::env::var_os("IWE_LANGUAGE_PACK_SOURCES").unwrap());
+    let pack = routing::load(vec![(
+        packages.join("packages/typescript/language.json"),
+        PathBuf::new(),
+        true,
+    )])
+    .unwrap();
+    let mut service = Service::with_packs(Arc::new(pack), None);
+    let project = tempfile::tempdir().unwrap();
+    let root = project.path().canonicalize().unwrap();
+    std::fs::write(
+        root.join("tsconfig.json"),
+        r#"{"compilerOptions":{"module":"esnext","moduleResolution":"bundler"}}"#,
+    )
+    .unwrap();
+    let text = "import { themeToken as first } from 'includes-source';\nimport { themeToken as second } from 'types-only';\nexport const colors = [first, second];\n";
+    let app = root.join("app.ts");
+    std::fs::write(&app, text).unwrap();
+    let mut expected_targets = Vec::new();
+    for (package, ships_source) in [("includes-source", true), ("types-only", false)] {
+        let library = root.join("node_modules").join(package);
+        let dist = library.join("dist");
+        std::fs::create_dir_all(&dist).unwrap();
+        std::fs::write(
+            library.join("package.json"),
+            json!({"name":package,"exports":{".":{"types":"./dist/index.d.ts"}}}).to_string(),
+        )
+        .unwrap();
+        let declaration = dist.join("index.d.ts");
+        // Both outputs come from tsc --declaration --declarationMap --emitDeclarationOnly.
+        std::fs::write(
+            &declaration,
+            "export declare const themeToken = \"blue\";\n//# sourceMappingURL=index.d.ts.map",
+        )
+        .unwrap();
+        let map = json!({
+            "version": 3,
+            "file": "index.d.ts",
+            "sourceRoot": "",
+            "sources": ["../src/index.ts"],
+            "names": [],
+            "mappings": "AAEA,eAAO,MAAM,UAAU,SAAS,CAAC"
+        });
+        std::fs::write(dist.join("index.d.ts.map"), map.to_string()).unwrap();
+        let source = library.join("src/index.ts");
+        let (expected, line) = if ships_source {
+            std::fs::create_dir_all(source.parent().unwrap()).unwrap();
+            std::fs::write(
+                &source,
+                "// Package source\n\nexport const themeToken = \"blue\";\n",
+            )
+            .unwrap();
+            (source, 2)
+        } else {
+            (declaration, 0)
+        };
+        expected_targets.push((package, expected, line));
+    }
+    for (index, (package, expected, line)) in expected_targets.into_iter().enumerate() {
+        let position = Position {
+            line: index as u32,
+            character: 13,
+        };
+        let targets = service
+            .request(&root, &app, text, position, "textDocument/definition")
+            .await
+            .unwrap();
+        let expected_uri = url::Url::from_file_path(expected).unwrap();
+        assert!(
+            targets.as_array().unwrap().iter().any(|item| {
+                item.get("targetUri")
+                    .or_else(|| item.get("uri"))
+                    .and_then(Value::as_str)
+                    .is_some_and(|uri| super::super::same_document(uri, expected_uri.as_str()))
+                    && item
+                        .get("targetSelectionRange")
+                        .or_else(|| item.get("range"))
+                        .is_some_and(|range| range["start"]["line"] == line)
+            }),
+            "{package}: {targets}"
+        );
+    }
+}
+
+#[tokio::test]
 #[ignore = "requires an installed JSON language server"]
 async fn installed_json_server_formats_unsaved_text_without_changing_values() {
     let project = tempfile::tempdir().unwrap();
@@ -419,7 +581,10 @@ async fn official_language_pack_scenarios() {
         with: Option<String>,
         message: Option<String>,
         target: Option<String>,
+        #[serde(rename = "targetLine")]
+        target_line: Option<u64>,
         label: Option<String>,
+        documentation: Option<String>,
     }
     let var = |name| PathBuf::from(std::env::var_os(name).expect(name));
     let packages = var("IWE_LANGUAGE_PACK_SOURCES");
@@ -484,6 +649,14 @@ async fn official_language_pack_scenarios() {
                     let singleton = vec![value.clone()];
                     let entries = array.unwrap_or(&singleton);
                     passed = entries.iter().any(|entry| {
+                        if let Some(expected) = &case.documentation {
+                            use crate::domain::language::hover::{Block, blocks};
+                            return blocks(&entry["contents"]).iter().any(|block| match block {
+                                Block::Markdown(text)
+                                | Block::Plain(text)
+                                | Block::Code { source: text, .. } => text.contains(expected),
+                            });
+                        }
                         if let Some(message) = &case.message {
                             return entry["message"]
                                 .as_str()
@@ -491,6 +664,16 @@ async fn official_language_pack_scenarios() {
                         }
                         if let Some(label) = &case.label {
                             return entry["label"].as_str() == Some(label);
+                        }
+                        if let Some(expected) = case.target_line {
+                            let range = entry
+                                .get("targetSelectionRange")
+                                .or_else(|| entry.get("range"));
+                            if range.and_then(|range| range["start"]["line"].as_u64())
+                                != Some(expected)
+                            {
+                                return false;
+                            }
                         }
                         let Some(target) = &case.target else {
                             return false;
@@ -507,7 +690,13 @@ async fn official_language_pack_scenarios() {
                             path.starts_with(server_root.join(start))
                                 && path.ends_with(end.trim_start_matches('/'))
                         } else {
-                            path == server_root.join(target)
+                            let expected = server_root.join(target);
+                            path == expected
+                                || path
+                                    .canonicalize()
+                                    .ok()
+                                    .zip(expected.canonicalize().ok())
+                                    .is_some_and(|(actual, expected)| actual == expected)
                         }
                     });
                     detail = format!(
@@ -540,6 +729,7 @@ async fn official_language_pack_scenarios() {
                 .as_ref()
                 .or(case.target.as_ref())
                 .or(case.message.as_ref())
+                .or(case.documentation.as_ref())
         );
         if !passed {
             failures.push(format!(
@@ -686,4 +876,378 @@ async fn typescript_pack_uses_unsaved_siblings_for_diagnostics_and_references() 
         "{errors}"
     );
     assert_eq!(std::fs::read_to_string(model).unwrap(), saved.as_str());
+}
+
+#[test]
+fn tagged_template_completion_edits_cannot_touch_interpolations_or_host_text() {
+    use crate::domain::language::tagged_styles;
+    let text =
+        "import { css } from '@emotion/react';\r\nconst 🎨x = css`color: ${token}; padding: 2px;`;";
+    let text = text.replace("🎨x", "title /*🎨*/");
+    let line = text.lines().nth(1).unwrap();
+    let position = |marker: &str| Position {
+        line: 1,
+        character: line[..line.find(marker).unwrap()].encode_utf16().count() as u32,
+    };
+    let tree = tagged_styles::parse(&text, Language::TypeScriptReact).unwrap();
+    let block = tagged_styles::at(&tree, &text, position("padding"), false, true).unwrap();
+    let range = |start: &str, end: &str| json!({"start":position(start), "end":position(end)});
+    let allowed = range("padding", "2px");
+    let crossing = range("color", "padding");
+    assert!(edits_stay_in_block(
+        &json!({"textEdit":{"range":allowed, "newText":"margin: "}}),
+        &block
+    ));
+    assert!(!edits_stay_in_block(
+        &json!({"textEdit":{"range":crossing, "newText":""}}),
+        &block
+    ));
+    assert!(!edits_stay_in_block(
+        &json!({"textEdit":{"insert":crossing, "replace":allowed}}),
+        &block
+    ));
+    assert!(!edits_stay_in_block(
+        &json!({"additionalTextEdits":[{"range":range("const", "title")}]}),
+        &block
+    ));
+}
+
+/// Exercise a mobile style rename and two simultaneous unsaved theme edits with real TypeScript.
+#[tokio::test]
+#[ignore = "requires prepared React Native fixtures and the TypeScript pack"]
+async fn mobile_style_rename_and_unsaved_theme_definition() {
+    use crate::domain::language::byte_offset;
+    async fn wait_for_definition(
+        service: &mut Service,
+        project: &Path,
+        path: &Path,
+        text: &str,
+        position: Position,
+    ) -> Value {
+        for _ in 0..20 {
+            let result = service
+                .request(project, path, text, position, "textDocument/definition")
+                .await
+                .unwrap();
+            if result.as_array().is_some_and(|items| !items.is_empty()) {
+                return result;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+        }
+        panic!(
+            "TypeScript did not resolve the symbol in {}",
+            path.display()
+        );
+    }
+    let packages = PathBuf::from(std::env::var_os("IWE_LANGUAGE_PACK_SOURCES").unwrap());
+    let workspace = PathBuf::from(std::env::var_os("IWE_LANGUAGE_PACK_FIXTURES").unwrap())
+        .canonicalize()
+        .unwrap();
+    let profiles = routing::load(vec![(
+        packages.join("packages/typescript/language.json"),
+        PathBuf::new(),
+        true,
+    )])
+    .unwrap();
+    let mut service = Service::with_packs(Arc::new(profiles), None);
+    let position = |text: &str, marker: &str| {
+        let prefix = &text[..text.find(marker).unwrap()];
+        Position {
+            line: prefix.matches('\n').count() as u32,
+            character: prefix.rsplit('\n').next().unwrap().encode_utf16().count() as u32,
+        }
+    };
+    let native = workspace.join("react-native");
+    let app = native.join("App.tsx");
+    let styles = native.join("styles.ts");
+    let source = std::fs::read_to_string(&app).unwrap();
+    let renaming = position(&source, "title}");
+    wait_for_definition(&mut service, &native, &app, &source, renaming).await;
+    let result = service
+        .request(
+            &native,
+            &app,
+            &source,
+            renaming,
+            Query::Rename("headingStyle"),
+        )
+        .await
+        .unwrap();
+    let mut changed_files = std::collections::BTreeSet::new();
+    let mut inspect = |uri: &str, edits: &Value| {
+        let file = url::Url::parse(uri).unwrap().to_file_path().unwrap();
+        let original = std::fs::read_to_string(&file).unwrap();
+        for edit in edits.as_array().unwrap() {
+            assert_eq!(edit["newText"], "headingStyle");
+            let range: crate::domain::language::Range =
+                serde_json::from_value(edit["range"].clone()).unwrap();
+            let token = &original[byte_offset(&original, range.start).unwrap()
+                ..byte_offset(&original, range.end).unwrap()];
+            assert_eq!(token, "title");
+        }
+        changed_files.insert(file);
+    };
+    if let Some(changes) = result["changes"].as_object() {
+        for (uri, edits) in changes {
+            inspect(uri, edits);
+        }
+    } else {
+        for change in result["documentChanges"].as_array().unwrap() {
+            inspect(
+                change["textDocument"]["uri"].as_str().unwrap(),
+                &change["edits"],
+            );
+        }
+    }
+    assert_eq!(changed_files, [app, styles].into_iter().collect());
+
+    let uni = workspace.join("react-native-unistyles");
+    let style = uni.join("styles.ts");
+    let theme = uni.join("theme.ts");
+    let style_text = std::fs::read_to_string(&style)
+        .unwrap()
+        .replace("theme.colors.primary", "theme.colors.draftAccent");
+    let theme_text = std::fs::read_to_string(&theme)
+        .unwrap()
+        .replace("primary:", "draftAccent:");
+    service
+        .maintain(
+            &uni,
+            vec![
+                (style.clone(), Arc::new(style_text.clone())),
+                (theme.clone(), Arc::new(theme_text.clone())),
+            ],
+        )
+        .await;
+    let value = wait_for_definition(
+        &mut service,
+        &uni,
+        &style,
+        &style_text,
+        position(&style_text, "draftAccent"),
+    )
+    .await;
+    let hits = value.as_array().unwrap();
+    assert!(!hits.is_empty());
+    for hit in hits {
+        let uri = hit["uri"]
+            .as_str()
+            .or_else(|| hit["targetUri"].as_str())
+            .unwrap();
+        assert_eq!(url::Url::parse(uri).unwrap().to_file_path().unwrap(), theme);
+        let range: crate::domain::language::Range = serde_json::from_value(
+            hit.get("targetSelectionRange")
+                .unwrap_or(&hit["range"])
+                .clone(),
+        )
+        .unwrap();
+        assert_eq!(
+            &theme_text[byte_offset(&theme_text, range.start).unwrap()
+                ..byte_offset(&theme_text, range.end).unwrap()],
+            "draftAccent"
+        );
+    }
+    assert!(
+        !std::fs::read_to_string(theme)
+            .unwrap()
+            .contains("draftAccent")
+    );
+}
+
+#[test]
+fn sass_import_document_links_use_utf16_ranges_and_local_targets() {
+    let target = url::Url::from_file_path(std::env::temp_dir().join("_theme.scss")).unwrap();
+    let links = json!([
+        {"target": "https://sass-lang.com", "range": {"start": {"line": 1, "character": 1}, "end": {"line": 1, "character": 7}}},
+        {"target": target.as_str(), "range": {"start": {"line": 2, "character": 5}, "end": {"line": 2, "character": 12}}}
+    ]);
+    let at = |line, character| Position { line, character };
+    assert!(document_link_at(&links, at(1, 2)).is_none());
+    assert_eq!(
+        document_link_at(&links, at(2, 5)).unwrap()[0]["uri"],
+        target.as_str()
+    );
+    assert!(document_link_at(&links, at(2, 12)).is_none());
+}
+
+#[tokio::test]
+#[ignore = "requires TypeScript language server and the official React project"]
+async fn react_prop_rename_edits_typed_and_javascript_callers_without_touching_unrelated_fields() {
+    use crate::domain::language::{TextEdit, apply_edits};
+    let fixtures = PathBuf::from(std::env::var_os("IWE_LANGUAGE_PACK_FIXTURES").unwrap())
+        .canonicalize()
+        .unwrap();
+    let root = fixtures.join("react");
+    let package = PathBuf::from(std::env::var_os("IWE_LANGUAGE_PACK_SOURCES").unwrap())
+        .join("packages/typescript/language.json");
+    let profiles = Arc::new(routing::load(vec![(package, PathBuf::new(), true)]).unwrap());
+    let mut service = Service::with_packs(profiles, None);
+    let path = root.join("src/UserCard.tsx");
+    let source = std::fs::read_to_string(&path).unwrap();
+    let prefix = &source[..source.find("displayName: string").unwrap() + 4];
+    let position = Position {
+        line: prefix.bytes().filter(|b| *b == b'\n').count() as u32,
+        character: prefix.rsplit('\n').next().unwrap().encode_utf16().count() as u32,
+    };
+    let response = service
+        .request(
+            &fixtures,
+            &path,
+            &source,
+            position,
+            Query::Rename("screenName"),
+        )
+        .await
+        .unwrap();
+    let mut edits = std::collections::BTreeMap::new();
+    if let Some(changes) = response["changes"].as_object() {
+        for (uri, entry) in changes {
+            edits.insert(uri.clone(), entry.clone());
+        }
+    } else {
+        for entry in response["documentChanges"].as_array().unwrap() {
+            edits.insert(
+                entry["textDocument"]["uri"].as_str().unwrap().to_owned(),
+                entry["edits"].clone(),
+            );
+        }
+    }
+    assert_eq!(edits.len(), 3);
+    for (uri, entry) in edits {
+        let file = url::Url::parse(&uri).unwrap().to_file_path().unwrap();
+        let before = std::fs::read_to_string(&file).unwrap();
+        let edits = serde_json::from_value::<Vec<TextEdit>>(entry).unwrap();
+        let after = apply_edits(&before, &edits).unwrap();
+        match file
+            .strip_prefix(&root)
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .replace('\\', "/")
+            .as_str()
+        {
+            "src/UserCard.tsx" => {
+                assert!(after.contains("screenName: string"));
+                assert!(after.contains("props.screenName"));
+            }
+            "src/App.tsx" => assert!(after.contains("<UserCard screenName=")),
+            "src/Legacy.jsx" => {
+                assert!(after.contains("<UserCard screenName={unrelated.displayName}"));
+                assert!(after.contains("{ displayName: 'Independent' }"));
+            }
+            other => panic!("unexpected change in {other}"),
+        }
+    }
+}
+
+#[tokio::test]
+#[ignore = "requires the official Tailwind 3/4, CSS projects and language servers"]
+async fn tailwind_versions_and_css_completions_share_only_the_active_project() {
+    let workspace = PathBuf::from(std::env::var_os("IWE_LANGUAGE_PACK_FIXTURES").unwrap())
+        .canonicalize()
+        .unwrap();
+    let packs = PathBuf::from(std::env::var_os("IWE_LANGUAGE_PACK_SOURCES").unwrap());
+    let profiles = |enabled| {
+        Arc::new(
+            routing::load(
+                ["tailwind", "css"]
+                    .into_iter()
+                    .map(|p| {
+                        (
+                            packs.join(format!("packages/{p}/language.json")),
+                            PathBuf::new(),
+                            p != "tailwind" || enabled,
+                        )
+                    })
+                    .collect(),
+            )
+            .unwrap(),
+        )
+    };
+    let mut service = Service::with_packs(profiles(true), None);
+    for (project, token, foreign) in [
+        ("tailwind-v3", "bg-orchid", "bg-fern"),
+        ("tailwind-v4", "bg-fern", "bg-orchid"),
+        ("tailwind-v3", "bg-orchid", "bg-fern"),
+    ] {
+        let file = workspace.join(project).join("index.html");
+        let text = "<button class=\"bg-\">Try</button>";
+        let pos = Position {
+            line: 0,
+            character: 18,
+        };
+        service
+            .maintain(&workspace, vec![(file.clone(), Arc::new(text.into()))])
+            .await;
+        let mut result = Value::Null;
+        for _ in 0..12 {
+            result = service
+                .request(&workspace, &file, text, pos, "textDocument/completion")
+                .await
+                .unwrap();
+            let items = result
+                .as_array()
+                .or_else(|| result["items"].as_array())
+                .unwrap();
+            if items.iter().any(|i| i["label"] == token) {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+        }
+        let items = result
+            .as_array()
+            .or_else(|| result["items"].as_array())
+            .unwrap();
+        assert!(
+            items.iter().any(|i| i["label"] == token),
+            "{project} {token}"
+        );
+        assert!(!items.iter().any(|i| i["label"] == foreign));
+    }
+    let file = workspace.join("tailwind-v4/app.css");
+    let css = std::fs::read_to_string(&file).unwrap() + "\n@";
+    let point = Position {
+        line: css.lines().count() as u32 - 1,
+        character: 1,
+    };
+    for enabled in [true, false] {
+        let mut service = Service::with_packs(profiles(enabled), None);
+        service
+            .maintain(&workspace, vec![(file.clone(), Arc::new(css.clone()))])
+            .await;
+        for i in 0..12 {
+            let value = service
+                .request(&workspace, &file, &css, point, "textDocument/completion")
+                .await
+                .unwrap();
+            let items = value
+                .as_array()
+                .or_else(|| value["items"].as_array())
+                .unwrap();
+            if enabled && !items.iter().any(|item| item["label"] == "@theme") && i < 11 {
+                tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+                continue;
+            }
+            assert_eq!(
+                items
+                    .iter()
+                    .filter(|item| item["label"] == "@layer")
+                    .count(),
+                1
+            );
+            assert!(items.iter().any(|item| item["label"] == "@media"));
+            assert_eq!(items.iter().any(|item| item["label"] == "@theme"), enabled);
+            if enabled {
+                let item = items.iter().find(|item| item["label"] == "@theme").unwrap();
+                let resolver = service.completion_resolver().unwrap();
+                let resolved = service
+                    .resolve_completion(&resolver, item.clone())
+                    .await
+                    .unwrap();
+                assert_eq!(resolved["label"], "@theme");
+                assert_eq!(resolved["textEdit"]["newText"], "@theme");
+            }
+            break;
+        }
+    }
 }

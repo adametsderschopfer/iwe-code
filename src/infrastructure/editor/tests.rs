@@ -44,3 +44,37 @@ fn save_preserves_permissions_and_refuses_symlink_replacement() {
         0o750
     );
 }
+
+#[test]
+fn editorconfig_combines_matching_scopes_and_respects_root() {
+    let project = tempfile::tempdir().unwrap();
+    let nested = project.path().join("package/styles");
+    std::fs::create_dir_all(&nested).unwrap();
+    std::fs::write(
+        project.path().join(".editorconfig"),
+        "root = true\n[*]\nindent_style = space\nindent_size = 7\n",
+    )
+    .unwrap();
+    let config = nested.parent().unwrap().join(".editorconfig");
+    std::fs::write(
+        &config,
+        "[*.{css,scss}]\nindent_style = tab\ntab_width = 3\n",
+    )
+    .unwrap();
+    let css = nested.join("theme.css");
+    let style = indentation(&css);
+    assert!(style.tabs);
+    assert_eq!(style.width, 7);
+    assert_eq!(style.tab_width, 3);
+    assert_eq!(indentation(&nested.join("index.ts")).width, 7);
+    std::fs::write(
+        config,
+        "root = true\n[*.css]\nindent_style = tab\nindent_size = tab\ntab_width = 5\n",
+    )
+    .unwrap();
+    let style = indentation(&css);
+    assert!(style.tabs);
+    assert_eq!(style.unit(""), "\t");
+    assert_eq!(style.width, 5);
+    assert_eq!(indentation(&nested.join("index.ts")).width, 2);
+}

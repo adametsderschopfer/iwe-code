@@ -4416,6 +4416,179 @@
     "publishedAt": null,
     "tags": [],
     "source": null,
-    "items": []
+    "items": [
+      {
+        "id": "project-asset-navigation",
+        "category": "added",
+        "text": {
+          "en": "Open images and other local assets directly from imports, markup, and CSS URLs. Paths can use project aliases or a local string constant.",
+          "ru": "Открывайте изображения и другие файлы из импортов, разметки и CSS. Пути могут использовать псевдонимы проекта или локальную строковую константу.",
+          "es": "Abre imágenes y otros archivos locales desde importaciones, atributos y direcciones URL de CSS. Las rutas admiten alias del proyecto o una constante de texto local."
+        },
+        "sources": [
+          "src/infrastructure/language_server/assets.rs",
+          "src/domain/language/asset_literal/mod.rs",
+          "src/infrastructure/language_server/asset_paths/mod.rs"
+        ]
+      },
+      {
+        "id": "declaration-usage-navigation",
+        "category": "added",
+        "text": {
+          "en": "Use Go to Definition on a declaration to see its usages. Each result shows the source line with the matching symbol highlighted.",
+          "ru": "Вызовите «Перейти к определению» на объявлении, чтобы найти его использования. В результатах редактор выделяет символ в каждой строке кода.",
+          "es": "Usa Ir a la definición sobre una declaración para ver sus usos. Cada resultado muestra la línea de código y resalta el símbolo."
+        },
+        "sources": [
+          "src/app/editor/definition.rs",
+          "src/ui/editor/definition.rs"
+        ]
+      },
+      {
+        "id": "editor-navigation-history",
+        "category": "added",
+        "text": {
+          "en": "Back and Forward restore the file and cursor after a jump. Navigation also works across pages of large declaration files.",
+          "ru": "Команды «Назад» и «Вперёд» возвращают к файлу и позиции курсора после перехода. Они работают и между страницами больших файлов объявлений.",
+          "es": "Atrás y Adelante recuperan el archivo y la posición del cursor tras un salto. También funcionan entre páginas de archivos de declaraciones grandes."
+        },
+        "sources": [
+          "src/app/editor/navigation_history/mod.rs",
+          "src/app/editor/semantic_source.rs"
+        ]
+      },
+      {
+        "id": "quick-documentation-cards",
+        "category": "added",
+        "text": {
+          "en": "Hover over a symbol or press Ctrl+Q to read its documentation. The card highlights code and stays open while you scroll.",
+          "ru": "Наведите указатель на символ или нажмите Ctrl+Q, чтобы прочитать документацию. Подсказка подсвечивает код и остаётся открытой при прокрутке.",
+          "es": "Coloca el puntero sobre un símbolo o pulsa Ctrl+Q para leer su documentación. La tarjeta resalta el código y permanece abierta al desplazarte."
+        },
+        "sources": [
+          "src/app/editor/documentation/mod.rs",
+          "src/ui/editor/documentation.rs"
+        ]
+      },
+      {
+        "id": "css-variable-inspection",
+        "category": "added",
+        "text": {
+          "en": "Follow CSS variables to their declarations and open imported stylesheets. Color swatches show a variable’s color when its value is unambiguous.",
+          "ru": "Переходите к объявлениям CSS-переменных и открывайте импортированные таблицы стилей. Редактор показывает образец цвета переменной, когда может однозначно определить значение.",
+          "es": "Ve a las declaraciones de variables CSS y abre las hojas de estilo importadas. El editor muestra el color de una variable cuando su valor es inequívoco."
+        },
+        "sources": [
+          "src/infrastructure/language_server/css/mod.rs",
+          "src/app/editor/color.rs"
+        ]
+      },
+      {
+        "id": "editor-project-indentation",
+        "category": "added",
+        "text": {
+          "en": "Enter indents new blocks and separates paired delimiters. Enter and Tab follow the project’s EditorConfig settings.",
+          "ru": "Enter добавляет отступ внутри блока и переносит закрывающую скобку на отдельную строку. Enter и Tab учитывают настройки EditorConfig проекта.",
+          "es": "Intro aplica sangría dentro de los bloques y coloca el delimitador de cierre en otra línea. Intro y Tab respetan la configuración de EditorConfig del proyecto."
+        },
+        "sources": [
+          "src/domain/editor/indentation/mod.rs",
+          "src/app/editor/indent.rs"
+        ]
+      },
+      {
+        "id": "tsx-multiline-syntax-colors",
+        "category": "fixed",
+        "text": {
+          "en": "JSX and TSX keep their syntax colors after multiline component attributes, including when you scroll to later declarations.",
+          "ru": "Редактор сохраняет подсветку JSX и TSX после многострочных атрибутов компонентов, в том числе при прокрутке к следующим объявлениям.",
+          "es": "El editor conserva los colores de JSX y TSX tras atributos multilínea, incluso al desplazarte a declaraciones posteriores."
+        },
+        "sources": [
+          "src/ui/editor/syntax/worker.rs",
+          "src/ui/editor/syntax/tests.rs"
+        ]
+      },
+      {
+        "id": "project-symbol-rename-preview",
+        "category": "added",
+        "text": {
+          "en": "Preview affected files before renaming a symbol across the project. One Undo restores every file in the rename.",
+          "ru": "Перед переименованием символа просмотрите список файлов проекта и количество замен. Одна команда «Отменить» восстанавливает все затронутые файлы.",
+          "es": "Revisa los archivos afectados antes de cambiar el nombre de un símbolo en el proyecto. Puedes deshacer todos los cambios de una vez."
+        },
+        "sources": [
+          "src/app/editor/menu/workspace.rs",
+          "src/infrastructure/editor/workspace_edits/mod.rs"
+        ]
+      },
+      {
+        "id": "code-parameter-and-type-navigation",
+        "category": "added",
+        "text": {
+          "en": "Open a symbol’s type or implementation in JavaScript and TypeScript. Parameter Info shows the active parameter when the language server supplies it.",
+          "ru": "Переходите к типу или реализации символа в JavaScript и TypeScript. Подсказка выделяет текущий параметр, если языковой сервер передаёт эти данные.",
+          "es": "Abre el tipo o la implementación de un símbolo en JavaScript y TypeScript. La ayuda de parámetros indica el parámetro activo cuando el servidor de lenguaje lo proporciona."
+        },
+        "sources": [
+          "src/app/editor/definition.rs",
+          "src/app/editor/documentation/mod.rs",
+          "src/ui/screens/settings.rs"
+        ]
+      },
+      {
+        "id": "embedded-style-assistance",
+        "category": "added",
+        "text": {
+          "en": "With the corresponding language packages, get CSS suggestions inside Angular styles and templates from styled-components or Emotion. Follow Vue events to their declarations.",
+          "ru": "Языковые пакеты подсказывают CSS в стилях Angular и шаблонах styled-components или Emotion. В Vue можно открыть объявление события.",
+          "es": "Los paquetes de lenguaje ofrecen sugerencias CSS en estilos de Angular y plantillas de styled-components o Emotion. En Vue puedes abrir la declaración de un evento."
+        },
+        "sources": [
+          "src/domain/language/tagged_styles/mod.rs",
+          "src/infrastructure/language_server/vue_events.rs",
+          "docs/language-servers.md"
+        ]
+      },
+      {
+        "id": "frontend-project-tools",
+        "category": "changed",
+        "text": {
+          "en": "Combine suggestions from active language packages without duplicates. Apply available ESLint or Stylelint fixes to the current file in one step.",
+          "ru": "Редактор объединяет подсказки активных языковых пакетов и убирает повторы. Доступные исправления ESLint или Stylelint можно применить ко всему файлу.",
+          "es": "El editor combina las sugerencias de los paquetes de lenguaje activos y elimina duplicados. Aplica las correcciones disponibles de ESLint o Stylelint al archivo actual en un paso."
+        },
+        "sources": [
+          "src/infrastructure/language_server/completions.rs",
+          "src/infrastructure/language_server/fixes.rs"
+        ]
+      },
+      {
+        "id": "component-project-formatting",
+        "category": "changed",
+        "text": {
+          "en": "Use the project’s configured formatter for stylesheets and component files, including SCSS, Less, Vue, Svelte, and Astro.",
+          "ru": "Форматируйте таблицы стилей и файлы компонентов средствами проекта, включая файлы SCSS, Less, Vue, Svelte и Astro.",
+          "es": "Usa el formateador del proyecto con hojas de estilo y componentes, incluidos los archivos SCSS, Less, Vue, Svelte y Astro."
+        },
+        "sources": [
+          "src/infrastructure/formatter/discovery.rs",
+          "docs/language-servers.md"
+        ]
+      },
+      {
+        "id": "workspace-file-origin-labels",
+        "category": "added",
+        "text": {
+          "en": "File labels identify dependencies, generated files, read-only files, and files ignored by Git. The tab tooltip repeats these labels.",
+          "ru": "Метки обозначают зависимости, сгенерированные файлы, файлы только для чтения и файлы, которые игнорирует Git. Метки также видны в подсказке вкладки.",
+          "es": "Las etiquetas identifican dependencias, archivos generados, archivos de solo lectura y archivos que Git ignora. También aparecen al pasar el puntero sobre la pestaña."
+        },
+        "sources": [
+          "src/infrastructure/workspace/file_facts/mod.rs",
+          "src/ui/screens/workspace.rs"
+        ]
+      }
+    ]
   }
 ]

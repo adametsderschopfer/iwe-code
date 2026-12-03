@@ -18,6 +18,46 @@ fn symbol_range_preserves_byte_positions_and_custom_element_names() {
 }
 
 #[test]
+fn command_hits_the_same_asset_on_its_slash_space_and_extension() {
+    let line = r#"<img src="./icons/dark logo.svg">"#;
+    let buffer = Buffer::new(line.into(), Target::Local("page.html".into()));
+    let bounds = Rectangle::with_size(Size::new(550., 100.));
+    let _ui: iced_test::Simulator<'_, Message, Theme> = iced_test::Simulator::with_size(
+        iced::Settings::default(),
+        bounds.size(),
+        iced::widget::text_editor(&buffer.content)
+            .padding(TEXT_PADDING)
+            .on_action(|action| Message::Editor(Event::Action(1, action))),
+    );
+    let link = Link {
+        buffer: &buffer,
+        tab: 1,
+        enabled: true,
+        command: true,
+        resolved: None,
+    };
+    let start = line.find("./").unwrap();
+    let end = line.rfind('"').unwrap();
+    for (index, ch) in line
+        .char_indices()
+        .filter(|(byte, _)| (start..end).contains(byte))
+    {
+        let cursor = buffer.content.with_editor(|editor| {
+            let run = editor.buffer().layout_runs().next().unwrap();
+            let glyph = run.glyphs.iter().find(|g| g.start == index).unwrap();
+            mouse::Cursor::Available(Point::new(
+                TEXT_PADDING + glyph.x + glyph.w / 2.,
+                TEXT_PADDING + run.line_top + run.line_height / 2.,
+            ))
+        });
+        assert_eq!(link.hit(bounds, cursor, true).unwrap().0.bytes, start..end);
+        if matches!(ch, '.' | '/' | ' ') {
+            assert!(link.hit(bounds, cursor, false).is_none());
+        }
+    }
+}
+
+#[test]
 fn native_glyph_hit_underlines_only_a_confirmed_target_while_command_is_held() {
     let buffer = Buffer::new("call(other)".into(), Target::Local("source.ts".into()));
     let bounds = Rectangle::with_size(Size::new(360., 110.));
@@ -91,8 +131,12 @@ fn native_glyph_hit_underlines_only_a_confirmed_target_while_command_is_held() {
         mouse::Interaction::None
     );
     assert!(
-        link.hit(bounds, mouse::Cursor::Available(Point::new(310., 19.)))
-            .is_none()
+        link.hit(
+            bounds,
+            mouse::Cursor::Available(Point::new(310., 19.)),
+            true
+        )
+        .is_none()
     );
     let (message, _, status) = link
         .update(&mut state, &pressed, bounds, cursor(2))

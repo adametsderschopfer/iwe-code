@@ -22,16 +22,18 @@ struct Underlines<'a> {
 pub(super) fn view<'a, M: 'a>(
     content: &'a text_editor::Content,
     diagnostics: &'a [Diagnostic],
+    show_hint: bool,
 ) -> Element<'a, M> {
     let layer = Underlines {
         content,
         diagnostics,
     };
-    stack![
-        canvas(layer).width(Length::Fill).height(Length::Fill),
-        Element::new(hint::Hover(layer)),
-    ]
-    .into()
+    let lines = stack![canvas(layer).width(Length::Fill).height(Length::Fill)];
+    if show_hint {
+        lines.push(Element::new(hint::Hover(layer))).into()
+    } else {
+        lines.into()
+    }
 }
 
 impl Underlines<'_> {

@@ -114,6 +114,34 @@ pub(crate) fn first(root: &Path, path: &Path) -> Result<(String, Option<TextPage
     Ok((text, Some(page)))
 }
 
+/// Read the version shown in a page for an explicit language-service operation.
+pub(crate) async fn read_for_language(
+    root: PathBuf,
+    path: PathBuf,
+    expected: (u64, u128),
+) -> Result<String, Failure> {
+    tokio::task::spawn_blocking(move || {
+        let (file, metadata) = super::open_text_file(&root, &path)?;
+        let max = crate::infrastructure::language_server::MAX_MESSAGE_BYTES as u64;
+        if version(&metadata)? != expected || metadata.len() > max {
+            return Err(Failure::Read);
+        }
+        let mut bytes = Vec::with_capacity(metadata.len() as usize);
+        (&file)
+            .take(max + 1)
+            .read_to_end(&mut bytes)
+            .map_err(|_| Failure::Read)?;
+        if bytes.len() as u64 != expected.0
+            || version(&file.metadata().map_err(|_| Failure::Read)?)? != expected
+        {
+            return Err(Failure::Read);
+        }
+        super::utf8_text(bytes)
+    })
+    .await
+    .map_err(|_| Failure::Read)?
+}
+
 pub(crate) async fn read(
     root: PathBuf,
     path: PathBuf,

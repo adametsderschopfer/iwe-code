@@ -2,8 +2,14 @@
 
 use serde::{Deserialize, Serialize};
 use std::path::Path;
+pub(crate) mod asset_literal;
+pub(crate) mod component_styles;
+pub(crate) mod css;
 pub(crate) mod embedded;
+pub(crate) mod hover;
 pub(crate) mod pack;
+pub(crate) mod tagged_styles;
+pub(crate) mod vue_events;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub(crate) enum Language {

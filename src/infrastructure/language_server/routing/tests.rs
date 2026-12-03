@@ -46,9 +46,9 @@ fn adjacent_projects_require_their_own_framework_and_sessions() {
 }
 
 #[test]
-fn json_compatibility_requests_schema_suggestions_with_snippets_disabled() {
+fn compatibility_requests_plain_css_and_json_suggestions_with_snippets_disabled() {
     let root = Path::new("project");
-    for name in ["config.json", "config.jsonc"] {
+    for name in ["config.json", "config.jsonc", "style.css"] {
         let path = root.join(name);
         let routes = providers(
             &[],
@@ -58,8 +58,8 @@ fn json_compatibility_requests_schema_suggestions_with_snippets_disabled() {
             "textDocument/completion",
             Language::for_path(&path),
         );
-        assert!(routes[0].supports_unadvertised("textDocument/completion"));
-        assert!(!routes[0].supports_unadvertised("textDocument/definition"));
+        assert!(routes[0].supports_unadvertised("textDocument/completion", &[]));
+        assert!(!routes[0].supports_unadvertised("textDocument/definition", &[]));
     }
 }
 
@@ -331,4 +331,16 @@ fn recommendations_match_only_the_open_file_and_nearest_project() {
     assert_eq!(recommend("web/child/standalone.go", ""), ["go"]);
     assert_eq!(recommend("web/src/extra.other", ""), ["custom"]);
     assert!(recommend("web/node_modules/other/app.jsx", "").is_empty());
+}
+
+#[test]
+fn stylesheet_configuration_keeps_explicit_settings_and_supplies_missing_sections() {
+    assert_eq!(
+        server_settings(
+            Some("vscode-css-language-server"),
+            json!({"css":{"validate":false}})
+        ),
+        json!({"css":{"validate":false},"scss":{},"less":{}})
+    );
+    assert_eq!(server_settings(Some("other"), Value::Null), Value::Null);
 }

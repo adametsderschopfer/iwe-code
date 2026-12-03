@@ -108,7 +108,7 @@ impl App {
             Message::Update(updates::Event::DismissDialog | updates::Event::DismissNotes) => true,
             Message::Editor(editor::Event::Cancel) => self.editor.pending.is_some(),
             Message::Editor(editor::Event::Menu(editor::menu::Event::RenameCancel)) => {
-                self.editor.rename.is_some()
+                self.editor.rename.is_some() || self.editor.renames.preview.is_some()
             }
             Message::Git(git_actions::Message::Close)
             | Message::Module(Event::Git(git::Event::Git(git_actions::Message::Close))) => {

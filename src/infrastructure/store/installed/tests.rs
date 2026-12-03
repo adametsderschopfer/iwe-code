@@ -255,3 +255,73 @@ fn invalid_second_package_rolls_back_a_group_update() {
     assert!(directory(&root, &first).exists());
     assert!(!directory(&root, &next).exists());
 }
+
+#[test]
+#[ignore = "requires IWE_TEST_SIGNED_PACKS with a local catalog, archives and test-public-key.bin"]
+fn signed_frontend_pack_installation_activation_disable_and_restart() {
+    use crate::{domain::store::Catalog, infrastructure::language_server::routing};
+    let assets = PathBuf::from(std::env::var_os("IWE_TEST_SIGNED_PACKS").unwrap());
+    let trusted: [u8; 32] = fs::read(assets.join("test-public-key.bin"))
+        .unwrap()
+        .try_into()
+        .unwrap();
+    let mut records = Vec::<serde_json::Value>::new();
+    for entry in fs::read_dir(&assets).unwrap() {
+        let path = entry.unwrap().path();
+        if path
+            .file_name()
+            .unwrap()
+            .to_string_lossy()
+            .ends_with(".catalog.json")
+        {
+            records.push(serde_json::from_slice(&fs::read(path).unwrap()).unwrap());
+        }
+    }
+    assert!(!records.is_empty());
+    let catalog = Catalog::parse(
+        &serde_json::to_vec(&serde_json::json!({"schemaVersion":1,"packages":records})).unwrap(),
+    )
+    .expect("consistent catalog and exact dependencies");
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join("store");
+    let project = temp.path().join("project");
+    let other = temp.path().join("other");
+    let modules = Default::default();
+    for item in &catalog.packages {
+        let registry = Registry::load(&root).unwrap();
+        if registry.packages.contains_key(&item.id) {
+            continue;
+        }
+        let batch = plan(&registry, &modules, &catalog, item).unwrap();
+        let archives: Vec<_> = batch
+            .iter()
+            .map(|pack| assets.join(pack.url.rsplit('/').next().unwrap()))
+            .collect();
+        let files: Vec<_> = batch
+            .iter()
+            .zip(&archives)
+            .map(|(pack, path)| (pack, path.as_path()))
+            .collect();
+        install_batch(&root, &files, &[trusted])
+            .unwrap_or_else(|e| panic!("install {}: {e:?}", item.id));
+    }
+    let active = |project: &Path, id: &str| {
+        let registry = Registry::load(&root).unwrap();
+        let packs = routing::load(language_paths(&root, &registry, project)).unwrap();
+        let pack = packs.iter().find(|p| p.profile.id == id).unwrap();
+        assert!(pack.executable.as_os_str().is_empty() || pack.executable.is_file());
+        pack.enabled
+    };
+    for item in &catalog.packages {
+        assert!(active(&project, &item.id));
+        modify_at(&root, &item.id, Change::Project(project.clone(), false)).unwrap();
+        assert!(!active(&project, &item.id));
+        assert!(active(&other, &item.id));
+        modify_at(&root, &item.id, Change::Project(project.clone(), true)).unwrap();
+        assert!(active(&project, &item.id));
+        eprintln!(
+            "Verified signed installation and project activation for {}",
+            item.id
+        );
+    }
+}

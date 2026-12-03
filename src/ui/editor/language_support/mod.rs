@@ -72,7 +72,8 @@ pub(crate) fn view(app: &App) -> Element<'_, Message> {
         setup_action(app, key, detail).map(|action| (key, detail, action))
     });
     if choices.is_empty() && setup.is_none() {
-        return space().height(0).into();
+        // A fixed zero height removes this child from Column and resets the following editor.
+        return space().into();
     }
     responsive(move |size| {
         let compact = size.width < 375.;

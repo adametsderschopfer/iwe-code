@@ -16,6 +16,7 @@ pub(crate) struct Suggestions {
     pub tab: u64,
     pub snapshot: Arc<String>,
     pub cursor: iced::widget::text_editor::Position,
+    pub resolver: Option<crate::infrastructure::language_server::service::CompletionResolver>,
     pub items: Vec<Value>,
     pub selected: usize,
 }
@@ -55,19 +56,55 @@ impl App {
         let Some(suggestions) = self.editor.suggestions.take() else {
             return Task::none();
         };
+        let Some(item) = suggestions.items.get(index).cloned() else {
+            return Task::none();
+        };
+        if let Some(resolver) = suggestions.resolver.clone().filter(|_| {
+            crate::infrastructure::language_server::service::CompletionResolver::needs_resolution(
+                &item,
+            )
+        }) {
+            let service = Arc::clone(&self.editor.languages);
+            let revision = self.editor.session_revision;
+            let mut suggestions = suggestions;
+            suggestions.items.clear();
+            return Task::perform(
+                async move {
+                    let resolved = service
+                        .lock()
+                        .await
+                        .resolve_completion(&resolver, item)
+                        .await
+                        .ok();
+                    Event::ResolvedCompletion(suggestions, resolved)
+                },
+                move |event| Message::Editor(Event::SessionResult(revision, Box::new(event))),
+            );
+        }
+        self.apply_completion(suggestions, Some(item))
+    }
+
+    pub(super) fn apply_completion(
+        &mut self,
+        suggestions: Suggestions,
+        item: Option<Value>,
+    ) -> Task<Message> {
         let Some(buffer) = self.editor_buffer() else {
             return Task::none();
         };
         if self.preview().id != suggestions.tab
+            || self.editor.completion_revision != suggestions.revision
             || buffer.document.text != suggestions.snapshot
             || buffer.content.cursor().position != suggestions.cursor
         {
             return Task::none();
         }
-        let Some(item) = suggestions.items.get(index) else {
+        let Some(item) = item else {
+            self.notifications
+                .error(crate::i18n::Key::EditorLanguageUnavailable, None);
             return Task::none();
         };
-        let Some(edits) = completion_edits(item, &suggestions.snapshot, suggestions.cursor) else {
+        let Some(edits) = completion_edits(&item, &suggestions.snapshot, suggestions.cursor) else {
             return Task::none();
         };
         let Some(text) = crate::domain::language::apply_edits(&suggestions.snapshot, &edits) else {
@@ -160,6 +197,7 @@ impl App {
                         )
                         .await
                 };
+                let resolver = service.completion_resolver();
                 let mut items = result
                     .ok()
                     .and_then(|value| {
@@ -177,6 +215,7 @@ impl App {
                     snapshot,
                     cursor,
                     items,
+                    resolver,
                     selected: 0,
                 }
             },

@@ -104,6 +104,7 @@ pub(super) fn prepare(
         .filter(|_| !plain)
         .map(|syntax| HighlightLines::new(syntax, &PALETTE));
     let mut checkpoints = Vec::new();
+    let mut scratch = String::new();
     let mut plain_lines = HashMap::<Arc<str>, Line>::new();
     let mut lines = Vec::with_capacity(source_lines.len());
     let mut index = 0;
@@ -180,18 +181,13 @@ pub(super) fn prepare(
             let display = expanded_tabs
                 .get(&index)
                 .map_or(original.as_ref(), AsRef::as_ref);
-            let mut spans = (display.len() <= 16 * 1024)
-                .then(|| {
-                    highlighter
-                        .as_mut()?
-                        .highlight_line(display, &SYNTAXES)
-                        .ok()
-                })
-                .flatten()
-                .map(|spans| {
-                    spans
+            let mut spans = highlighter
+                .as_mut()
+                .filter(|_| display.len() <= 16 * 1024)
+                .map(|parser| {
+                    super::highlight_line(parser, display, &mut scratch)
                         .into_iter()
-                        .map(|(style, text)| (text.to_owned(), syntax::tone(style.foreground)))
+                        .map(|(range, tone)| (display[range].to_owned(), tone))
                         .collect()
                 })
                 .unwrap_or_else(|| vec![(display.to_owned(), syntax::TEXT)]);

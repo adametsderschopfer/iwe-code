@@ -7,6 +7,7 @@ pub(crate) struct Block {
     pub extension: &'static str,
     pub start: usize,
     pub end: usize,
+    pub editable: Option<Vec<super::Range>>,
     pub text: String,
 }
 
@@ -92,6 +93,7 @@ fn make_block(
         extension,
         start,
         end,
+        editable: None,
         text,
     })
 }

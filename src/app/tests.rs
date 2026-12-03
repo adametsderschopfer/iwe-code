@@ -3642,3 +3642,38 @@ fn code_terminal_typography_and_window_zoom_are_independent() {
     let _ = app.update(Message::Zoom(0));
     assert_eq!(app.workspace.preferences.window_zoom, 100);
 }
+
+#[test]
+fn language_navigation_shortcuts_can_be_reached_by_scrolling_the_settings() {
+    use iced::{Event, mouse};
+    for locale in [Language::English, Language::Russian, Language::Spanish] {
+        let mut app = App::new(Rc::new(I18n::new(locale)));
+        app.navigation = Navigation::Settings;
+        app.settings_tab = SettingsTab::Shortcuts;
+        let mut ui = iced_test::Simulator::with_size(ui_settings(), (1080., 720.), app.view());
+        let mut pending = vec![
+            Key::GoToTypeDefinition,
+            Key::GoToImplementation,
+            Key::ParameterInfo,
+            Key::QuickDocumentation,
+            Key::NavigateBack,
+            Key::NavigateForward,
+        ];
+        ui.point_at((900., 600.));
+        for _ in 0..16 {
+            pending.retain(|key| {
+                ui.find(app.i18n.text(*key))
+                    .unwrap()
+                    .visible_bounds()
+                    .is_none()
+            });
+            if pending.is_empty() {
+                break;
+            }
+            ui.simulate([Event::Mouse(mouse::Event::WheelScrolled {
+                delta: mouse::ScrollDelta::Pixels { x: 0., y: -180. },
+            })]);
+        }
+        assert!(pending.is_empty(), "{pending:?}");
+    }
+}

@@ -27,30 +27,16 @@ fn python_configuration_uses_toml_tables_not_mentions_in_comments() {
     let config = project.path().join("pyproject.toml");
     std::fs::write(&config, "# [tool.ruff]\n[tool.black]\nline-length = 79\n").unwrap();
     assert_eq!(
-        configured(
-            project.path(),
-            Some(crate::domain::language::Language::Python)
-        )
-        .unwrap(),
+        configured(project.path(), &project.path().join("example.py")).unwrap(),
         Some(Tool::Black)
     );
     std::fs::write(&config, "[tool.ruff.format]\nquote-style = 'single'\n").unwrap();
     assert_eq!(
-        configured(
-            project.path(),
-            Some(crate::domain::language::Language::Python)
-        )
-        .unwrap(),
+        configured(project.path(), &project.path().join("example.py")).unwrap(),
         Some(Tool::Ruff)
     );
     std::fs::write(&config, "[tool.ruff\n").unwrap();
-    assert!(
-        configured(
-            project.path(),
-            Some(crate::domain::language::Language::Python)
-        )
-        .is_err()
-    );
+    assert!(configured(project.path(), &project.path().join("example.py")).is_err());
 }
 
 #[test]
@@ -182,5 +168,66 @@ fn web_defaults_do_not_capture_php_or_toml_documents() {
     for filename in ["index.php", "config.toml"] {
         let plan = discover(&root, &root.join(filename)).unwrap().unwrap();
         assert_eq!(plan.arguments[1], "--stdin-filepath");
+    }
+}
+
+#[cfg(unix)]
+#[tokio::test]
+#[ignore = "requires IWE_FRONTEND_FORMATTERS with Prettier, its Astro and Svelte plugins, and Biome"]
+async fn installed_frontend_formatters_use_nearest_rules_and_component_plugins() {
+    let tools = std::path::PathBuf::from(std::env::var_os("IWE_FRONTEND_FORMATTERS").unwrap());
+    let project = tempfile::tempdir().unwrap();
+    let root = project.path().canonicalize().unwrap();
+    std::os::unix::fs::symlink(tools.join("node_modules"), root.join("node_modules")).unwrap();
+    std::fs::write(root.join("biome.json"), "{}").unwrap();
+    let nested = root.join("components");
+    std::fs::create_dir(&nested).unwrap();
+    std::fs::write(
+        nested.join(".prettierrc"),
+        r#"{"tabWidth":4,"plugins":["prettier-plugin-svelte","prettier-plugin-astro"]}"#,
+    )
+    .unwrap();
+    for (filename, source, expected) in [
+        (
+            "base.scss",
+            "$brand:red;.card{color:$brand}",
+            "\n\tcolor: $brand;",
+        ),
+        (
+            "components/card.scss",
+            "$brand:red;.card{color:$brand}",
+            "\n    color: $brand;",
+        ),
+        (
+            "components/card.less",
+            "@brand:red;.card{color:@brand}",
+            "\n    color: @brand;",
+        ),
+        (
+            "components/card.pcss",
+            ".card{color:red}",
+            "\n    color: red;",
+        ),
+        (
+            "components/card.vue",
+            "<style>.card{color:red}</style>",
+            "\n    color: red;",
+        ),
+        (
+            "components/Card.astro",
+            "---\nconst name='Ada'\n---\n<h1>{name}</h1>",
+            "const name = \"Ada\";",
+        ),
+        (
+            "components/Card.svelte",
+            "<script>let name='Ada'</script><h1>{name}</h1>",
+            "let name = \"Ada\";",
+        ),
+    ] {
+        let file = root.join(filename);
+        std::fs::write(&file, "unmodified").unwrap();
+        let formatted = format(&root, &file, source).await.unwrap().unwrap();
+        assert!(formatted.contains(expected), "{filename}: {formatted}");
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "unmodified");
     }
 }

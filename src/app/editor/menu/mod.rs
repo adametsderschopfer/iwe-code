@@ -1,9 +1,12 @@
 //! Resolve editor commands against the clicked buffer, selection and language.
 
+pub(crate) mod workspace;
+
 use super::{App, Message, Target};
+use crate::infrastructure::editor::workspace_edits::{self, Direction, Plan};
 use crate::{
     domain::{
-        language::{self, Language, TextEdit},
+        language::{self, Language},
         shortcuts::Command,
     },
     i18n::Key,
@@ -12,7 +15,7 @@ use iced::{
     Point, Task,
     widget::text_editor::{self, Position},
 };
-use std::{path::Path, sync::Arc};
+use std::sync::Arc;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Action {
@@ -27,10 +30,15 @@ pub(crate) enum Action {
     FindProject,
     Line,
     Definition,
+    TypeDefinition,
+    Implementation,
+    ParameterInfo,
     Usages,
     Rename,
     Format,
+    FixFile,
     EditColor,
+    ReplaceColorVariable,
 }
 
 impl Action {
@@ -46,10 +54,15 @@ impl Action {
             Self::Find => Key::FindFile,
             Self::FindProject => Key::FindFiles,
             Self::Line => Key::GoToLine,
+            Self::TypeDefinition => Key::GoToTypeDefinition,
+            Self::Implementation => Key::GoToImplementation,
+            Self::ParameterInfo => Key::ParameterInfo,
             Self::Definition => Key::GoToDefinition,
             Self::Usages => Key::EditorUsages,
             Self::Rename => Key::EditorRenameLocal,
             Self::Format => Key::FormatCode,
+            Self::FixFile => Key::EditorFixFile,
+            Self::ReplaceColorVariable => Key::EditorReplaceColorVariable,
             Self::EditColor => Key::EditorColorTitle,
         }
     }
@@ -61,6 +74,9 @@ impl Action {
             Self::Find => Command::Search,
             Self::FindProject => Command::FindInFiles,
             Self::Line => Command::GoToLine,
+            Self::TypeDefinition => Command::GoToTypeDefinition,
+            Self::Implementation => Command::GoToImplementation,
+            Self::ParameterInfo => Command::ParameterInfo,
             Self::Definition => Command::GoToDefinition,
             Self::Format => Command::FormatCode,
             Self::Undo | Self::Redo | Self::Cut | Self::Paste => {
@@ -116,11 +132,24 @@ pub(crate) enum Event {
     RenameInput(String),
     RenameCancel,
     RenameSubmit,
-    Renamed(u64, u64, Arc<String>, Result<String, Key>),
+    Renamed(u64, u64, u64, Arc<String>, Result<Arc<Plan>, Key>),
+    ApplyRename,
+    Committed(u64, Arc<Plan>, Direction, Result<(), Key>),
 }
 
-pub(crate) fn symbol_at(line: &str, column: usize) -> Option<&str> {
-    let word = |c: char| c.is_alphanumeric() || c == '_' || c == '$';
+fn symbol_at(line: &str, column: usize, stylesheet: bool) -> Option<&str> {
+    let identifier = |c: char| c.is_alphanumeric() || matches!(c, '_' | '$' | '-');
+    let start = line.get(..column)?.trim_end_matches(identifier).len();
+    let end = line.len() - line.get(column..)?.trim_start_matches(identifier).len();
+    let bracket = ["\"", "'"].iter().any(|quote| {
+        line[..start]
+            .strip_suffix(quote)
+            .is_some_and(|s| s.trim_end().ends_with('['))
+            && line[end..]
+                .strip_prefix(quote)
+                .is_some_and(|s| s.trim_start().starts_with(']'))
+    });
+    let word = |c: char| identifier(c) && (c != '-' || bracket || stylesheet);
     let left = line.get(..column)?;
     let right = line.get(column..)?;
     let start = left.trim_end_matches(word).len();
@@ -157,10 +186,11 @@ impl App {
         let format = supported && language != Some(Language::Env);
         let rename = symbol && !matches!(language, Some(Language::Env | Language::Markdown));
         let mut items = Vec::new();
-        if buffer.document.can_undo(false) {
+        let grouped = |redo| matches!(&buffer.target, Target::Local(path) if self.rename_history_group(path, &buffer.document.text, redo).is_some());
+        if buffer.document.can_undo(false) || grouped(false) {
             items.push(Undo);
         }
-        if buffer.document.can_undo(true) {
+        if buffer.document.can_undo(true) || grouped(true) {
             items.push(Redo);
         }
         if buffer.content.cursor().selection.is_some() {
@@ -172,16 +202,44 @@ impl App {
         }
         if super::color::literal_at_cursor(buffer).is_some() {
             items.push(EditColor);
+        } else if self.color_variable_at_cursor().is_some() {
+            items.push(ReplaceColorVariable);
         }
         items.push(Line);
         if symbol {
             items.push(Definition);
+            if matches!(
+                language,
+                Some(
+                    Language::JavaScript
+                        | Language::TypeScript
+                        | Language::JavaScriptReact
+                        | Language::TypeScriptReact
+                )
+            ) {
+                items.extend([TypeDefinition, Implementation, ParameterInfo]);
+            }
             if language != Some(Language::Env) {
                 items.push(Usages);
             }
         }
         if rename {
             items.push(Rename);
+        }
+        if supported
+            && let Target::Local(path) = &buffer.target
+            && self.editor.packs.iter().any(|pack| {
+                pack.enabled
+                    && pack.profile.routes.iter().any(|route| {
+                        route.language(path).is_some()
+                            && route
+                                .methods
+                                .iter()
+                                .any(|method| method == "textDocument/codeAction")
+                    })
+            })
+        {
+            items.push(FixFile);
         }
         if format {
             items.push(Format);
@@ -227,10 +285,16 @@ impl App {
                     }
                 }
                 let pos = buffer.content.cursor().position;
-                let symbol = buffer
-                    .content
-                    .line(pos.line)
-                    .and_then(|line| symbol_at(&line.text, pos.column).map(str::to_owned));
+                let stylesheet = buffer.target.path().extension().is_some_and(|ext| {
+                    [
+                        "css", "scss", "less", "sass", "styl", "stylus", "pcss", "postcss",
+                    ]
+                    .iter()
+                    .any(|name| ext.eq_ignore_ascii_case(name))
+                });
+                let symbol = buffer.content.line(pos.line).and_then(|line| {
+                    symbol_at(&line.text, pos.column, stylesheet).map(str::to_owned)
+                });
                 buffer.marks.open = None;
                 self.editor.suggestions = None;
                 self.editor.definitions.clear();
@@ -343,8 +407,21 @@ impl App {
                         return self
                             .update_line_navigation(crate::app::line_navigation::Event::Open);
                     }
-                    Definition | Usages => return self.request_locations(action == Usages),
-                    Format => return self.request_formatting(),
+                    Definition | TypeDefinition | Implementation | Usages => {
+                        use super::definition::Location;
+                        return self.request_locations(match action {
+                            TypeDefinition => Location::Type,
+                            Implementation => Location::Implementation,
+                            Usages => Location::References,
+                            _ => Location::Definition,
+                        });
+                    }
+                    ParameterInfo => {
+                        return self.update_documentation(super::documentation::Event::Signature);
+                    }
+                    Format => return self.request_document_edits(false),
+                    FixFile => return self.request_document_edits(true),
+                    ReplaceColorVariable => return self.replace_color_variable(id),
                     EditColor => {
                         if let Some(at) = super::color::literal_at_cursor(buffer) {
                             return self.update_editor(super::Event::Color(
@@ -383,16 +460,36 @@ impl App {
                     rename.value = value;
                 }
             }
-            Event::RenameCancel => self.editor.rename = None,
-            Event::RenameSubmit => return self.rename_local(),
-            Event::Renamed(generation, tab, snapshot, result)
+            Event::RenameCancel => {
+                self.editor.rename = None;
+                self.editor.renames.preview = None;
+                self.editor.renames.request += 1;
+            }
+            Event::ApplyRename => {
+                if let Some(plan) = self.editor.renames.preview.take() {
+                    self.editor.next_token += 1;
+                    return self.commit_rename(self.editor.next_token, plan, Direction::Apply);
+                }
+            }
+            Event::RenameSubmit => return self.request_rename(),
+            Event::Renamed(generation, request, tab, snapshot, result)
                 if generation == self.generation
+                    && request == self.editor.renames.request
                     && self
                         .editor_buffer()
                         .is_some_and(|buffer| tab == id && buffer.document.text == snapshot) =>
             {
                 match result {
-                    Ok(text) => return self.update_editor(super::Event::Replace(tab, text)),
+                    Ok(plan)
+                        if plan.files.len() == 1
+                            && matches!(self.editor_buffer().map(|b| &b.target), Some(Target::Local(path)) if *path == plan.files[0].path) =>
+                    {
+                        return self.update_editor(super::Event::Replace(
+                            tab,
+                            plan.files[0].after.as_ref().clone(),
+                        ));
+                    }
+                    Ok(plan) => self.editor.renames.preview = Some(plan),
                     Err(key) => self.notifications.error(key, None),
                 }
             }
@@ -401,7 +498,7 @@ impl App {
         Task::none()
     }
 
-    fn rename_local(&mut self) -> Task<Message> {
+    fn request_rename(&mut self) -> Task<Message> {
         let Some(form) = self.editor.rename.take() else {
             return Task::none();
         };
@@ -422,10 +519,27 @@ impl App {
             return Task::none();
         }
         let path = path.clone();
+        self.editor.renames.request += 1;
+        let request = self.editor.renames.request;
         let service = self.editor.languages.clone();
         let session_revision = self.editor.session_revision;
         let configured = self.workspace.preferences.language_servers.clone();
         let buffers = self.language_buffers();
+        let snapshots = self
+            .tabs
+            .files
+            .iter()
+            .filter_map(|tab| {
+                let buffer = tab.editor.as_ref()?;
+                let Target::Local(path) = &buffer.target else {
+                    return None;
+                };
+                Some((
+                    path.clone(),
+                    (buffer.document.text.clone(), buffer.document.saved.clone()),
+                ))
+            })
+            .collect();
         let generation = self.generation;
         let tab = form.tab;
         let snapshot = form.snapshot;
@@ -455,10 +569,19 @@ impl App {
                         ),
                     )
                     .await;
-                let result = result
-                    .map_err(|_| Key::EditorLanguageUnavailable)
-                    .and_then(|edit| apply_local(&path, &snapshot, &edit));
-                Event::Renamed(generation, tab, snapshot, result)
+                drop(service);
+                let result = match result {
+                    Ok(edit) if edit.is_null() => Err(Key::EditorRenameFailed),
+                    Ok(edit) => tokio::task::spawn_blocking(move || {
+                        workspace_edits::prepare(&root, &snapshots, &edit, &form.symbol)
+                            .map(Arc::new)
+                            .map_err(workspace::error)
+                    })
+                    .await
+                    .unwrap_or(Err(Key::EditorRenameFailed)),
+                    Err(_) => Err(Key::EditorLanguageUnavailable),
+                };
+                Event::Renamed(generation, request, tab, snapshot, result)
             },
             move |event| {
                 Message::Editor(super::Event::SessionResult(
@@ -468,41 +591,6 @@ impl App {
             },
         )
     }
-}
-
-fn apply_local(path: &Path, text: &str, edit: &serde_json::Value) -> Result<String, Key> {
-    let uri = url::Url::from_file_path(path).map_err(|_| Key::EditorRenameFailed)?;
-    let mut edits = Vec::<TextEdit>::new();
-    let mut collect = |target: &str, value: &serde_json::Value| {
-        if target != uri.as_str() {
-            return Err(Key::EditorRenameScope);
-        }
-        edits.extend(
-            serde_json::from_value::<Vec<TextEdit>>(value.clone())
-                .map_err(|_| Key::EditorRenameFailed)?,
-        );
-        Ok(())
-    };
-    if let Some(changes) = edit.get("changes").and_then(serde_json::Value::as_object) {
-        for (target, value) in changes {
-            collect(target, value)?;
-        }
-    }
-    if let Some(changes) = edit
-        .get("documentChanges")
-        .and_then(serde_json::Value::as_array)
-    {
-        for change in changes {
-            let target = change["textDocument"]["uri"]
-                .as_str()
-                .ok_or(Key::EditorRenameScope)?;
-            collect(target, &change["edits"])?;
-        }
-    }
-    if edits.is_empty() {
-        return Err(Key::EditorRenameFailed);
-    }
-    language::apply_edits(text, &edits).ok_or(Key::EditorRenameFailed)
 }
 
 pub(crate) fn message(event: Event) -> Message {

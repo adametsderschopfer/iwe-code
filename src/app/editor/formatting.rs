@@ -1,4 +1,4 @@
-//! Apply project or server formatting only to the document snapshot that requested it.
+//! Apply formatting and automatic fixes to the exact snapshot that requested them.
 
 use super::{Event, Target};
 use crate::{
@@ -15,10 +15,11 @@ pub(crate) struct Report {
     pub tab: u64,
     pub snapshot: Arc<String>,
     pub edits: Result<Vec<TextEdit>, Key>,
+    pub fixes: bool,
 }
 
 impl App {
-    pub(super) fn request_formatting(&mut self) -> Task<Message> {
+    pub(super) fn request_document_edits(&mut self, fixes: bool) -> Task<Message> {
         let Some(buffer) = self.editor_buffer() else {
             return Task::none();
         };
@@ -39,9 +40,12 @@ impl App {
         let buffers = self.language_buffers();
         Task::perform(
             async move {
-                let result = match crate::infrastructure::formatter::format(&root, &path, &snapshot)
-                    .await
-                {
+                let formatted = if fixes {
+                    Ok(None)
+                } else {
+                    crate::infrastructure::formatter::format(&root, &path, &snapshot).await
+                };
+                let result = match formatted {
                     Ok(Some(text)) => Ok(vec![TextEdit {
                         range: crate::domain::language::Range {
                             start: Position {
@@ -74,7 +78,11 @@ impl App {
                                     line: 0,
                                     character: 0,
                                 },
-                                "textDocument/formatting",
+                                if fixes {
+                                    "textDocument/codeAction"
+                                } else {
+                                    "textDocument/formatting"
+                                },
                             )
                             .await
                             .and_then(|value| {
@@ -88,6 +96,7 @@ impl App {
                     Err(error) => Err(error),
                 };
                 let edits = result.map_err(|error| match error.kind() {
+                    _ if fixes => Key::EditorFixFailed,
                     std::io::ErrorKind::Unsupported | std::io::ErrorKind::NotFound => {
                         Key::FormatUnavailable
                     }
@@ -98,18 +107,19 @@ impl App {
                     tab,
                     snapshot,
                     edits,
+                    fixes,
                 }
             },
             move |report| {
                 Message::Editor(Event::SessionResult(
                     session_revision,
-                    Box::new(Event::Formatted(report)),
+                    Box::new(Event::DocumentEdits(report)),
                 ))
             },
         )
     }
 
-    pub(super) fn apply_formatting(&mut self, report: Report) -> Task<Message> {
+    pub(super) fn apply_document_edits(&mut self, report: Report) -> Task<Message> {
         if self.generation != report.generation
             || self.preview().id != report.tab
             || self
@@ -118,9 +128,13 @@ impl App {
         {
             return Task::none();
         }
-        let text = report
-            .edits
-            .and_then(|edits| apply_edits(&report.snapshot, &edits).ok_or(Key::FormatFailed));
+        let text = report.edits.and_then(|edits| {
+            apply_edits(&report.snapshot, &edits).ok_or(if report.fixes {
+                Key::EditorFixFailed
+            } else {
+                Key::FormatFailed
+            })
+        });
         let text = match text {
             Ok(text) => text,
             Err(error) => {
@@ -129,6 +143,9 @@ impl App {
             }
         };
         if text == *report.snapshot {
+            if report.fixes {
+                self.notifications.success(Key::EditorNoFixes, None);
+            }
             return Task::none();
         }
         self.editor.invalidate_completion();

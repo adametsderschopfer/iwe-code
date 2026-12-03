@@ -4,6 +4,8 @@ use super::Session;
 use serde_json::{Value, json};
 use std::{collections::HashMap, io, path::Path, time::Duration};
 
+const CSS_DATA_URI: &str = "qiwe-css://profile/custom-data.json";
+
 #[cfg(test)]
 mod tests;
 
@@ -12,11 +14,27 @@ pub(crate) struct Client {
     pub capabilities: Value,
     diagnostics: Diagnostics,
     settings: Value,
+    css_custom_data: Option<String>,
+    sass_change_after_open: bool,
     folders: Value,
     documents: HashMap<String, (i32, String)>,
 }
 
 impl Client {
+    pub(super) fn matches_document_versions(&self, edit: &Value) -> bool {
+        edit["documentChanges"].as_array().is_none_or(|changes| {
+            changes.iter().all(|change| {
+                let document = &change["textDocument"];
+                document["version"].is_null()
+                    || document["uri"].as_str().is_some_and(|uri| {
+                        self.documents.get(uri).is_some_and(|(version, _)| {
+                            document["version"].as_i64() == Some(i64::from(*version))
+                        })
+                    })
+            })
+        })
+    }
+
     pub(crate) fn document_uris(&self) -> Vec<String> {
         self.documents.keys().cloned().collect()
     }
@@ -32,6 +50,7 @@ impl Client {
             root,
             json!({"provideFormatter": true}),
             Value::Null,
+            false,
         )
         .await
     }
@@ -40,16 +59,43 @@ impl Client {
         program: &Path,
         arguments: &[String],
         root: &Path,
-        initialization: Value,
+        mut initialization: Value,
         settings: Value,
+        sass_change_after_open: bool,
     ) -> io::Result<Self> {
         let root_uri = url::Url::from_directory_path(root)
             .map_err(|_| io::Error::from(io::ErrorKind::InvalidInput))?;
         let folders = json!([{"uri":root_uri.as_str(),"name":root.file_name().and_then(|name| name.to_str()).unwrap_or("project")}]);
+        let css_custom_data = initialization
+            .as_object_mut()
+            .and_then(|options| options.remove("qiweCssCustomData"))
+            .and_then(|extensions| {
+                let manifest = super::routing::read_manifest(&root.join("package.json"));
+                let directives: Vec<_> = extensions
+                    .as_object()?
+                    .iter()
+                    .filter(|(package, _)| {
+                        [
+                            "dependencies",
+                            "devDependencies",
+                            "optionalDependencies",
+                            "peerDependencies",
+                        ]
+                        .iter()
+                        .any(|kind| manifest[kind].get(package).is_some())
+                    })
+                    .filter_map(|(_, data)| data.get("atDirectives")?.as_array())
+                    .flatten()
+                    .collect();
+                (!directives.is_empty())
+                    .then(|| json!({"version":1.1,"atDirectives":directives}).to_string())
+            });
         let session = Session::start(program, arguments, root)?;
         let mut client = Self {
             session,
             settings,
+            css_custom_data,
+            sass_change_after_open,
             folders,
             capabilities: Value::Null,
             diagnostics: Diagnostics::default(),
@@ -62,11 +108,17 @@ impl Client {
             "workspaceFolders": client.folders,
             "capabilities": {
                 "general": {"positionEncodings": ["utf-16"]},
-                "workspace": {"configuration": true, "workspaceFolders": true},
+                "workspace": {"configuration": true, "workspaceFolders": true, "workspaceEdit":{"documentChanges":true}},
                 "textDocument": {
                     "synchronization": {"didSave": true},
-                    "completion": {"completionItem": {"snippetSupport": false, "documentationFormat": ["plaintext"]}},
+                    "completion": {"completionItem": {"snippetSupport": false, "resolveSupport": {"properties":["documentation","detail","additionalTextEdits"]}, "documentationFormat": ["markdown", "plaintext"]}},
+                    "codeAction": {"codeActionLiteralSupport":{"codeActionKind":{"valueSet":["source.fixAll"]}}},
+                    "hover": {"contentFormat": ["markdown", "plaintext"]},
                     "definition": {"linkSupport": true},
+                    "typeDefinition": {"linkSupport": true},
+                    "implementation": {"linkSupport": true},
+                    "signatureHelp": {"signatureInformation": {"parameterInformation": {"labelOffsetSupport": true}, "activeParameterSupport": true}},
+                    "diagnostic": {"dynamicRegistration": false, "relatedDocumentSupport": false},
                     "publishDiagnostics": {"versionSupport": true}
                 }
             }
@@ -79,6 +131,11 @@ impl Client {
             return Err(io::Error::from(io::ErrorKind::Unsupported));
         }
         client.session.notify("initialized", json!({})).await?;
+        if client.css_custom_data.is_some() {
+            client
+                .notify("css/customDataChanged", json!([[CSS_DATA_URI]]))
+                .await?;
+        }
         if !client.settings.is_null() {
             client
                 .session
@@ -101,16 +158,16 @@ impl Client {
         language: &str,
         text: &str,
     ) -> io::Result<()> {
+        let synchronization = &self.capabilities["textDocumentSync"];
+        let kind = synchronization
+            .as_u64()
+            .or_else(|| synchronization["change"].as_u64())
+            .unwrap_or(0);
         if let Some((version, previous)) = self.documents.get(uri) {
             if previous == text {
                 return Ok(());
             }
             let version = version.checked_add(1).ok_or(io::ErrorKind::InvalidData)?;
-            let synchronization = &self.capabilities["textDocumentSync"];
-            let kind = synchronization
-                .as_u64()
-                .or_else(|| synchronization["change"].as_u64())
-                .unwrap_or(0);
             let change = match kind {
                 1 => json!({"text": text}),
                 2 => {
@@ -131,7 +188,23 @@ impl Client {
                 .insert(uri.to_owned(), (version, text.to_owned()));
         } else {
             self.notify("textDocument/didOpen", json!({"textDocument": {"uri": uri, "languageId": language, "version": 1, "text": text}})).await?;
-            self.documents.insert(uri.to_owned(), (1, text.to_owned()));
+            // Some Sass initially validates the saved file. A change validates the open Sass draft.
+            let version = if self.sass_change_after_open && language == "sass" && kind == 2 {
+                let origin = json!({"line":0,"character":0});
+                self.notify(
+                    "textDocument/didChange",
+                    json!({
+                        "textDocument":{"uri":uri,"version":2},
+                        "contentChanges":[{"range":{"start":origin,"end":origin},"text":""}]
+                    }),
+                )
+                .await?;
+                2
+            } else {
+                1
+            };
+            self.documents
+                .insert(uri.to_owned(), (version, text.to_owned()));
         }
         self.diagnostics.remove(uri);
         Ok(())
@@ -245,6 +318,12 @@ impl Client {
         };
         if let Some(id) = message.get("id") {
             let result = match method {
+                "fs/content"
+                    if message["params"]["uri"].as_str() == Some(CSS_DATA_URI)
+                        && self.css_custom_data.is_some() =>
+                {
+                    json!(self.css_custom_data)
+                }
                 "workspace/workspaceFolders" => self.folders.clone(),
                 "workspace/configuration" => Value::Array(
                     message["params"]["items"]

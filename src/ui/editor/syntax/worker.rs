@@ -89,6 +89,7 @@ impl Prepared {
         let start = self.offset();
         let source = &self.text[start..];
         let mut iter = LineIter::new(source);
+        let mut scratch = String::new();
         while self.blocks.len() * BLOCK < target && self.offset() < self.text.len() {
             let mut parser = if let Some(block) = self.blocks.last() {
                 HighlightLines::from_state(&PALETTE, block.state.0.clone(), block.state.1.clone())
@@ -99,7 +100,7 @@ impl Prepared {
             let mut end = start;
             for (range, ending) in iter.by_ref().take(BLOCK) {
                 end = start + range.end + ending.as_str().len();
-                lines.push(highlight(&mut parser, &source[range]));
+                lines.push(highlight(&mut parser, &source[range], &mut scratch));
             }
             self.blocks.push(Arc::new(Block {
                 lines,
@@ -110,26 +111,22 @@ impl Prepared {
     }
 }
 
-fn highlight(parser: &mut HighlightLines<'_>, line: &str) -> Vec<Span> {
+fn highlight(parser: &mut HighlightLines<'_>, line: &str, scratch: &mut String) -> Vec<Span> {
     let mut spans: Vec<Span> = Vec::new();
     if line.len() > 16 * 1024 {
         return spans;
     }
-    let mut start = 0;
-    for (style, part) in parser.highlight_line(line, &SYNTAXES).unwrap_or_default() {
-        let end = start + part.len();
-        let color = syntax::tone(style.foreground);
+    for (range, color) in crate::ui::code::highlight_line(parser, line, scratch) {
         if color != syntax::TEXT {
             if let Some((previous, tone)) = spans.last_mut()
                 && *tone == color
-                && previous.end == start
+                && previous.end == range.start
             {
-                previous.end = end;
+                previous.end = range.end;
             } else {
-                spans.push((start..end, color));
+                spans.push((range, color));
             }
         }
-        start = end;
     }
     spans
 }

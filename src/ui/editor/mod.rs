@@ -5,6 +5,7 @@ mod color;
 mod completion;
 mod definition;
 mod diagnostics;
+mod documentation;
 mod gutter;
 pub(crate) mod language_support;
 mod link;
@@ -102,6 +103,25 @@ pub(crate) fn view<'a>(app: &'a App, buffer: &'a Buffer) -> Element<'a, Message>
             if crate::ui::shortcuts::zoom_delta(&key.key, key.physical_key, key.modifiers).is_some()
             {
                 return None;
+            }
+            if let Some(request) = &app.editor.documentation
+                && key.modifiers.is_empty()
+            {
+                use crate::app::editor::documentation::Event as Doc;
+                use iced::keyboard::{Key, key::Named};
+                let action = match key.key {
+                    Key::Named(Named::Escape) => Some(Doc::Close),
+                    Key::Named(Named::PageDown) if request.keyboard && request.card.is_some() => {
+                        Some(Doc::Scroll(true))
+                    }
+                    Key::Named(Named::PageUp) if request.keyboard && request.card.is_some() => {
+                        Some(Doc::Scroll(false))
+                    }
+                    _ => None,
+                };
+                if let Some(action) = action {
+                    return Some(Binding::Custom(action.message()));
+                }
             }
             if let Some(suggestions) = app
                 .editor
@@ -218,7 +238,11 @@ pub(crate) fn view<'a>(app: &'a App, buffer: &'a Buffer) -> Element<'a, Message>
             if key.key == iced::keyboard::Key::Named(iced::keyboard::key::Named::Tab)
                 && !key.modifiers.macos_command()
             {
-                return Some(Binding::Sequence(vec![Binding::Insert(' '); 4]));
+                let unit = buffer.tab_unit();
+                return Some(Binding::Custom(Message::Editor(Event::Action(
+                    id,
+                    text_editor::Action::Edit(text_editor::Edit::Paste(std::sync::Arc::new(unit))),
+                ))));
             }
             for command in Command::ALL {
                 if !bindings.conflict(command)
@@ -261,7 +285,14 @@ pub(crate) fn view<'a>(app: &'a App, buffer: &'a Buffer) -> Element<'a, Message>
         }) {
         iced::widget::stack![
             editor,
-            diagnostics::view(&buffer.content, &report.diagnostics)
+            diagnostics::view(
+                &buffer.content,
+                &report.diagnostics,
+                app.editor
+                    .documentation
+                    .as_ref()
+                    .is_none_or(|r| r.card.is_none())
+            )
         ]
         .into()
     } else {
@@ -270,6 +301,7 @@ pub(crate) fn view<'a>(app: &'a App, buffer: &'a Buffer) -> Element<'a, Message>
     let editor = iced::widget::stack![
         editor,
         iced::widget::canvas(color::Markers {
+            variables: app.variable_markers(),
             content: &buffer.content,
             tab: id,
         })
@@ -302,6 +334,7 @@ pub(crate) fn view<'a>(app: &'a App, buffer: &'a Buffer) -> Element<'a, Message>
             });
         crate::app::editor::menu::message(crate::app::editor::menu::Event::Open(id, point, hit))
     });
+    let editor = documentation::overlay(app, editor);
     let editor = completion::overlay(app, editor);
     let editor = definition::overlay(app, editor);
     let cursor = buffer.content.cursor().position;
@@ -364,6 +397,13 @@ pub(crate) fn view<'a>(app: &'a App, buffer: &'a Buffer) -> Element<'a, Message>
     ]
     .height(Length::Fill)
     .into()
+}
+
+pub(crate) fn paged_language_overlays<'a>(
+    app: &'a App,
+    base: Element<'a, Message>,
+) -> Element<'a, Message> {
+    definition::overlay(app, documentation::overlay(app, base))
 }
 
 pub(crate) fn overlay<'a>(app: &'a App, base: Element<'a, Message>) -> Element<'a, Message> {

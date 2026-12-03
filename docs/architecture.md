@@ -683,12 +683,14 @@ run. See [workspace behavior](workspace.md) for feature limits and provider auth
 ### Editable text buffers
 
 `domain/language` defines language identities, UTF-16 positions, validated edits, and Markdown fence
-projections. `infrastructure/language_server` discovers local programs and maintains bounded LSP
-transports and project sessions. `infrastructure/formatter` selects project tools and runs bounded
-standard-input formatting without rewriting source files. `app/editor` coordinates asynchronous
-language requests and rejects obsolete results. `ui/editor` renders completion, definition, and
-diagnostic surfaces. See [code assistance](language-servers.md) for supported programs and current
-limitations.
+projections. `domain/language/tagged_styles` identifies imported CSS templates from the TypeScript
+syntax tree. It retains host UTF-16 positions and restricts completion edits to literal CSS spans.
+`infrastructure/language_server` caches one active host syntax tree and runs parsing on a worker.
+`infrastructure/language_server` discovers local programs and maintains bounded LSP transports and
+project sessions. `infrastructure/formatter` selects project tools and runs bounded standard-input
+formatting without rewriting source files. `app/editor` coordinates asynchronous language requests
+and rejects obsolete results. `ui/editor` renders completion, definition, and diagnostic surfaces.
+See [code assistance](language-servers.md) for supported programs and current limitations.
 
 `domain/editor` shares immutable text snapshots across saves, bounded undo history, searches, and
 language requests. Each edit creates a new snapshot. Workers retain the revision they received.
@@ -735,6 +737,12 @@ The file adapter checks project boundaries and rejects symbolic links, including
 points. The adapter stages copies beside the destination and publishes them with an exclusive
 rename. The platform must support exclusive rename. Path checks validate observed filesystem state.
 They cannot isolate the project from simultaneous changes by external processes.
+
+`infrastructure/editor/workspace_edits` validates language-server rename edits against project files
+and open drafts. The app presents the affected paths and replacement counts. Grouped edits and
+ordinary editor saves share a profile writer lock. A private journal records the old and new text
+before files change. Startup recovers interrupted renames before loading workspace metadata. Each
+participating editor history entry identifies the group for linked undo and redo.
 
 ### Source text search
 
