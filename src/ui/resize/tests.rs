@@ -46,7 +46,7 @@ fn right_panel_grows_when_its_left_edge_moves_left() {
         .width(Length::Fill)
         .height(Length::Fill)
         .into();
-    let view = right(content, Some(200.), 300., 100. ..=400., Message::Resize);
+    let view = right(content, Some(200.), 200., 100. ..=400., Message::Resize);
     let mut ui = iced_test::Simulator::with_size(iced::Settings::default(), (500., 300.), view);
     ui.point_at((301., 100.));
     ui.simulate([Event::Mouse(mouse::Event::ButtonPressed(

@@ -40,6 +40,7 @@ fn bad_replacements_keep_the_previously_installed_theme() {
         (r#""id": "ocean""#, r#""id": "../ocean""#),
         (r#""id": "ocean""#, r#""id": "iwe""#),
         (r#""id": "ocean""#, r#""id": "iwe-islands""#),
+        (r#""id": "ocean""#, r#""id": "qiwe-darcula""#),
         ("#141820", "#14182088"),
         (r#""background""#, r#""background-typo""#),
         (

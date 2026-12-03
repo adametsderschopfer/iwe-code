@@ -20,6 +20,9 @@ impl Tone {
 }
 
 pub(super) const BACKGROUND: Tone = Tone(ColorRole::Background);
+pub(crate) const EDITOR_GUTTER: Tone = Tone(ColorRole::EditorGutter);
+pub(crate) const EDITOR_LINE_NUMBER: Tone = Tone(ColorRole::EditorLineNumber);
+pub(super) const ACTIVE_TAB: Tone = Tone(ColorRole::ActiveTab);
 pub(super) const CODE_BACKGROUND: Tone = Tone(ColorRole::CodeBackground);
 pub(super) const SIDEBAR: Tone = Tone(ColorRole::Sidebar);
 pub(crate) const ELEVATED: Tone = Tone(ColorRole::Elevated);

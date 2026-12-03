@@ -29,6 +29,7 @@ pub(crate) fn horizontal<'a, Message: 'a>(
     })
 }
 
+/// Measure the divider offset from the right edge of the content.
 pub(crate) fn right<'a, Message: 'a>(
     content: Element<'a, Message>,
     width: Option<f32>,
@@ -68,12 +69,17 @@ struct Drag {
 
 impl<Message> Resize<'_, Message> {
     fn hovered(&self, layout: Layout<'_>, cursor: mouse::Cursor, viewport: &Rectangle) -> bool {
+        let bounds = layout.bounds();
+        let divider = if self.direction < 0. {
+            bounds.x + bounds.width - self.offset
+        } else {
+            bounds.x + self.offset
+        };
         self.width.is_some()
             && cursor.position().is_some_and(|point| {
                 viewport.contains(point)
                     && layout.bounds().contains(point)
-                    && (0. ..=theme::FILE_PANEL_RESIZE_GRAB)
-                        .contains(&(point.x - layout.bounds().x - self.offset))
+                    && (0. ..=theme::FILE_PANEL_RESIZE_GRAB).contains(&(point.x - divider))
             })
     }
 }

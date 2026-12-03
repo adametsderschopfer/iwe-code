@@ -94,6 +94,11 @@ impl canvas::Program<Message, Theme> for Gutter<'_> {
         _: mouse::Cursor,
     ) -> Vec<canvas::Geometry> {
         let mut frame = canvas::Frame::new(renderer, bounds.size());
+        frame.fill_rectangle(
+            Point::ORIGIN,
+            bounds.size(),
+            theme::EDITOR_GUTTER.resolve(theme),
+        );
         frame.with_clip(Rectangle::with_size(bounds.size()), |frame| {
             self.content.with_editor(|editor| {
                 for line in editor.buffer().layout_runs() {
@@ -128,7 +133,7 @@ impl canvas::Program<Message, Theme> for Gutter<'_> {
                             bounds.width - 8.,
                             super::TEXT_PADDING + line.line_top,
                         ),
-                        color: theme::MUTED.resolve(theme),
+                        color: theme::EDITOR_LINE_NUMBER.resolve(theme),
                         size: self.size.into(),
                         line_height: iced::widget::text::LineHeight::Relative(self.line_height),
                         font: self.font,

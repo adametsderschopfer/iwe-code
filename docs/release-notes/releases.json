@@ -4589,6 +4589,32 @@
           "src/infrastructure/workspace/file_facts/mod.rs",
           "src/ui/screens/workspace.rs"
         ]
+      },
+      {
+        "id": "darcula-theme",
+        "category": "added",
+        "text": {
+          "en": "Choose Darcula for classic WebStorm colors in the workspace, editor, and terminal.",
+          "ru": "Выберите Darcula для классических цветов WebStorm в рабочем пространстве, редакторе и терминале.",
+          "es": "Elige Darcula para usar los colores clásicos de WebStorm en el espacio de trabajo, el editor y el terminal."
+        },
+        "sources": [
+          "assets/themes/darcula.json",
+          "src/ui/screens/settings.rs"
+        ]
+      },
+      {
+        "id": "spaces-sidebar-right",
+        "category": "added",
+        "text": {
+          "en": "Move the Spaces sidebar to the right in General settings. Its button moves to the right of Settings.",
+          "ru": "В общих настройках можно переместить панель пространств вправо. Её кнопка появится справа от настроек.",
+          "es": "Mueve el panel de espacios a la derecha en los ajustes generales. Su botón aparece a la derecha de Ajustes."
+        },
+        "sources": [
+          "src/ui/screens/workspace.rs",
+          "src/domain/workspace.rs"
+        ]
       }
     ]
   }

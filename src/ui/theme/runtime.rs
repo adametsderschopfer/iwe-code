@@ -10,7 +10,7 @@ pub(crate) use typography::{
 
 use super::{BACKGROUND, BLUE, GREEN, RED, TEXT, YELLOW};
 use crate::domain::{
-    theme::{ColorRole, Definition, ISLANDS_ID, Metrics, Variant},
+    theme::{ColorRole, DARCULA_ID, Definition, ISLANDS_ID, Metrics, Variant},
     workspace::Appearance,
 };
 use ::iced::{
@@ -62,6 +62,13 @@ pub(crate) struct InstalledTheme {
 }
 
 impl InstalledTheme {
+    fn embedded(id: &str, json: &str) -> Self {
+        let definition: Definition = serde_json::from_str(json).expect("Valid embedded theme JSON");
+        assert!(definition.is_valid());
+        assert_eq!(definition.id, id);
+        Self::from_definition(definition)
+    }
+
     pub(crate) fn from_definition(definition: Definition) -> Self {
         static NEXT_REVISION: AtomicU64 = AtomicU64::new(2);
         let dark = NEXT_REVISION.fetch_add(2, Ordering::Relaxed);
@@ -115,6 +122,17 @@ impl VariantStyle {
             .chain(custom.into_iter().flat_map(|v| &v.colors))
         {
             colors[*role as usize] = Color::from_rgb8(rgb.0, rgb.1, rgb.2);
+        }
+        if let Some(custom) = custom {
+            for (role, fallback) in [
+                (ColorRole::EditorGutter, ColorRole::CodeBackground),
+                (ColorRole::EditorLineNumber, ColorRole::Muted),
+                (ColorRole::ActiveTab, ColorRole::Background),
+            ] {
+                if !custom.colors.contains_key(&role) {
+                    colors[role as usize] = colors[fallback as usize];
+                }
+            }
         }
         let native = match custom {
             None if dark => NativeTheme::Dark,
@@ -196,14 +214,22 @@ impl Theme {
 
     pub(crate) fn islands(appearance: Appearance) -> Self {
         static ISLANDS: LazyLock<InstalledTheme> = LazyLock::new(|| {
-            let definition: Definition =
-                serde_json::from_str(include_str!("../../../assets/themes/islands.json"))
-                    .expect("The embedded Islands theme is valid JSON");
-            assert!(definition.is_valid());
-            assert_eq!(definition.id, ISLANDS_ID);
-            InstalledTheme::from_definition(definition)
+            InstalledTheme::embedded(
+                ISLANDS_ID,
+                include_str!("../../../assets/themes/islands.json"),
+            )
         });
         ISLANDS.variant(appearance)
+    }
+
+    pub(crate) fn darcula(appearance: Appearance) -> Self {
+        static DARCULA: LazyLock<InstalledTheme> = LazyLock::new(|| {
+            InstalledTheme::embedded(
+                DARCULA_ID,
+                include_str!("../../../assets/themes/darcula.json"),
+            )
+        });
+        DARCULA.variant(appearance)
     }
 
     fn variant(&self) -> &VariantStyle {
