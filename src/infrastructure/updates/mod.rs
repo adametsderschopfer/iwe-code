@@ -13,7 +13,9 @@ use sha2::{Digest, Sha256};
 use std::{sync::Arc, time::Duration};
 use tokio::io::AsyncWriteExt;
 
-pub(crate) use install::{Prepared, install_and_exit, startup};
+#[cfg(target_os = "macos")]
+pub(super) use install::rename_macos_bundle;
+pub(crate) use install::{Prepared, install_and_exit, restarted_after_update, startup};
 const REPOSITORY: &str = "https://github.com/qiwe-code/qiwe-code";
 const RELEASES: &str = "https://api.github.com/repos/qiwe-code/qiwe-code/releases";
 const MAX_PACKAGE: u64 = 512 * 1024 * 1024;
@@ -45,6 +47,30 @@ struct Asset {
     name: String,
     size: u64,
     sha256: String,
+}
+
+#[derive(Clone, Copy)]
+enum ArchiveFormat {
+    Current,
+    Legacy,
+}
+
+impl ArchiveFormat {
+    fn asset_name(self, version: &str, platform: &str) -> String {
+        let prefix = match self {
+            Self::Current => "qiwe-code",
+            Self::Legacy => "iwe",
+        };
+        format!("{prefix}-{version}-{platform}-update.tar.gz")
+    }
+
+    fn for_asset(asset: &str) -> Self {
+        if asset.starts_with("qiwe-code-") {
+            Self::Current
+        } else {
+            Self::Legacy
+        }
+    }
 }
 
 pub(crate) fn platform() -> Result<&'static str, Error> {
@@ -97,7 +123,20 @@ fn asset_url(tag: &str, name: &str) -> String {
 }
 
 async fn small(client: &Client, url: &str, limit: usize) -> Result<Vec<u8>, Error> {
+    small_if_present(client, url, limit)
+        .await?
+        .ok_or(Error::Network)
+}
+
+async fn small_if_present(
+    client: &Client,
+    url: &str,
+    limit: usize,
+) -> Result<Option<Vec<u8>>, Error> {
     let mut response = client.get(url).send().await.map_err(|_| Error::Network)?;
+    if response.status() == reqwest::StatusCode::NOT_FOUND {
+        return Ok(None);
+    }
     if !response.status().is_success() {
         return Err(Error::Network);
     }
@@ -108,7 +147,23 @@ async fn small(client: &Client, url: &str, limit: usize) -> Result<Vec<u8>, Erro
         }
         bytes.extend_from_slice(&chunk);
     }
-    Ok(bytes)
+    Ok(Some(bytes))
+}
+
+async fn fetch_release(client: &Client, tag: &str, platform: &str) -> Result<Release, Error> {
+    if let Some(bytes) =
+        small_if_present(client, &asset_url(tag, "qiwe-updates.json"), 64 * 1024).await?
+    {
+        let signature = small(client, &asset_url(tag, "qiwe-updates.sig"), 64).await?;
+        let release = verified_release(&bytes, &signature, tag, platform, PUBLIC_KEY)?;
+        return match ArchiveFormat::for_asset(&release.asset) {
+            ArchiveFormat::Current => Ok(release),
+            ArchiveFormat::Legacy => Err(Error::Invalid),
+        };
+    }
+    let bytes = small(client, &asset_url(tag, "updates.json"), 64 * 1024).await?;
+    let signature = small(client, &asset_url(tag, "updates.sig"), 64).await?;
+    verified_release(&bytes, &signature, tag, platform, PUBLIC_KEY)
 }
 
 pub(crate) async fn check() -> Result<Option<Offer>, Error> {
@@ -133,20 +188,7 @@ pub(crate) async fn check() -> Result<Option<Offer>, Error> {
         let Some(latest) = select_latest(&releases, platform, env!("CARGO_PKG_VERSION"))? else {
             return Ok(None);
         };
-        let manifest = small(
-            &client,
-            &asset_url(&latest.tag_name, "updates.json"),
-            64 * 1024,
-        )
-        .await?;
-        let signature = small(&client, &asset_url(&latest.tag_name, "updates.sig"), 64).await?;
-        let release = verified_release(
-            &manifest,
-            &signature,
-            &latest.tag_name,
-            platform,
-            PUBLIC_KEY,
-        )?;
+        let release = fetch_release(&client, &latest.tag_name, platform).await?;
         let notes = release_notes(latest.body.as_deref().unwrap_or_default());
         Ok(Some(Offer { release, notes }))
     })
@@ -266,6 +308,10 @@ fn verified_release(
         .iter()
         .map(|asset| asset.name.as_str())
         .collect();
+    let format = names
+        .first()
+        .map(|name| ArchiveFormat::for_asset(name))
+        .ok_or(Error::Invalid)?;
     if manifest
         .application
         .as_deref()
@@ -273,13 +319,13 @@ fn verified_release(
         || manifest.version != version
         || manifest.assets.len() != expected.len()
         || names.len() != expected.len()
-        || expected.iter().any(|platform| {
-            !names.contains(format!("iwe-{version}-{platform}-update.tar.gz").as_str())
-        })
+        || expected
+            .iter()
+            .any(|platform| !names.contains(format.asset_name(version, platform).as_str()))
     {
         return Err(Error::Invalid);
     }
-    let name = format!("iwe-{version}-{platform}-update.tar.gz");
+    let name = format.asset_name(version, platform);
     let mut assets = manifest
         .assets
         .into_iter()

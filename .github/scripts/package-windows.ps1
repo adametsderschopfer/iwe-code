@@ -50,11 +50,13 @@ try {
     if (-not (Test-Path $setup)) { throw 'Installer output is missing.' }
     if ($signed -and (Get-AuthenticodeSignature $setup).Status -ne 'Valid') { throw 'Invalid installer signature.' }
     $tar = Join-Path ([Environment]::SystemDirectory) 'tar.exe'
-    # The installed v1.6.8 helper extracts and launches a single file named iwe.exe.
+    & $tar -czf "$dist/qiwe-code-$version-$env:ASSET_PLATFORM-update.tar.gz" -C $stage qiwe.exe
+    if ($LASTEXITCODE -ne 0) { throw 'Update archive creation failed.' }
+    # Older helpers extract and launch a single file named iwe.exe.
     $update = New-Item -ItemType Directory -Path "$stage/update"
     Copy-Item "$stage/qiwe.exe" "$update/iwe.exe"
     & $tar -czf "$dist/iwe-$version-$env:ASSET_PLATFORM-update.tar.gz" -C $update.FullName iwe.exe
-    if ($LASTEXITCODE -ne 0) { throw 'Update archive creation failed.' }
+    if ($LASTEXITCODE -ne 0) { throw 'Compatibility update archive creation failed.' }
     Compress-Archive -Path "$stage/qiwe.exe", "$stage/iwe.exe", "$stage/README.md" -DestinationPath "$dist/qiwe-code-$version-$env:ASSET_PLATFORM.zip" -Force
     & "$PSScriptRoot/test-windows-installer.ps1" -Installer $setup
 } finally {

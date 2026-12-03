@@ -43,28 +43,34 @@ accepts HTTPS redirects only to GitHub API, release, and asset hosts. It never f
 credentials. Metadata reads have size limits and a 45-second combined deadline. Downloads have a
 five-minute deadline and a 512 MiB maximum.
 
-Each new release includes update archives for its enabled targets, `updates.json`, and its Ed25519
-signature `updates.sig`. Historical platform releases contain two update archives. The embedded
-public key verifies the manifest before version or package data becomes trusted. The signed manifest
-identifies each package's version, platform, byte size, and SHA-256 digest. The updater verifies
-package bytes before extraction and repeats verification immediately before installation. Archives
-may contain only regular files and directories beneath the expected application root. Extraction
-rejects links, path traversal, duplicate paths, excess entries, and oversized expanded content.
+Each new release includes `qiwe-code-…-update.tar.gz` archives for its enabled targets. The
+`qiwe-updates.json` manifest lists them. The `qiwe-updates.sig` file holds its Ed25519 signature.
+Older editors read the compatibility manifest and archives. The embedded public key verifies the
+manifest before version or package data becomes trusted. The signed manifest identifies each
+package's version, platform, byte size, and SHA-256 digest. The updater verifies package bytes
+before extraction and repeats verification immediately before installation. Archives may contain
+only regular files and directories beneath the expected application root. Extraction rejects links,
+path traversal, duplicate paths, excess entries, and oversized expanded content.
 
 ## Updating an existing installation to QIWE Code
 
 Version 1.6.8 checks `iwe-code/iwe-code` on GitHub. Keep GitHub's redirects for the release listing
 and downloads active. Reusing that repository name can remove those redirects. New installations
-check `qiwe-code/qiwe-code`. Both clients use the same update public key. Update archives retain
-their original `iwe-…-update.tar.gz` names and internal paths for installed clients.
+check `qiwe-code/qiwe-code`. Both clients use the same update public key. The compatibility manifest
+`updates.json` and its signature `updates.sig` list the old `iwe-…-update.tar.gz` names. These
+compatibility archives retain the original payload paths.
 
 The previous updater verifies the signed archive and installs QIWE Code in the existing location. On
-macOS it replaces the whole application bundle. The updated bundle includes both executable names.
-On Windows and Linux, the older updater replaces a single executable under its existing name. An
-updated standalone copy can therefore start as `iwe` or `iwe.exe` and display QIWE Code. Install the
-current distribution to add the `qiwe` command alongside the previous name. The editor reuses the
-existing workspace profile. If version 1.6.8 cannot refresh the package store, update the editor.
-QIWE Code loads the catalog from the renamed organization.
+macOS it replaces the whole application bundle. On launch, QIWE Code renames `IWE.app` or `IWE
+Code.app` to `QIWE Code.app` in the same folder. If that name already exists or the folder is
+read-only, the app starts from its existing location. Custom app names stay as you set them.
+
+On macOS, the editor moves the previous default workspace profile to `qiwe` after the update. The
+editor uses the existing profile if the profile is active or the destination already exists. An
+explicit data directory keeps its configured path. Windows and Linux keep existing profiles in
+place. A standalone executable on those platforms keeps its filename during an update. Install the
+current distribution to get the `qiwe` command. Update from version 1.6.8 to use the current package
+catalog.
 
 ## Installation and recovery
 

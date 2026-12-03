@@ -113,7 +113,7 @@ MiB incoming line limit.
 
 ## Project resolution and limits
 
-The server resolves the workspace metadata like the application: `IWE_DATA_DIR/workspace.json`, or
+The server resolves the workspace metadata like the application: `QIWE_DATA_DIR/workspace.json`, or
 the platform configuration directory. Set `QIWE_DATA_DIR` to serve a different workspace.
 
 The tools read projects from the workspace metadata. They reject paths outside the project

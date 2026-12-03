@@ -76,6 +76,14 @@ fn launch(i18n: &I18n) -> io::Result<Option<u8>> {
     let backends = priority(env::consts::OS)
         .ok_or_else(|| io::Error::new(io::ErrorKind::Unsupported, i18n.text(Key::UnsupportedOs)))?;
     let executable = env::current_exe()?;
+    #[cfg(target_os = "macos")]
+    let executable = {
+        let renamed = super::updates::rename_macos_bundle(&executable);
+        if renamed.is_some() || super::updates::restarted_after_update() {
+            super::paths::migrate_macos_profile();
+        }
+        renamed.unwrap_or(executable)
+    };
     let arguments: Vec<_> = env::args_os().skip(1).collect();
 
     try_backends(backends, |backend| {

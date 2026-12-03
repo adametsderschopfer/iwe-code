@@ -2,7 +2,7 @@
 //!
 //! Build it with `cargo build --release --example hello-module`, place the
 //! binary into `binaries/<target>/hello-module` next to a `manifest.json`
-//! file, compress the folder as a `.iwe-module` archive, and install it from
+//! file, compress the folder as a `.qiwe-module` archive, and install it from
 //! Settings → Modules. The module protocol uses one JSON document per line on
 //! stdin and stdout. See the module development guide on the website.
 

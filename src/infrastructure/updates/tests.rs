@@ -8,11 +8,23 @@ fn release_notes_extract_bullets_from_the_published_body() {
     assert!(release_notes("").is_empty());
 }
 
-fn signed(version: &str) -> (Vec<u8>, Vec<u8>, [u8; 32]) {
+fn signed(version: &str, format: ArchiveFormat) -> (Vec<u8>, Vec<u8>, [u8; 32]) {
     let key = SigningKey::from_bytes(&[42; 32]);
-    let assets: Vec<_> = ["macos-arm64", "macos-x64", "windows-x64", "windows-x86", "linux-x64", "linux-x86"].into_iter().map(|platform| serde_json::json!({
-        "name": format!("iwe-{version}-{platform}-update.tar.gz"), "size": 3, "sha256": "ab".repeat(32)
-    })).collect();
+    let assets: Vec<_> = [
+        "macos-arm64",
+        "macos-x64",
+        "windows-x64",
+        "windows-x86",
+        "linux-x64",
+        "linux-x86",
+    ]
+    .into_iter()
+    .map(|platform| {
+        serde_json::json!({
+            "name": format.asset_name(version, platform), "size": 3, "sha256": "ab".repeat(32)
+        })
+    })
+    .collect();
     let bytes =
         serde_json::to_vec(&serde_json::json!({ "version":version, "assets": assets })).unwrap();
     let signature = key.sign(&bytes).to_bytes().to_vec();
@@ -97,7 +109,7 @@ fn platform_manifests_accept_only_their_own_two_architectures() {
 
 #[test]
 fn manifest_authenticates_version_platform_and_package_before_acceptance() {
-    let (mut bytes, mut signature, key) = signed("0.1.11");
+    let (mut bytes, mut signature, key) = signed("0.1.11", ArchiveFormat::Legacy);
     let release = verified_release(&bytes, &signature, "v0.1.11", "linux-x64", &key).unwrap();
     assert_eq!(release.asset, "iwe-0.1.11-linux-x64-update.tar.gz");
     assert_eq!(release.version, "0.1.11");
@@ -108,6 +120,23 @@ fn manifest_authenticates_version_platform_and_package_before_acceptance() {
     signature[0] ^= 1;
     bytes[0] ^= 1;
     assert!(verified_release(&bytes, &signature, "0.1.11", "linux-x64", &key).is_err());
+}
+
+#[test]
+fn signed_qiwe_manifests_require_a_complete_set_of_current_archives() {
+    let (bytes, signature, key) = signed("1.6.10", ArchiveFormat::Current);
+    let release = verified_release(&bytes, &signature, "v1.6.10", "macos-arm64", &key).unwrap();
+    assert_eq!(release.asset, "qiwe-code-1.6.10-macos-arm64-update.tar.gz");
+
+    let mixed = std::str::from_utf8(&bytes)
+        .unwrap()
+        .replace("qiwe-code-1.6.10-windows-x64", "iwe-1.6.10-windows-x64");
+    let signature = SigningKey::from_bytes(&[42; 32])
+        .sign(mixed.as_bytes())
+        .to_bytes();
+    assert!(
+        verified_release(mixed.as_bytes(), &signature, "v1.6.10", "macos-arm64", &key).is_err()
+    );
 }
 
 #[test]
@@ -160,7 +189,7 @@ async fn metadata_reads_reject_oversized_and_failed_responses() {
 
 #[test]
 fn signed_updates_bind_the_qiwe_identity_and_keep_historical_manifests_readable() {
-    let (old, old_signature, public) = signed("2.0.0");
+    let (old, old_signature, public) = signed("2.0.0", ArchiveFormat::Legacy);
     assert!(verified_release(&old, &old_signature, "v2.0.0", "linux-x64", &public).is_ok());
     let signing = SigningKey::from_bytes(&[42; 32]);
     for (id, allowed) in [("qiwe-code", true), ("other-product", false)] {

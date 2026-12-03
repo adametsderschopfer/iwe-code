@@ -43,8 +43,8 @@ class PublishReleaseTests(unittest.TestCase):
         dist.mkdir()
         self.files = [
             *(f"qiwe-code-{VERSION}-{name}" for name in PACKAGES),
-            *(f"iwe-{VERSION}-{name}-update.tar.gz" for name in PLATFORMS),
-            "updates.json", "updates.sig",
+            *(f"{prefix}-{VERSION}-{name}-update.tar.gz" for prefix in ("qiwe-code", "iwe") for name in PLATFORMS),
+            "qiwe-updates.json", "qiwe-updates.sig", "updates.json", "updates.sig",
         ]
         for name in self.files:
             (dist / name).write_text("Fixture")
@@ -107,7 +107,7 @@ class PublishReleaseTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         args = self.calls.read_text().splitlines()
         self.assertEqual(args[:3], ["release", "create", f"macos-{TAG}"])
-        published = {name for name in self.files if "macos" in name or name.startswith("updates.")}
+        published = {name for name in self.files if "macos" in name or "updates." in name}
         self.assertEqual(
             set(args[3:args.index("--target")]),
             {f"dist/{name}" for name in [*published, "SHA256SUMS"]},
@@ -118,6 +118,11 @@ class PublishReleaseTests(unittest.TestCase):
         self.assertNotEqual(self.publish().returncode, 0)
         self.assertFalse(self.calls.exists())
         self.assertEqual(self.git("ls-remote", "--tags", "origin"), "")
+
+    def test_missing_current_update_archive_stops_publication(self):
+        (self.repo / "dist" / f"qiwe-code-{VERSION}-macos-arm64-update.tar.gz").unlink()
+        self.assertNotEqual(self.publish().returncode, 0)
+        self.assertFalse(self.calls.exists())
 
     def test_conflicting_remote_tag_stops_before_publication(self):
         self.git("tag", TAG, "HEAD^")

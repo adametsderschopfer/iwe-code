@@ -1,6 +1,9 @@
 //! Replace complete application bundles or standalone executables after shutdown.
 
-use super::{Error, MAX_PACKAGE, PUBLIC_KEY, Release, platform, read_bounded, verified_release};
+use super::{
+    ArchiveFormat, Error, MAX_PACKAGE, PUBLIC_KEY, Release, platform, read_bounded,
+    verified_release,
+};
 use flate2::read::GzDecoder;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -14,6 +17,14 @@ use std::{
     time::{Duration, Instant},
 };
 use tempfile::TempDir;
+
+const STAGE_PREFIX: &str = ".qiwe-update-";
+const LEGACY_STAGE_PREFIX: &str = ".iwe-update-";
+const CLEANUP_FLAG: &str = "--qiwe-update-cleanup";
+const LEGACY_CLEANUP_FLAG: &str = "--iwe-update-cleanup";
+const FAILED_MARKER: &str = "QIWE_UPDATE_FAILED";
+const LEGACY_FAILED_MARKER: &str = "IWE_UPDATE_FAILED";
+const MACOS_BUNDLE: &str = "QIWE Code.app";
 
 #[derive(Debug)]
 pub(crate) struct Prepared {
@@ -61,9 +72,24 @@ fn target_for(executable: &Path, macos: bool) -> Result<PathBuf, Error> {
     Ok(executable.to_owned())
 }
 
+#[cfg(target_os = "macos")]
+pub(crate) fn rename_macos_bundle(executable: &Path) -> Option<PathBuf> {
+    let resolved = executable.canonicalize().ok()?;
+    let bundle = target_for(&resolved, true).ok()?;
+    if !matches!(bundle.file_name()?.to_str()?, "IWE.app" | "IWE Code.app")
+        || resolved.file_name()? != "qiwe"
+        || !bundle.join("Contents/Info.plist").is_file()
+    {
+        return None;
+    }
+    let destination = bundle.with_file_name(MACOS_BUNDLE);
+    renamore::rename_exclusive(&bundle, &destination).ok()?;
+    Some(destination.join("Contents/MacOS/qiwe"))
+}
+
 pub(super) fn stage_directory(target: &Path) -> Result<TempDir, Error> {
     tempfile::Builder::new()
-        .prefix(".iwe-update-")
+        .prefix(STAGE_PREFIX)
         .tempdir_in(target.parent().ok_or(Error::Install)?)
         .map_err(|_| Error::Install)
 }
@@ -73,14 +99,15 @@ pub(super) fn prepare(
     target: PathBuf,
     release: Release,
 ) -> Result<Prepared, Error> {
-    let root = payload_root(platform()?);
+    let format = ArchiveFormat::for_asset(&release.asset);
+    let root = payload_root(platform()?, format);
     extract(
         &stage.path().join("package.tar.gz"),
         &stage.path().join("new"),
         root,
     )?;
     let source = stage.path().join("new").join(root);
-    validate_payload(&source, cfg!(target_os = "macos"))?;
+    validate_payload(&source, cfg!(target_os = "macos"), format)?;
     fs::write(stage.path().join("updates.json"), &release.manifest).map_err(|_| Error::Install)?;
     fs::write(stage.path().join("updates.sig"), &release.signature).map_err(|_| Error::Install)?;
     let plan = serde_json::to_vec(&Plan {
@@ -112,7 +139,7 @@ pub(crate) fn start_install(prepared: &Prepared) -> Result<(), Error> {
     .map_err(|_| Error::Install)?;
     let mut command = Command::new(helper);
     command
-        .arg("--iwe-install-update")
+        .arg("--qiwe-install-update")
         .arg(&prepared.directory)
         .env_remove("IWE_GRAPHICS_CHILD")
         .env_remove("WGPU_BACKEND")
@@ -184,7 +211,7 @@ pub(crate) fn startup() -> Option<ExitCode> {
             ExitCode::FAILURE
         });
     }
-    if (action == "--qiwe-update-cleanup" || action == "--iwe-update-cleanup")
+    if (action == CLEANUP_FLAG || action == LEGACY_CLEANUP_FLAG)
         && let Some(directory) = args.next().map(PathBuf::from)
     {
         // A restarted launcher and its renderer may both attempt this cleanup.
@@ -202,12 +229,29 @@ pub(crate) fn startup() -> Option<ExitCode> {
     None
 }
 
+pub(crate) fn restarted_after_update() -> bool {
+    match std::env::args_os()
+        .nth(1)
+        .as_deref()
+        .and_then(std::ffi::OsStr::to_str)
+    {
+        Some(CLEANUP_FLAG) => std::env::var_os(FAILED_MARKER).as_deref() == Some("0".as_ref()),
+        Some(LEGACY_CLEANUP_FLAG) => {
+            std::env::var_os(LEGACY_FAILED_MARKER).as_deref() == Some("0".as_ref())
+        }
+        _ => false,
+    }
+}
+
 fn valid_stage(directory: &Path, target: &Path) -> bool {
     directory.is_absolute()
         && directory.parent() == target.parent()
         && directory
             .file_name()
-            .is_some_and(|name| name.to_string_lossy().starts_with(".iwe-update-"))
+            .and_then(std::ffi::OsStr::to_str)
+            .is_some_and(|name| {
+                name.starts_with(STAGE_PREFIX) || name.starts_with(LEGACY_STAGE_PREFIX)
+            })
         && fs::symlink_metadata(directory)
             .is_ok_and(|metadata| metadata.is_dir() && !metadata.file_type().is_symlink())
 }
@@ -263,9 +307,11 @@ fn apply(directory: &Path, plan: &Plan, public_key: &[u8; 32]) -> Result<(), Err
     verify_package(&archive, &release)?;
     // Extract again after shutdown so modified staged files cannot bypass verification.
     let unpacked = directory.join("verified");
-    extract(&archive, &unpacked, payload_root(platform()?))?;
-    let source = unpacked.join(payload_root(platform()?));
-    validate_payload(&source, cfg!(target_os = "macos"))?;
+    let format = ArchiveFormat::for_asset(&release.asset);
+    let root = payload_root(platform()?, format);
+    extract(&archive, &unpacked, root)?;
+    let source = unpacked.join(root);
+    validate_payload(&source, cfg!(target_os = "macos"), format)?;
     if fs::symlink_metadata(&plan.target)
         .map_err(|_| Error::Install)?
         .file_type()
@@ -365,11 +411,11 @@ fn restart(target: &Path, directory: &Path, failed: bool) -> Result<(), Error> {
     };
     let mut command = Command::new(executable);
     command
-        .arg("--iwe-update-cleanup")
+        .arg(CLEANUP_FLAG)
         .arg(directory)
         .env_remove("IWE_GRAPHICS_CHILD")
         .env_remove("WGPU_BACKEND")
-        .env("IWE_UPDATE_FAILED", if failed { "1" } else { "0" })
+        .env(FAILED_MARKER, if failed { "1" } else { "0" })
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
@@ -377,19 +423,23 @@ fn restart(target: &Path, directory: &Path, failed: bool) -> Result<(), Error> {
     Ok(())
 }
 
-fn payload_root(platform: &str) -> &'static str {
-    if platform.starts_with("macos-") {
-        "IWE.app"
-    } else if platform.starts_with("windows-") {
-        "iwe.exe"
-    } else {
-        "iwe"
+fn payload_root(platform: &str, format: ArchiveFormat) -> &'static str {
+    match (platform.split_once('-').map(|(family, _)| family), format) {
+        (Some("macos"), ArchiveFormat::Current) => MACOS_BUNDLE,
+        (Some("macos"), ArchiveFormat::Legacy) => "IWE.app",
+        (Some("windows"), ArchiveFormat::Current) => "qiwe.exe",
+        (Some("windows"), ArchiveFormat::Legacy) => "iwe.exe",
+        (_, ArchiveFormat::Current) => "qiwe",
+        (_, ArchiveFormat::Legacy) => "iwe",
     }
 }
 
-fn validate_payload(source: &Path, macos: bool) -> Result<(), Error> {
+fn validate_payload(source: &Path, macos: bool, format: ArchiveFormat) -> Result<(), Error> {
     let executable = if macos {
-        source.join("Contents/MacOS/iwe")
+        source.join(match format {
+            ArchiveFormat::Current => "Contents/MacOS/qiwe",
+            ArchiveFormat::Legacy => "Contents/MacOS/iwe",
+        })
     } else {
         source.to_owned()
     };

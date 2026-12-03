@@ -55,15 +55,7 @@ pub(crate) fn repository_name(remote: &str) -> Option<String> {
 pub(crate) fn default_parent() -> PathBuf {
     let home = crate::infrastructure::paths::override_dir()
         .or_else(|| directories::UserDirs::new().map(|dirs| dirs.home_dir().to_owned()));
-    home.map(|root| {
-        let old = root.join("IWE Code");
-        if old.is_dir() {
-            old
-        } else {
-            root.join("QIWE Code")
-        }
-    })
-    .unwrap_or_default()
+    home.map(|root| root.join("QIWE Code")).unwrap_or_default()
 }
 
 pub(crate) async fn choose_parent(initial: PathBuf) -> Option<PathBuf> {

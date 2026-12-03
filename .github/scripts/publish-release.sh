@@ -22,7 +22,7 @@ if [[ "$RELEASE_TAG" == v* ]]; then
   platforms+=(windows-x64 windows-x86 linux-x64 linux-x86)
 fi
 for platform in "${platforms[@]}"; do
-  assets+=("dist/iwe-$version-$platform-update.tar.gz")
+  assets+=("dist/qiwe-code-$version-$platform-update.tar.gz" "dist/iwe-$version-$platform-update.tar.gz")
 done
 for asset in "${assets[@]}"; do
   test -s "$asset"
@@ -32,8 +32,10 @@ done
   sha256sum -- "${assets[@]#dist/}" > SHA256SUMS
 )
 python3 .github/scripts/release-notes.py --version "$version" --output dist/release-notes.md
-test -s dist/updates.json
-test -s dist/updates.sig
+manifests=(dist/qiwe-updates.json dist/qiwe-updates.sig dist/updates.json dist/updates.sig)
+for manifest in "${manifests[@]}"; do
+  test -s "$manifest"
+done
 release_sha=$(git rev-parse HEAD)
 tag_ref="refs/tags/$RELEASE_TAG"
 remote_refs=$(git ls-remote --tags origin "$tag_ref" "$tag_ref^{}")
@@ -47,5 +49,5 @@ if [[ -n "$tag_sha" && "$tag_sha" != "$release_sha" ]]; then
   exit 1
 fi
 # GitHub CLI stages the assets in a draft before publishing and creating the tag.
-gh release create "$RELEASE_TAG" "${assets[@]}" dist/SHA256SUMS dist/updates.json dist/updates.sig \
+gh release create "$RELEASE_TAG" "${assets[@]}" dist/SHA256SUMS "${manifests[@]}" \
   --target "$release_sha" --notes-file dist/release-notes.md --title "QIWE Code $version"

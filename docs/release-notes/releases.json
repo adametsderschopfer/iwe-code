@@ -4376,6 +4376,37 @@
         "sources": [
           "src/infrastructure/language_server/discovery.rs"
         ]
+      },
+      {
+        "id": "rename-macos-installation",
+        "category": "fixed",
+        "platforms": [
+          "macos"
+        ],
+        "text": {
+          "en": "Existing installations can now appear as QIWE Code.app in Finder after updating. The editor keeps your workspace and account settings.",
+          "ru": "После обновления приложение может переименоваться в QIWE Code.app в Finder. Редактор сохраняет рабочее пространство и настройки аккаунтов.",
+          "es": "Tras actualizar, la aplicación puede aparecer como QIWE Code.app en Finder. El editor conserva el espacio de trabajo y los ajustes de las cuentas."
+        },
+        "sources": [
+          "src/infrastructure/updates/install/mod.rs",
+          "src/infrastructure/paths.rs"
+        ]
+      },
+      {
+        "id": "qiwe-update-and-package-names",
+        "category": "maintenance",
+        "text": {
+          "en": "Update downloads, Debian package metadata, and the module example use the QIWE Code name. Older installations can still update.",
+          "ru": "Архивы обновлений, сведения о пакете Debian и пример модуля используют название QIWE Code. Старые установки по-прежнему получают обновления.",
+          "es": "Las descargas de actualización, los metadatos del paquete Debian y el ejemplo de módulo usan el nombre QIWE Code. Las instalaciones anteriores pueden actualizarse."
+        },
+        "sources": [
+          ".github/scripts/package-release.sh",
+          ".github/scripts/package-windows.ps1",
+          "assets/qiwe.copyright",
+          "examples/hello-module/main.rs"
+        ]
       }
     ]
   }

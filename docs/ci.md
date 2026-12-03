@@ -165,16 +165,16 @@ publication errors. Release builds validate the tag, release notes, and package 
 the prepared commit. Installer installation checks run when Windows packaging is enabled. All
 enabled builds and installers must succeed before publication.
 
-The publication job signs one update manifest. It verifies the installation packages and update
-archives for the enabled targets, then adds SHA256SUMS. Releases include all targets by default and
-use `vMAJOR.MINOR.PATCH`. Set `IWE_MACOS_ONLY` to `true` to publish a macOS-only release with
-`macos-vMAJOR.MINOR.PATCH`. This variable does not change Code Checks. GitHub CLI uploads the files
-to a draft. GitHub creates the tag on the prepared commit when it publishes that release. Configure
-`IWE_UPDATE_SIGNING_KEY` before publishing. See [application updates](updates.md#release-signing)
-for key handling. The version workflow and publication job can write to the repository. Build jobs
-have read-only access. Existing releases are not overwritten. If uploading fails, inspect the
-remaining draft before retrying publication. Main pushes cancel superseded branch checks. Manual
-version runs serialize their work.
+The publication job signs the current and compatibility update manifests. It verifies the
+installation packages and update archives for the enabled targets, then adds SHA256SUMS. Releases
+include all targets by default and use `vMAJOR.MINOR.PATCH`. Set `IWE_MACOS_ONLY` to `true` to
+publish a macOS-only release with `macos-vMAJOR.MINOR.PATCH`. This variable does not change Code
+Checks. GitHub CLI uploads the files to a draft. GitHub creates the tag on the prepared commit when
+it publishes that release. Configure `IWE_UPDATE_SIGNING_KEY` before publishing. See
+[application updates](updates.md#release-signing) for key handling. The version workflow and
+publication job can write to the repository. Build jobs have read-only access. Existing releases are
+not overwritten. If uploading fails, inspect the remaining draft before retrying publication. Main
+pushes cancel superseded branch checks. Manual version runs serialize their work.
 
 Set repository variables IWE_GITHUB_CLIENT_ID and IWE_GITLAB_CLIENT_ID to embed public OAuth Client
 IDs in release builds. These values are public identifiers, not secrets. Missing values leave
@@ -187,8 +187,8 @@ security repositories, and signature checks.
 
 ## Naming compatibility
 
-New installers use the `qiwe-code-` prefix. Published installers keep their original names. New
-packages provide the `qiwe` command and the previous `iwe` command. The macOS bundle identifier and
-existing workspace paths remain unchanged. Update archives retain the `iwe-` prefix and their
-previous payload roots, including `IWE.app`. Existing updater versions require those names. The
-GitHub repository redirect preserves their previous update URLs.
+New installers and update archives use the `qiwe-code-` prefix. Packages provide the `qiwe` command
+and the previous `iwe` command. The macOS bundle keeps its identifier so existing associations work.
+The archive named in `qiwe-updates.json` uses the current payload root. The compatibility archive
+keeps the `iwe-` prefix and previous payload root, including `IWE.app`. Existing updater versions
+require those names. The GitHub repository redirect preserves their previous update URLs.

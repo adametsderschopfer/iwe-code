@@ -154,13 +154,13 @@ and stdout. The protocol version is `api: 1`. See [ADR 0002](adr/0002-external-m
 decision record. The [module development guide](https://qiwe-code.ru/docs/module-development/)
 documents the protocol and package format.
 
-A package is a gzipped tar archive with the `.qiwe-module` or `.iwe-module` extension. It contains
-`manifest.json`, a `manifest.sig` signature, one executable per platform under `binaries/<target>/`,
-and optional `assets`. The manifest declares the identifier, localized name and description,
-semantic version, protocol version, minimum application version, entry names, permissions, panel
-placement, and a SHA-256 digest per packaged file. The signature covers the manifest bytes and,
-through the digests, every packaged file. Package files are limited to 128 MiB. Updates must
-increase the module version.
+A package is a gzipped tar archive. Use `.qiwe-module` for new packages. The editor accepts existing
+`.iwe-module` packages. Each archive contains `manifest.json`, a `manifest.sig` signature, one
+executable per platform under `binaries/<target>/`, and optional `assets`. The manifest declares the
+identifier, localized name and description, semantic version, protocol version, minimum application
+version, entry names, permissions, panel placement, and a SHA-256 digest per packaged file. The
+signature covers the manifest bytes and, through the digests, every packaged file. Package files are
+limited to 128 MiB. Updates must increase the module version.
 
 QIWE Code 1.6.8 trusts the current and previous Ed25519 package signing keys. The editor verifies
 the signature before installation and checks every staged file against its digest. Earlier editors

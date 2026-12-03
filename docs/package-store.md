@@ -63,7 +63,6 @@ project detection, and language server configuration. See the
 
 ## Package names and compatibility
 
-The editor opens both `.qiwe-module` and `.iwe-module` files. Language packages support
-`.qiwe-language` and `.iwe-language`. The public v1 catalog keeps `.iwe-module` and `.iwe-language`
-release URLs so older editors can read the complete catalog. Existing signatures, package IDs, and
-dependency versions still identify the same packages.
+Publish new modules as `.qiwe-module` and language packages as `.qiwe-language`. The public catalog
+uses these extensions. The editor still opens previously published `.iwe-module` and `.iwe-language`
+files. Existing signatures, package IDs, and dependency versions still identify the same packages.

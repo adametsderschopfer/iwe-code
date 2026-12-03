@@ -11,6 +11,8 @@ use std::{
     time::{Duration, SystemTime},
 };
 
+pub(super) use crate::infrastructure::updates::restarted_after_update;
+
 const CHECK_INTERVAL: Duration = Duration::from_secs(60 * 60);
 const RETRY_INTERVAL: Duration = Duration::from_secs(15 * 60);
 
@@ -263,11 +265,6 @@ impl App {
             |error| Message::Update(Event::InstallFailed(error)),
         )
     }
-}
-
-pub(super) fn restarted_after_update() -> bool {
-    std::env::args_os().nth(1).as_deref() == Some("--iwe-update-cleanup".as_ref())
-        && std::env::var_os("IWE_UPDATE_FAILED").as_deref() == Some("0".as_ref())
 }
 
 #[derive(serde::Deserialize)]

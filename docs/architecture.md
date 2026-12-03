@@ -448,7 +448,7 @@ The local image reader decodes raster images and renders SVG files on bounded ba
 Tab identifiers and project generations protect image results. The host releases image handles when
 it stashes a project.
 
-External modules install from local `.iwe-module` packages without recompilation. Each module runs
+External modules install from local `.qiwe-module` packages without recompilation. Each module runs
 as a separate process and speaks a line-delimited JSON protocol (`api: 1`) over stdin and stdout.
 `domain/modules.rs` defines the manifest, permissions, placements, and the declarative widget tree.
 `infrastructure/modules/` reads packages, installs versions under the application data directory,

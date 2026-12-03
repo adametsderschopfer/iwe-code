@@ -34,6 +34,40 @@ pub(super) fn data_dir() -> Option<PathBuf> {
     override_dir().or_else(|| project_dirs().map(|dirs| dirs.data_local_dir().to_owned()))
 }
 
+#[cfg(target_os = "macos")]
+pub(super) fn migrate_macos_profile() {
+    if override_dir().is_some() {
+        return;
+    }
+    if let Some(current) = ProjectDirs::from("", "", "qiwe")
+        && let Some(old) = ProjectDirs::from("", "", "iwe")
+        && current.config_dir() == current.data_local_dir()
+        && old.config_dir() == old.data_local_dir()
+    {
+        migrate_profile(old.config_dir(), current.config_dir());
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn migrate_profile(old: &Path, current: &Path) {
+    use std::{fs, io::ErrorKind, os::unix::net::UnixStream};
+
+    if !fs::symlink_metadata(old).is_ok_and(|entry| entry.is_dir())
+        || !select_legacy([current, current], [old, old])
+    {
+        return;
+    }
+    if let Err(error) = UnixStream::connect(old.join("external.sock"))
+        && matches!(
+            error.kind(),
+            ErrorKind::NotFound | ErrorKind::ConnectionRefused
+        )
+    {
+        // Preserve both profiles if the destination exists or another launch creates it.
+        let _ = renamore::rename_exclusive(old, current);
+    }
+}
+
 #[cfg(test)]
 pub(crate) fn render_dir() -> Option<std::ffi::OsString> {
     std::env::var_os("QIWE_RENDER_DIR").or_else(|| std::env::var_os("IWE_RENDER_DIR"))

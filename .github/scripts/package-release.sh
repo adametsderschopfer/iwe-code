@@ -7,7 +7,8 @@ output=$(cd dist && pwd)
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 name="qiwe-code-${RELEASE_VERSION}-${ASSET_PLATFORM}"
-update="iwe-${RELEASE_VERSION}-${ASSET_PLATFORM}-update.tar.gz"
+update="$name-update.tar.gz"
+compatibility_update="iwe-${RELEASE_VERSION}-${ASSET_PLATFORM}-update.tar.gz"
 binary="target/$BUILD_TARGET/release/qiwe"
 
 # Build the Debian package from a staged control tree.
@@ -27,7 +28,7 @@ package_linux_deb() {
   install -Dm644 assets/icon-256.png "$tree/usr/share/icons/hicolor/256x256/apps/qiwe.png"
   ln -s qiwe.png "$tree/usr/share/icons/hicolor/256x256/apps/iwe.png"
   install -Dm644 README.md "$tree/usr/share/doc/qiwe-code/README.md"
-  install -Dm644 assets/iwe.copyright "$tree/usr/share/doc/qiwe-code/copyright"
+  install -Dm644 assets/qiwe.copyright "$tree/usr/share/doc/qiwe-code/copyright"
   install -Dm755 /dev/null "$tree/DEBIAN/postinst"
   cat > "$tree/DEBIAN/postinst" <<'POSTINST'
 #!/bin/sh
@@ -93,7 +94,7 @@ package_linux_appimage() {
 
 case "$RUNNER_OS" in
   macOS)
-    bundle="$stage/IWE.app/Contents"
+    bundle="$stage/QIWE Code.app/Contents"
     mkdir -p "$bundle/MacOS" "$bundle/Resources"
     cp assets/icon.icns "$bundle/Resources/icon.icns"
     cp "$binary" "$bundle/MacOS/qiwe"
@@ -133,8 +134,10 @@ case "$RUNNER_OS" in
 </dict></plist>
 PLIST
     plutil -lint "$bundle/Info.plist"
-    bash "$(dirname "$0")/sign-macos.sh" "$stage/IWE.app"
-    COPYFILE_DISABLE=1 tar -czf "$output/$update" -C "$stage" IWE.app
+    bash "$(dirname "$0")/sign-macos.sh" "$stage/QIWE Code.app"
+    COPYFILE_DISABLE=1 tar -czf "$output/$update" -C "$stage" "QIWE Code.app"
+    mv "$stage/QIWE Code.app" "$stage/IWE.app"
+    COPYFILE_DISABLE=1 tar -czf "$output/$compatibility_update" -C "$stage" IWE.app
     mv "$stage/IWE.app" "$stage/QIWE Code.app"
     ln -s /Applications "$stage/Applications"
     hdiutil create -volname "QIWE Code" -srcfolder "$stage" -ov -format UDZO "$output/$name.dmg"
@@ -158,10 +161,11 @@ PLIST
     cp assets/qiwe.desktop "$stage/qiwe.desktop"
     cp assets/iwe.desktop "$stage/iwe.desktop"
     cp assets/icon.png "$stage/qiwe.png"
-    # Released updaters accept exactly one regular file named iwe.
+    tar -czf "$output/$update" -C "$stage" qiwe
+    # Older updaters accept exactly one regular file named iwe.
     mkdir "$stage/update"
     ln "$stage/qiwe" "$stage/update/iwe"
-    tar -czf "$output/$update" -C "$stage/update" iwe
+    tar -czf "$output/$compatibility_update" -C "$stage/update" iwe
     ln -s qiwe "$stage/iwe"
     ln -s qiwe.png "$stage/iwe.png"
     COPYFILE_DISABLE=1 tar -czf "$output/$name.tar.gz" -C "$stage" qiwe iwe README.md qiwe.desktop iwe.desktop qiwe.png iwe.png

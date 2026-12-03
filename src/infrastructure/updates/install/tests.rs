@@ -99,6 +99,38 @@ fn macos_updates_require_a_complete_bundle_and_staging_stays_beside_installation
     assert!(!valid_stage(temp.path(), &target));
 }
 
+#[cfg(target_os = "macos")]
+#[test]
+fn startup_renames_previous_macos_bundles_and_preserves_existing_destinations() {
+    for name in ["IWE.app", "IWE Code.app", "My Editor.app"] {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().canonicalize().unwrap();
+        let old = root.join(name);
+        let executable = old.join("Contents/MacOS/qiwe");
+        fs::create_dir_all(executable.parent().unwrap()).unwrap();
+        fs::write(&executable, b"binary").unwrap();
+        fs::write(old.join("Contents/Info.plist"), b"plist").unwrap();
+        let destination = root.join(MACOS_BUNDLE);
+        if name == "My Editor.app" {
+            assert_eq!(rename_macos_bundle(&executable), None);
+            assert!(old.is_dir());
+            continue;
+        }
+        fs::create_dir(&destination).unwrap();
+        fs::write(destination.join("keep"), b"existing application").unwrap();
+        assert_eq!(rename_macos_bundle(&executable), None);
+        assert_eq!(
+            fs::read(destination.join("keep")).unwrap(),
+            b"existing application"
+        );
+        fs::remove_dir_all(&destination).unwrap();
+        let renamed = rename_macos_bundle(&executable).unwrap();
+        assert_eq!(renamed, destination.join("Contents/MacOS/qiwe"));
+        assert_eq!(fs::read(renamed).unwrap(), b"binary");
+        assert!(!old.exists());
+    }
+}
+
 #[test]
 fn package_hash_checks_detect_tampering_before_replacement() {
     let temp = tempfile::tempdir().unwrap();
@@ -289,11 +321,11 @@ fn confirmed_install_exits_with_blocked_workers_and_restarts_the_verified_payloa
     let file = File::create(&archive_path).unwrap();
     let encoder = flate2::write::GzEncoder::new(file, flate2::Compression::default());
     let mut archive = tar::Builder::new(encoder);
-    let payload = payload_root(platform().unwrap());
+    let payload = payload_root(platform().unwrap(), ArchiveFormat::Current);
     // Publish the restart marker only after the subprocess finishes writing it.
     let script = b"#!/bin/sh\nprintf new > \"$IWE_TEST_RESTARTED.tmp\" && mv \"$IWE_TEST_RESTARTED.tmp\" \"$IWE_TEST_RESTARTED\"\n";
     let path = if cfg!(target_os = "macos") {
-        format!("{payload}/Contents/MacOS/iwe")
+        format!("{payload}/Contents/MacOS/qiwe")
     } else {
         payload.to_owned()
     };
@@ -322,7 +354,7 @@ fn confirmed_install_exits_with_blocked_workers_and_restarts_the_verified_payloa
     };
     let manifest = serde_json::to_vec(&serde_json::json!({
         "version": "99.0.0", "assets": platforms.map(|platform| serde_json::json!({
-            "name": format!("iwe-99.0.0-{platform}-update.tar.gz"),
+            "name": ArchiveFormat::Current.asset_name("99.0.0", platform),
             "size": package.len(), "sha256": format!("{:x}", Sha256::digest(&package))
         }))
     }))
@@ -377,7 +409,12 @@ fn confirmed_install_exits_with_blocked_workers_and_restarts_the_verified_payloa
         std::thread::sleep(Duration::from_millis(25));
     }
     assert_eq!(fs::read(&restarted).unwrap(), b"new");
-    assert_eq!(fs::read(&executable).unwrap(), script);
+    let installed = if cfg!(target_os = "macos") {
+        target.join("Contents/MacOS/qiwe")
+    } else {
+        executable.clone()
+    };
+    assert_eq!(fs::read(installed).unwrap(), script);
     let previous = if cfg!(target_os = "macos") {
         stage.path().join("previous/Contents/MacOS/iwe")
     } else {
