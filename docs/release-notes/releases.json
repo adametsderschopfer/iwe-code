@@ -4411,7 +4411,7 @@
     ]
   },
   {
-    "version": "unreleased",
+    "version": "1.6.11",
     "status": "prepared",
     "publishedAt": null,
     "tags": [],
@@ -4592,5 +4592,13 @@
         ]
       }
     ]
+  },
+  {
+    "version": "unreleased",
+    "status": "prepared",
+    "publishedAt": null,
+    "tags": [],
+    "source": null,
+    "items": []
   }
 ]
