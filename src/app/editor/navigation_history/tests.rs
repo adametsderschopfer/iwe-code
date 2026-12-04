@@ -2002,6 +2002,10 @@ async fn dependency_panel_follows_resolved_cargo_source_and_returns_to_its_calle
     let mut ui =
         iced_test::Simulator::with_size(iced::Settings::default(), (1080., 720.), app.view());
     assert!(ui.find("demo → badges").is_ok());
+    assert!(
+        ui.find(app.i18n.text(crate::i18n::Key::DependencyNoFeatures))
+            .is_ok()
+    );
     ui.click(app.i18n.text(crate::i18n::Key::DependencyLock))
         .unwrap();
     let open = ui
@@ -2030,6 +2034,49 @@ async fn dependency_panel_follows_resolved_cargo_source_and_returns_to_its_calle
         .find(|m| matches!(m, Message::Dependencies(Dependencies::Open(_))))
         .unwrap();
     let task = app.update(action);
+    finish_reads(&mut app, task).await;
+    assert_eq!(
+        app.preview().path.as_ref(),
+        Some(&root.join("badges/src/lib.rs"))
+    );
+    let option = crate::domain::language::build_options::BuildOption::CargoFeatures;
+    let _ = app.update(Message::EditProjectBuildOption(
+        option,
+        "badges/accent".into(),
+    ));
+    let task = app.update(Message::ApplyProjectBuildOption(option));
+    finish_reads(&mut app, task).await;
+    let graph = app.dependencies.graph.as_ref().unwrap();
+    let id = graph
+        .packages
+        .iter()
+        .find(|(_, p)| p.name == "badges")
+        .unwrap()
+        .0
+        .clone();
+    let _ = app.update(Message::Dependencies(Dependencies::Select(id.clone())));
+    let pkg = &app.dependencies.graph.as_ref().unwrap().packages[&id];
+    assert_eq!(pkg.active_features.as_ref().unwrap(), &["accent"]);
+    let lib = pkg
+        .build_targets
+        .iter()
+        .find(|entry| entry.kind == "lib")
+        .unwrap();
+    let mut args = crate::i18n::FluentArgs::new();
+    args.set("kind", lib.kind.as_str());
+    args.set("name", lib.name.as_str());
+    args.set("edition", lib.edition.as_str());
+    let target_label = app
+        .i18n
+        .format(crate::i18n::Key::DependencyCargoTarget, &args);
+    let mut ui =
+        iced_test::Simulator::with_size(iced::Settings::default(), (1080., 720.), app.view());
+    ui.click(target_label).unwrap();
+    let open = ui
+        .into_messages()
+        .find(|m| matches!(m, Message::Dependencies(Dependencies::Open(_))))
+        .unwrap();
+    let task = app.update(open);
     finish_reads(&mut app, task).await;
     assert_eq!(
         app.preview().path.as_ref(),

@@ -368,6 +368,42 @@ pub(super) fn view(app: &App) -> Element<'_, Message> {
     if package.archive.is_some() && package.source.is_none() {
         content = content.push(action(t(Key::DependencySource), Event::Archive(id.clone())));
     }
+    if let Some(features) = &package.active_features {
+        if features.is_empty() {
+            content = content.push(caption(t(Key::DependencyNoFeatures)));
+        } else {
+            let mut args = crate::i18n::FluentArgs::new();
+            args.set("features", features.join(", "));
+            content = content.push(caption(app.i18n.format(Key::DependencyFeatures, &args)));
+        }
+    }
+    if !package.build_targets.is_empty() {
+        content = content.push(caption(t(Key::DependencyTargets)));
+    }
+    for (index, target) in package.build_targets.iter().enumerate() {
+        let mut args = crate::i18n::FluentArgs::new();
+        args.set("kind", target.kind.as_str());
+        args.set("name", target.name.as_str());
+        args.set("edition", target.edition.as_str());
+        let label = app.i18n.format(Key::DependencyCargoTarget, &args);
+        content = content.push(action_at(
+            label,
+            Event::Open(Target {
+                path: target.source.clone(),
+                line: 0,
+                character: 0,
+            }),
+            &format!("target-{index}"),
+        ));
+        if let Some(required) = &target.requires
+            && !required.is_empty()
+        {
+            args.set("features", required.join(", "));
+            content = content.push(caption(
+                app.i18n.format(Key::DependencyRequiredFeatures, &args),
+            ));
+        }
+    }
     for (indirect, label) in [
         (false, Key::DependencyDirect),
         (true, Key::DependencyIndirect),

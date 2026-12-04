@@ -226,6 +226,16 @@ impl App {
         let cancel = state.cancel.clone();
         let packs = Arc::clone(packs);
         let configured = self.workspace.preferences.language_servers.clone();
+        let features = self
+            .workspace
+            .preferences
+            .build_selections
+            .get(&root)
+            .and_then(|s| {
+                s.get(&crate::domain::language::build_options::BuildOption::CargoFeatures)
+            })
+            .cloned()
+            .unwrap_or_default();
         let selected = file.clone();
         Task::batch([
             task,
@@ -233,7 +243,7 @@ impl App {
                 async move {
                     tokio::select! {
                         () = cancel.cancelled() => Ok(None),
-                        graph = dependencies::read(&root,&file,&packs,cache,&configured) => graph,
+                        graph = dependencies::read(&root,&file,&packs,cache,&configured,&features) => graph,
                     }
                 },
                 move |result| {

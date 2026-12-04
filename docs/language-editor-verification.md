@@ -35,8 +35,8 @@ behavior. The installed IDE versions appear above.
 | Run one test · essential                     | Select an assertion or a named case in the five test projects.                            | Run only the chosen test. Change it, rerun, and open the failure.         | Cargo, Go, PHPUnit, Vitest, and Node.js editor checks pass. Each fixture includes a separate failing test.                         |
 | Inspect running code · essential             | Select a line inside `label` in each debugger fixture.                                    | Stop at the original source, inspect the stack, and watch a value change. | The macOS editor checks pass for all five languages. Linux also exercised JavaScript, TypeScript, and PHP.                         |
 
-An entry covers the specified operation on the specified project. The call hierarchy checks appear
-below. Advanced refactorings and framework projects still need separate checks.
+The sections below cover call hierarchies, React component extraction, declaration moves, and
+framework navigation.
 
 ### Acceptance projects
 
@@ -54,9 +54,8 @@ editor timings in a small project and a monorepo. The macOS store installed 33 l
 language packages in a clean profile. Project-level activation and restart checks passed for each
 package.
 
-Pest and PHPUnit checks cover the selected test and named data sets. Native Windows verification and
-additional language-specific checks remain open. Publishing the editor and packages requires
-separate checks against the public release artifacts.
+Pest and PHPUnit checks cover the selected test and named data sets. The desktop platform section
+records operating system checks. Release verification uses the public editor and package downloads.
 
 ### Read inferred types and parameter names
 
@@ -505,6 +504,15 @@ finishes its first index.
 
 ### Dependency navigation
 
+The Cargo reader test creates a workspace with seven target kinds. It compares each displayed entry
+point with the source path reported by Cargo. A feature-gated example stays visible with either
+feature selection. The macOS editor check changes the project's Cargo features while browsing a
+dependency. It verifies the active feature and opens the library from its localized target button.
+
+```sh
+cargo test --locked --bin qiwe dependency_panel_follows_resolved_cargo_source -- --ignored
+```
+
 The macOS editor test invokes **Show package for symbol** with the cursor on each import. It clicks
 **Open source** and uses Back to restore the caller's file and exact cursor. Each row uses the real
 language server and project reader.
@@ -798,10 +806,10 @@ The Rust run uses the standard input and output of the
 
 ### Build and run the selected configuration
 
-On macOS, the four installed language packages built and ran five projects from their source menus.
-Each project used a working folder containing a space, one argument containing a space, and an
-environment variable. Each program read a file relative to its working folder. QIWE masked the
-configured environment value in captured output.
+On macOS and Linux, the four installed language packages built and ran five projects from their
+source menus. Each project used a working folder containing a space, one argument containing a
+space, and an environment variable. Each program read a file relative to its working folder. QIWE
+masked the configured environment value in captured output.
 
 | Project    | Build result                                    | Run result                                              |
 | ---------- | ----------------------------------------------- | ------------------------------------------------------- |

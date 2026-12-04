@@ -55,10 +55,16 @@ async fn signed_profiles_build_and_run_each_language_with_saved_arguments_workin
             "rust" => {
                 fs::create_dir(directory.join("src")).unwrap();
                 fs::write(directory.join("Cargo.toml"), "[package]\nname='demo'\nversion='0.1.0'\nedition='2021'\n[features]\nlabels=[]\n").unwrap();
+                let mut output = PathBuf::from("target");
+                if let Some(target) = std::env::var_os("CARGO_BUILD_TARGET") {
+                    output.push(Path::new(&target).file_stem().unwrap());
+                }
+                output.push("debug");
+                output.push(format!("demo{}", std::env::consts::EXE_SUFFIX));
                 (
                     "lldb",
                     "src/main.rs",
-                    format!("target/debug/demo{}", std::env::consts::EXE_SUFFIX),
+                    output.to_str().unwrap().to_owned(),
                     "#[cfg(not(feature=\"labels\"))] compile_error!(\"activate project feature\");\nfn main(){println!(\"run:{}:{}:{}\",std::env::args().nth(1).unwrap(),std::fs::read_to_string(\"marker\").unwrap(),std::env::var(\"DEMO_SECRET\").unwrap());}",
                     None,
                 )

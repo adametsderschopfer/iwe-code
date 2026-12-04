@@ -4947,9 +4947,9 @@
         "id": "cargo-targets-at-cursor",
         "category": "added",
         "text": {
-          "en": "Run a selected Rust documentation test or Cargo example with the project’s features.",
-          "ru": "Запускайте выбранный тест из документации Rust или пример Cargo с возможностями сборки вашего проекта.",
-          "es": "Ejecuta una prueba de documentación de Rust o un ejemplo Cargo con las características del proyecto."
+          "en": "Open Cargo targets from Dependencies to see their source. Inspect active features and run a documentation test or example.",
+          "ru": "Открывайте исходники целей Cargo в панели зависимостей. Проверяйте активные возможности сборки и запускайте отдельные примеры и тесты из документации.",
+          "es": "Abre el código de los objetivos Cargo desde Dependencias. Consulta las características activas y ejecuta ejemplos o pruebas de documentación."
         },
         "sources": [
           "docs/language-servers.md",

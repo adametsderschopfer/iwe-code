@@ -430,6 +430,21 @@ dependency-more = Show more packages
 dependency-manifest = Open manifest
 dependency-lock = Open locked version
 dependency-source = Open source
+dependency-targets = Build targets
+dependency-features = Active features · { $features }
+dependency-no-features = No active features
+dependency-required-features = Required features · { $features }
+dependency-cargo-target =
+    { $kind ->
+        [lib] Library
+        [bin] Binary
+        [example] Example
+        [test] Integration test
+        [bench] Benchmark
+        [proc-macro] Procedural macro
+        [custom-build] Build script
+       *[other] { $kind }
+    } · { $name } · Rust { $edition }
 dependency-workspace = Workspace member
 dependency-local = Local package
 dependency-registry = Registry package

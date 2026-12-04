@@ -430,6 +430,21 @@ dependency-more = Mostrar más paquetes
 dependency-manifest = Abrir el manifiesto
 dependency-lock = Abrir la versión fijada
 dependency-source = Abrir el código fuente
+dependency-targets = Objetivos de compilación
+dependency-features = Características activas · { $features }
+dependency-no-features = Sin características activas
+dependency-required-features = Características necesarias · { $features }
+dependency-cargo-target =
+    { $kind ->
+        [lib] Biblioteca
+        [bin] Ejecutable
+        [example] Ejemplo
+        [test] Prueba de integración
+        [bench] Prueba de rendimiento
+        [proc-macro] Macro procedimental
+        [custom-build] Script de compilación
+       *[other] { $kind }
+    } · { $name } · Rust { $edition }
 dependency-workspace = Miembro del espacio de trabajo
 dependency-local = Paquete local
 dependency-registry = Paquete del registro

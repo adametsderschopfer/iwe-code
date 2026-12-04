@@ -30,6 +30,12 @@ project containing the function. [PHPantom](https://github.com/PHPantom-dev/phpa
 
 ## Project dependencies
 
+Select a Cargo package to see its build targets. Select a target to open its source file. The list
+distinguishes libraries, binaries, examples, integration tests, benchmarks, procedural macros, and
+build scripts. Each target shows its Rust edition and required features. Resolved packages show
+their active features. Change **Cargo features** in the project's language server settings to
+refresh the selection.
+
 Open **Dependencies** from the file sidebar. The shortcut is Command+Option+Shift+D on macOS and
 Ctrl+Alt+Shift+D on Windows and Linux. Choose a workspace member to see its direct dependencies.
 Select a package to inspect its version, consumers, and a path from the selected member. Use the

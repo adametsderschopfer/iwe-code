@@ -32,9 +32,22 @@ pub(crate) struct Package {
     #[serde(default, rename = "sourceRoots")]
     pub source_roots: Vec<PathBuf>,
     pub source: Option<PathBuf>,
+    #[serde(default, rename = "buildTargets")]
+    pub build_targets: Vec<BuildTarget>,
+    #[serde(rename = "activeFeatures")]
+    pub active_features: Option<Vec<String>>,
     pub archive: Option<Archive>,
     pub locked: Option<Target>,
     pub dependencies: Vec<Edge>,
+}
+
+#[derive(Debug, Deserialize)]
+pub(crate) struct BuildTarget {
+    pub name: String,
+    pub kind: String,
+    pub source: PathBuf,
+    pub edition: String,
+    pub requires: Option<Vec<String>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -134,6 +147,11 @@ impl Graph {
                             && a.checksum.bytes().all(|b| b.is_ascii_hexdigit())
                     })
                     && p.source_roots.iter().all(|p| p.is_absolute())
+                    && p.build_targets.iter().all(|target| {
+                        target.source.is_absolute()
+                            && !target.name.is_empty()
+                            && !target.kind.is_empty()
+                    })
                     && p.dependencies
                         .iter()
                         .all(|edge| graph.packages.contains_key(&edge.package))

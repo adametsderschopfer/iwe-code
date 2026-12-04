@@ -18,6 +18,7 @@ pub(crate) struct Reader {
     directory: PathBuf,
     executable: PathBuf,
     adapter: String,
+    features: String,
     server_package: Option<PathBuf>,
 }
 
@@ -33,6 +34,7 @@ pub(crate) async fn read(
     packs: &[Installed],
     cached: Option<Model>,
     configured: &std::collections::BTreeMap<String, String>,
+    features: &[String],
 ) -> Result<Option<Model>, Failure> {
     let start = if file == root {
         root
@@ -97,6 +99,11 @@ pub(crate) async fn read(
                             directory: directory.to_owned(),
                             executable: pack.executable.clone(),
                             adapter: (*adapter).to_owned(),
+                            features: if *adapter == "cargo" {
+                                features.join(",")
+                            } else {
+                                String::new()
+                            },
                             server_package,
                         });
                         break 'search;
@@ -122,9 +129,13 @@ pub(crate) async fn read(
         .and_then(Path::to_str)
         .unwrap_or("");
     let cache = source_cache();
+    let mut args = vec!["--project-model", reader.adapter.as_str()];
+    if !reader.features.is_empty() {
+        args.push(&reader.features);
+    }
     let bytes = process::run_with_output_limit(
         reader.executable.to_str().ok_or(Failure::Read)?,
-        &["--project-model", &reader.adapter],
+        &args,
         Some(&reader.directory),
         Duration::from_secs(30),
         &[

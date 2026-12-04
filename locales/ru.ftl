@@ -431,6 +431,21 @@ dependency-more = Показать ещё пакеты
 dependency-manifest = Открыть манифест
 dependency-lock = Открыть зафиксированную версию
 dependency-source = Открыть исходник
+dependency-targets = Цели сборки
+dependency-features = Активные возможности · { $features }
+dependency-no-features = Активных возможностей нет
+dependency-required-features = Требуемые возможности · { $features }
+dependency-cargo-target =
+    { $kind ->
+        [lib] Библиотека
+        [bin] Программа
+        [example] Пример
+        [test] Интеграционный тест
+        [bench] Тест производительности
+        [proc-macro] Процедурный макрос
+        [custom-build] Сценарий сборки
+       *[other] { $kind }
+    } · { $name } · Rust { $edition }
 dependency-workspace = Пакет рабочего пространства
 dependency-local = Локальный пакет
 dependency-registry = Пакет из реестра
