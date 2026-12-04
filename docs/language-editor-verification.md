@@ -901,8 +901,14 @@ cargo test --locked --bin qiwe go_workspace_navigation_subtest_debugger_and_buil
 
 The macOS host ran the editor and the source-level debugger scenarios listed below. A Debian 12
 x86_64 guest ran the Linux editor under Xvfb using the Vulkan backend. It opened `src/main.rs` and
-displayed the Rust source. The host also built the Windows x64 GNU executable. This cross-build
-covers compilation and linking. A native Windows session still needs a separate check.
+displayed the Rust source. The Windows x86 and x64 jobs installed the editor, opened its native
+window, and verified a second launch. Both jobs passed the debugger path regression tests.
+[Installer and unit checks](https://github.com/qiwe-code/qiwe-code/actions/runs/47424852186)
+
+Native Windows and Linux runners exercised definition shortcuts, the language server scenarios, and
+project build and run actions using installed packages. These checks included conditional Node.js
+exports, Rust traits, Go method sets, and PHPDoc declarations.
+[Editor scenarios](https://github.com/qiwe-code/qiwe-code-packages/actions/runs/47424885504)
 
 The Linux guest used x86 emulation on an ARM host. Cargo and Go ran the selected tests and opened
 their failure locations. JavaScript, source-mapped TypeScript, and PHP stopped on their source

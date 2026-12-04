@@ -4595,10 +4595,10 @@
   },
   {
     "version": "1.7.0",
-    "status": "prepared",
-    "publishedAt": null,
-    "tags": [],
-    "source": null,
+    "status": "released",
+    "publishedAt": "2026-12-04T22:15:14Z",
+    "tags": ["v1.7.0"],
+    "source": "7e1d50e81b1ac77dd46a3f93c90a12034200aeb9",
     "items": [
       {
         "id": "workspace-edit-source-preview",
