@@ -370,45 +370,124 @@ fn code_and_terminal_each_offer_a_font_family_select() {
 }
 
 #[test]
+fn settings_moves_spaces_and_its_toggle_to_the_same_side() {
+    use crate::domain::workspace::Preferences;
+    use iced::widget::Id;
+
+    let legacy: Preferences = serde_json::from_str(r#"{"spaces_sidebar_width":300}"#).unwrap();
+    assert!(!legacy.spaces_sidebar_right);
+    for language in [Language::English, Language::Russian, Language::Spanish] {
+        let mut app = App::new(Rc::new(I18n::new(language)));
+        app.loaded = true;
+        app.workspace.preferences = legacy.clone();
+        let _ = app.open_settings();
+        for right in [true, false] {
+            let mut settings = iced_test::Simulator::with_size(
+                Default::default(),
+                settings_settings().min_size.unwrap(),
+                app.view_window(app.windows.settings.unwrap()),
+            );
+            assert!(
+                settings
+                    .find(app.i18n.text(Key::SpacesSidebarRight))
+                    .is_ok()
+            );
+            settings
+                .click(Id::new("settings-spaces-sidebar-right"))
+                .unwrap();
+            let message = settings.into_messages().next().unwrap();
+            assert!(matches!(message, Message::SetSpacesSidebarRight(value) if value == right));
+            let _ = app.update(message);
+            let restored: Preferences =
+                serde_json::from_value(serde_json::to_value(&app.workspace.preferences).unwrap())
+                    .unwrap();
+            assert_eq!(restored.spaces_sidebar_right, right);
+            assert_eq!(restored.spaces_sidebar_width, 300.);
+            for shown in [true, false] {
+                let size = main_settings().min_size.unwrap();
+                let mut ui = iced_test::Simulator::with_size(Default::default(), size, app.view());
+                let mut bounds = |id| ui.find(Id::new(id)).unwrap().visible_bounds().unwrap();
+                let toggle = bounds("toggle-spaces-sidebar");
+                let gear = bounds("nav-settings");
+                if right {
+                    assert!(
+                        toggle.x >= gear.x + gear.width && toggle.x - gear.x - gear.width <= 12.
+                    );
+                } else {
+                    assert!(toggle.x + toggle.width < gear.x);
+                }
+                if shown {
+                    let panel = bounds("spaces-slide-viewport");
+                    assert_eq!(panel.width, 300.);
+                    assert_eq!(panel.center_x() > size.width / 2., right);
+                } else {
+                    assert!(ui.find(Id::new("spaces-heading")).is_err());
+                }
+                ui.click(Id::new("toggle-spaces-sidebar")).unwrap();
+                let event = ui.into_messages().next().unwrap();
+                assert!(matches!(event, Message::ToggleSpacesSidebar));
+                let _ = app.update(event);
+            }
+        }
+    }
+}
+
+#[test]
 fn dragging_the_spaces_divider_saves_the_width_on_release() {
     use iced::{Event, Point, mouse};
 
     let mut app = App::new(Rc::new(I18n::new(Language::English)));
     app.loaded = true;
-    let width = app.workspace.preferences.spaces_sidebar_width;
-    let mut ui = iced_test::Simulator::with_size(
-        iced::Settings::default(),
-        main_settings().min_size.unwrap(),
-        app.view(),
-    );
-    let edge = Point::new(width + 1., 160.);
-    let end = Point::new(edge.x + 56., edge.y);
-    ui.point_at(edge);
-    ui.simulate([Event::Mouse(mouse::Event::ButtonPressed(
-        mouse::Button::Left,
-    ))]);
-    ui.point_at(end);
-    ui.simulate([
-        Event::Mouse(mouse::Event::CursorMoved { position: end }),
-        Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)),
-    ]);
-    let messages = ui.into_messages().collect::<Vec<_>>();
-    assert!(matches!(
-        messages.as_slice(),
-        [
-            Message::ResizeSpacesSidebar(_, false),
-            Message::ResizeSpacesSidebar(_, true)
-        ]
-    ));
-    for message in messages {
-        let _ = app.update(message);
+    for right in [false, true] {
+        app.workspace.preferences.spaces_sidebar_right = right;
+        let width = app.workspace.preferences.spaces_sidebar_width;
+        let mut ui = iced_test::Simulator::with_size(
+            iced::Settings::default(),
+            main_settings().min_size.unwrap(),
+            app.view(),
+        );
+        let panel = ui
+            .find(iced::widget::Id::new("spaces-slide-viewport"))
+            .unwrap()
+            .visible_bounds()
+            .unwrap();
+        let edge = Point::new(
+            if right {
+                panel.x + 1.
+            } else {
+                panel.x + panel.width + 1.
+            },
+            160.,
+        );
+        let end = Point::new(edge.x + if right { -56. } else { 56. }, edge.y);
+        ui.point_at(edge);
+        ui.simulate([Event::Mouse(mouse::Event::ButtonPressed(
+            mouse::Button::Left,
+        ))]);
+        ui.point_at(end);
+        ui.simulate([
+            Event::Mouse(mouse::Event::CursorMoved { position: end }),
+            Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)),
+        ]);
+        let messages = ui.into_messages().collect::<Vec<_>>();
+        assert!(matches!(
+            messages.as_slice(),
+            [
+                Message::ResizeSpacesSidebar(_, false),
+                Message::ResizeSpacesSidebar(_, true)
+            ]
+        ));
+        for message in messages {
+            let _ = app.update(message);
+        }
+        assert!(app.saving);
+        assert_eq!(app.workspace.preferences.spaces_sidebar_width, width + 56.);
+        let saved = serde_json::to_value(&app.workspace).unwrap();
+        let mut restored: crate::domain::workspace::Workspace =
+            serde_json::from_value(saved).unwrap();
+        restored.normalize();
+        assert_eq!(restored.preferences.spaces_sidebar_width, width + 56.);
     }
-    assert!(app.saving);
-    assert_eq!(app.workspace.preferences.spaces_sidebar_width, width + 56.);
-    let saved = serde_json::to_value(&app.workspace).unwrap();
-    let mut restored: crate::domain::workspace::Workspace = serde_json::from_value(saved).unwrap();
-    restored.normalize();
-    assert_eq!(restored.preferences.spaces_sidebar_width, width + 56.);
 }
 
 #[cfg(not(target_os = "windows"))]

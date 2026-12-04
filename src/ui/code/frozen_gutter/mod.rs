@@ -75,15 +75,13 @@ impl<Message> Widget<Message, Theme, Renderer> for Frozen<'_, Message> {
             ..visible
         };
         if bounds.x >= viewport.x {
-            if let Some(background) = crate::ui::theme::code_surface(theme).background {
-                renderer.fill_quad(
-                    renderer::Quad {
-                        bounds: gutter,
-                        ..Default::default()
-                    },
-                    background,
-                );
-            }
+            renderer.fill_quad(
+                renderer::Quad {
+                    bounds: gutter,
+                    ..Default::default()
+                },
+                crate::ui::theme::EDITOR_GUTTER.resolve(theme),
+            );
             self.content.as_widget().draw(
                 &tree.children[0],
                 renderer,
@@ -111,15 +109,13 @@ impl<Message> Widget<Message, Theme, Renderer> for Frozen<'_, Message> {
         }
         renderer.with_layer(gutter, |renderer| {
             // Cover source text before applying the row's own background and gutter colors.
-            if let Some(background) = crate::ui::theme::code_surface(theme).background {
-                renderer.fill_quad(
-                    renderer::Quad {
-                        bounds: gutter,
-                        ..Default::default()
-                    },
-                    background,
-                );
-            }
+            renderer.fill_quad(
+                renderer::Quad {
+                    bounds: gutter,
+                    ..Default::default()
+                },
+                crate::ui::theme::EDITOR_GUTTER.resolve(theme),
+            );
             let offset = (viewport.x - bounds.x).max(0.);
             renderer.with_translation(Vector::new(offset, 0.), |renderer| {
                 self.content.as_widget().draw(

@@ -101,7 +101,9 @@ pub(crate) fn view<'a>(app: &'a App, buffer: &'a Buffer) -> Element<'a, Message>
                     app.workspace.preferences.file_panel_width
                 } else {
                     0.
-                } + if app.workspace.preferences.show_spaces_sidebar {
+                } + if app.workspace.preferences.show_spaces_sidebar
+                    && !app.workspace.preferences.spaces_sidebar_right
+                {
                     app.workspace.preferences.spaces_sidebar_width
                 } else {
                     0.

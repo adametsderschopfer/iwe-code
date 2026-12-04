@@ -532,9 +532,9 @@ preferences control these transitions.
 
 The workspace header toggles the spaces sidebar. Its content keeps the saved width and slides behind
 a shrinking viewport. The sidebar uses the shared resize handle and saves its width on release. On
-macOS, the native window controls align with the center of each window header. The sidebar toggle
-stays beside those controls as the sidebar opens and closes. Settings and deployment windows use a
-40-pixel header on macOS and Windows.
+macOS, the native window controls align with the center of each window header. The left sidebar
+toggle stays beside those controls. The right sidebar toggle sits immediately after Settings.
+Settings and deployment windows use a 40-pixel header on macOS and Windows.
 
 A short divider marks the boundary between the header controls and the workspace title. The
 workspace title starts with a folder icon. Settings sits to the right of Refresh.
@@ -557,20 +557,20 @@ The default dark theme uses an opaque charcoal background (`#212121`) and naviga
 (`#181818`). The optional light theme uses `#fafafa` and `#f0f0f0`. Headers, settings, and panel
 gaps share the workspace background. Desktop colors never show through these surfaces.
 
-The executable bundles QIWE and Islands. Settings persist the theme ID and appearance in workspace
-metadata. The theme adapter validates files and copies them into the configuration directory. The
-Iced theme carries resolved colors, fonts, metrics, and icon shapes to the interface. Source
-highlighting retains semantic roles. Theme changes preserve document state and invalidate cached
-drawing colors. See [theme files](themes.md) for the format and storage behavior.
+The executable bundles QIWE, Islands, and Darcula. Settings persist the theme ID and appearance in
+workspace metadata. The theme adapter validates files and copies them into the configuration
+directory. The Iced theme carries resolved colors, fonts, metrics, and icon shapes to the interface.
+Source highlighting retains semantic roles. Theme changes preserve document state and invalidate
+cached drawing colors. See [theme files](themes.md) for the format and storage behavior.
 
 The editor requests inline hints for visible source rows. Each label uses its source byte offset.
 The view measures labels with the selected code font. It maps pointer positions back to source
 glyphs for selection, editing, and navigation. The source buffer retains only the original text.
 
-The left sidebar contains navigation and projects. A separate file panel sits beside the source
-preview, with a vertical toolbar on its left. Flat content panes use subtle separators instead of
-nested frames. macOS uses Helvetica Neue. Windows uses Segoe UI. Linux uses the bundled sans-serif
-fallback. Source previews use the selected monospace font.
+The Spaces sidebar contains navigation and projects on the selected side. A separate file panel sits
+beside the source preview, with a vertical toolbar on its left. Flat content panes use subtle
+separators instead of nested frames. macOS uses Helvetica Neue. Windows uses Segoe UI. Linux uses
+the bundled sans-serif fallback. Source previews use the selected monospace font.
 
 Selecting a project immediately opens its file panel. The file toolbar selects the project-files
 mode directly. Project rows have no separate file button. Project selection preserves the sidebar.

@@ -12,6 +12,10 @@ QIWE is the default theme. Islands adds a cooler palette, rounded controls, and 
 two variants draw inspiration from WebStorm's default Islands themes.
 [WebStorm themes](https://www.jetbrains.com/help/webstorm/user-interface-themes.html).
 
+Darcula uses the classic WebStorm 2025.1.1 palette for the workspace, source editor, and terminal.
+Its light appearance pairs IntelliJ Light interface colors with the classic light editor scheme.
+Both appearances use JetBrains Mono for code and the terminal.
+
 Use the [package store](package-store.md) to find and install published themes. Choose **Import
 theme** to install a local JSON file. The application copies the file and applies the theme
 immediately. You can move or delete the source file after import. Import a file with the same theme
@@ -27,8 +31,8 @@ differences. Their minimum tested contrast ratio is 4.5:1.
 ## File format
 
 Each file declares version `1`, an `id`, a display `name`, and both appearance variants. IDs start
-with a lowercase letter. Use lowercase letters, digits, and hyphens. The bundled themes use `iwe`
-and `iwe-islands`.
+with a lowercase letter. Use lowercase letters, digits, and hyphens. The bundled themes use `iwe`,
+`iwe-islands`, and `qiwe-darcula`.
 
 Each variant inherits omitted values from the matching QIWE variant. Colors use opaque `#RRGGBB`
 values. Windows stay opaque. Each file can occupy up to 256 KiB. You can install up to 24 external
@@ -84,6 +88,9 @@ preserves the name's syntax color and draws diagnostic underlines separately.
 [The QIWE theme file](../assets/themes/iwe.json) lists every color role and metric. Color roles
 cover the workspace, editor, Markdown, Git changes, pipelines, file icons, and terminal colors. The
 shell can also send explicit colors to the terminal.
+
+Themes can override `editor-gutter`, `editor-line-number`, and `active-tab` independently. These
+roles otherwise follow `code-background`, `muted`, and `background`, respectively.
 
 Use an installed font family name, a font bundled with QIWE, or a generic family such as
 `sans-serif`, `serif`, or `monospace`. A font can also declare a `default` family with optional

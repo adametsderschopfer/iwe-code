@@ -99,7 +99,10 @@
       "icon-vue-blue": "#57788c",
       "icon-html": "#e24e30",
       "icon-yaml": "#d76863",
-      "tooltip-success-text": "#000000"
+      "tooltip-success-text": "#000000",
+      "editor-gutter": "#1b1b1b",
+      "editor-line-number": "#b4b4b4",
+      "active-tab": "#212121"
     },
     "metrics": {
       "control-radius": 5.0,
@@ -223,7 +226,10 @@
       "icon-vue-blue": "#57788c",
       "icon-html": "#e24e30",
       "icon-yaml": "#d76863",
-      "tooltip-success-text": "#ffffff"
+      "tooltip-success-text": "#ffffff",
+      "editor-gutter": "#ffffff",
+      "editor-line-number": "#55585e",
+      "active-tab": "#fafafa"
     },
     "metrics": {
       "control-radius": 5.0,

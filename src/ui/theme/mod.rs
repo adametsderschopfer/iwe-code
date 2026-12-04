@@ -219,7 +219,7 @@ pub(crate) const PIPELINE_JOB_HEIGHT: f32 = 40.0;
 fn toggle_style(theme: &Theme, status: toggler::Status) -> toggler::Style {
     use toggler::Status::*;
     let (track, knob) = match status {
-        Active { is_toggled: true } => (TEXT, PRIMARY_TEXT),
+        Active { is_toggled: true } => (PRIMARY, PRIMARY_TEXT),
         Active { is_toggled: false } => (LINE, MUTED),
         Hovered { is_toggled: true } => (PRIMARY_HOVER, PRIMARY_TEXT),
         Hovered { is_toggled: false } => (INPUT_BORDER, TEXT),
@@ -351,7 +351,7 @@ pub(crate) fn file_tab(active: bool) -> impl Fn(&Theme, button::Status) -> butto
         background: Some(
             match status {
                 button::Status::Hovered | button::Status::Pressed => ELEVATED,
-                _ if active => BACKGROUND,
+                _ if active => ACTIVE_TAB,
                 _ => SIDEBAR,
             }
             .resolve(theme)

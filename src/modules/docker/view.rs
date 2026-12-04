@@ -853,7 +853,7 @@ pub(crate) fn panel<'a>(state: &'a State, i18n: &'a I18n, terminal: bool) -> Ele
             crate::ui::resize::right(
                 body.into(),
                 split.then_some(properties_width),
-                size.width - properties_width - 1.,
+                properties_width + 1.,
                 limits,
                 |width, _| Event::ResizeProperties(width),
             )

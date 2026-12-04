@@ -3,7 +3,7 @@
 use super::{App, Message};
 use crate::{
     domain::{
-        theme::{BUILTIN_ID, Definition, ISLANDS_ID},
+        theme::{self, BUILTIN_ID, DARCULA_ID, Definition, ISLANDS_ID},
         workspace::Appearance,
     },
     i18n::Key,
@@ -64,13 +64,14 @@ impl State {
     }
 
     pub(crate) fn active(&self, id: Option<&str>, appearance: Appearance) -> Theme {
-        if id == Some(ISLANDS_ID) {
-            return Theme::islands(appearance);
+        match id {
+            Some(ISLANDS_ID) => Theme::islands(appearance),
+            Some(DARCULA_ID) => Theme::darcula(appearance),
+            _ => id.and_then(|id| self.installed.get(id)).map_or_else(
+                || Theme::builtin(appearance),
+                |theme| theme.variant(appearance),
+            ),
         }
-        id.and_then(|id| self.installed.get(id)).map_or_else(
-            || Theme::builtin(appearance),
-            |theme| theme.variant(appearance),
-        )
     }
 
     pub(crate) fn choices(&self) -> impl Iterator<Item = (&str, &str)> {
@@ -127,7 +128,7 @@ impl App {
             Event::Select(id) if !self.themes.importing => {
                 let selected = if id == BUILTIN_ID {
                     None
-                } else if id == ISLANDS_ID || self.themes.installed.contains_key(&id) {
+                } else if theme::is_bundled(&id) || self.themes.installed.contains_key(&id) {
                     Some(id)
                 } else {
                     return Task::none();

@@ -32,6 +32,18 @@ Additional rules:
 - Never invent library APIs or claim unsupported functionality exists.
 - Prefer official documentation and examples matching installed dependency versions.
 
+## Local build storage
+
+- Check free disk space before running local build or test commands.
+- Measure the Cargo output directory after builds and tests. Check custom output directories too.
+- Clean unused build outputs when they exceed 50 GiB in total or the disk has less than 30 GiB free.
+  Measure again after cleanup.
+- Run `cargo clean --profile dev` from the repository root to remove local development builds. For a
+  custom output directory, pass its path with `--target-dir`. Wait for active builds and tests to
+  finish before cleaning their output directories.
+- Remove temporary preview builds and platform-check outputs when the task ends. Store packages and
+  review files that you need to keep outside build output directories.
+
 ## Commits and versions
 
 Follow [release-note rules](release-notes.md) for every commit or version request. Collect

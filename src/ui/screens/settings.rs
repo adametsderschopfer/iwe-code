@@ -8,7 +8,7 @@ use crate::{
     app::{App, Message, SettingsTab, themes::Event as ThemeEvent},
     domain::{
         shortcuts::Command,
-        theme::{BUILTIN_ID, ISLANDS_ID},
+        theme::{BUILTIN_ID, DARCULA_ID, ISLANDS_ID},
         workspace::{Appearance, TerminalProfile},
     },
     i18n::{Key, Language},
@@ -161,6 +161,16 @@ fn view_for(app: &App, deployment: Option<bool>) -> Element<'_, Message> {
                     .into()
                 ),
                 theme_setting(app),
+                setting(
+                    t(Key::SpacesSidebarRight),
+                    t(Key::SpacesSidebarRightDescription),
+                    container(
+                        theme::switch(preferences.spaces_sidebar_right)
+                            .on_toggle(Message::SetSpacesSidebarRight),
+                    )
+                    .id("settings-spaces-sidebar-right")
+                    .into(),
+                ),
                 setting(
                     t(Key::InterfaceAnimations),
                     t(Key::InterfaceAnimationsDescription),
@@ -771,6 +781,7 @@ fn theme_setting(app: &App) -> Element<'_, Message> {
         [
             (BUILTIN_ID, Key::ThemeBuiltin),
             (ISLANDS_ID, Key::ThemeIslands),
+            (DARCULA_ID, Key::ThemeDarcula),
         ]
         .map(|(id, key)| SelectOption {
             value: id.to_owned(),

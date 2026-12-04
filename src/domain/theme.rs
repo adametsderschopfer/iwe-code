@@ -5,9 +5,10 @@ use std::collections::BTreeMap;
 
 pub(crate) const BUILTIN_ID: &str = "iwe";
 pub(crate) const ISLANDS_ID: &str = "iwe-islands";
+pub(crate) const DARCULA_ID: &str = "qiwe-darcula";
 
 pub(crate) fn is_bundled(id: &str) -> bool {
-    matches!(id, BUILTIN_ID | ISLANDS_ID)
+    matches!(id, BUILTIN_ID | ISLANDS_ID | DARCULA_ID)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
@@ -15,6 +16,9 @@ pub(crate) fn is_bundled(id: &str) -> bool {
 pub(crate) enum ColorRole {
     Background,
     CodeBackground,
+    EditorGutter,
+    EditorLineNumber,
+    ActiveTab,
     Sidebar,
     Elevated,
     Hover,

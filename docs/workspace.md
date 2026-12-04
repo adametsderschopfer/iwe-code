@@ -31,10 +31,10 @@ keep their saved sizes. The left toolbar stays in place as panels move. Dialogs 
 with a short transition. Turn off **Interface animations** in **General** settings to skip interface
 transitions. On macOS, the app also respects Reduce Motion.
 
-Use the sidebar button in the header to hide or show **Spaces**. Drag the sidebar's right edge to
-change its width. The sidebar slides open and closed below the window header. On macOS, Reduce
-Motion skips this animation. QIWE Code keeps the current project and open files. It remembers the
-sidebar width and visibility across restarts.
+Use the sidebar button in the header to hide or show **Spaces**. The sidebar starts on the left.
+Enable **Spaces sidebar on the right** in **Settings → General** to move it to the right edge. Its
+button then appears immediately to the right of Settings. Drag the sidebar's inner edge to resize
+it. QIWE Code remembers the side, width, and visibility across restarts.
 
 Open Settings from the button to the right of **Refresh Git repositories**. Hover over the footer
 path to see its full value. Click it to copy the path.

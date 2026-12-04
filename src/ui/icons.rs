@@ -31,6 +31,7 @@ pub(crate) enum Icon {
     Image,
     SplitDiff,
     Sidebar,
+    SidebarRight,
     UnifiedDiff,
     Back,
     Branch,
@@ -93,6 +94,7 @@ impl Icon {
             Self::Image => "image",
             Self::SplitDiff => "split-diff",
             Self::Sidebar => "sidebar",
+            Self::SidebarRight => "sidebar-right",
             Self::UnifiedDiff => "unified-diff",
             Self::Back => "back",
             Self::Branch => "branch",
@@ -472,9 +474,14 @@ impl Drawing {
                 line(&[(4., 7.), (7., 7.)]);
                 line(&[(13., 11.), (16., 11.)]);
             }
-            Icon::Sidebar => {
+            Icon::Sidebar | Icon::SidebarRight => {
                 line(&[(2., 4.), (18., 4.), (18., 16.), (2., 16.), (2., 4.)]);
-                line(&[(7., 4.), (7., 16.)]);
+                let x = if matches!(self.0, Icon::SidebarRight) {
+                    13.
+                } else {
+                    7.
+                };
+                line(&[(x, 4.), (x, 16.)]);
             }
             Icon::UnifiedDiff => {
                 line(&[(2., 3.), (18., 3.), (18., 17.), (2., 17.), (2., 3.)]);

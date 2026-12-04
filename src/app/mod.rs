@@ -461,6 +461,7 @@ pub(crate) enum Message {
     Opened(Result<(), Failure>),
     SetLanguage(Language),
     SetInterfaceAnimations(bool),
+    SetSpacesSidebarRight(bool),
     SetAppearance(Appearance),
     Themes(themes::Event),
     Store(store::Event),
@@ -1888,6 +1889,10 @@ impl App {
                 return Task::perform(pipelines::open_url(url), Message::Opened);
             }
             Message::Opened(Err(_)) => self.notifications.error(Key::OpenFailed, None),
+            Message::SetSpacesSidebarRight(right) => {
+                self.workspace.preferences.spaces_sidebar_right = right;
+                return self.save();
+            }
             Message::SetInterfaceAnimations(enabled) => {
                 self.workspace.preferences.interface_animations = enabled;
                 self.clear_disabled_motion();

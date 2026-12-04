@@ -73,32 +73,55 @@ pub(crate) fn view(app: &App) -> Element<'_, Message> {
     ]
     .height(Length::Fill)
     .width(Length::Fill);
-    let spaces: Element<'_, Message> = row![
-        panel_slide::viewport(sidebar(app), Edge::Left, sidebar_full_width, sidebar_width)
-            .id("spaces-slide-viewport"),
-        container(vertical_divider()).width(sidebar_progress),
-    ]
-    .into();
-    let body = resize::horizontal(
-        {
-            let mut body = Row::new().push(spaces);
-            if app.navigation != Navigation::Settings && app.workspace.directory().is_some() {
-                body = body.push(workspace_toolbar(app));
-            }
-            body.push(center.height(Length::Fill))
-                .width(Length::Fill)
-                .height(Length::Fill)
-                .into()
-        },
-        app.can_resize_spaces_sidebar().then_some(sidebar_width),
+    let right = app.workspace.preferences.spaces_sidebar_right;
+    let viewport = panel_slide::viewport(
+        sidebar(app),
+        if right { Edge::Right } else { Edge::Left },
+        sidebar_full_width,
         sidebar_width,
-        crate::domain::workspace::Preferences::MIN_SPACES_SIDEBAR_WIDTH
-            ..=crate::domain::workspace::Preferences::MAX_SPACES_SIDEBAR_WIDTH,
+    )
+    .id("spaces-slide-viewport");
+    let sidebar_divider = container(vertical_divider()).width(sidebar_progress);
+    let empty: Element<'_, Message> = space().into();
+    // Keep the toolbar and workspace in the same widget slots when the sidebar moves.
+    let (left_spaces, right_spaces) = if right {
+        (empty, row![sidebar_divider, viewport].into())
+    } else {
+        (row![viewport, sidebar_divider].into(), empty)
+    };
+    let mut body = Row::new().push(left_spaces);
+    if app.navigation != Navigation::Settings && app.workspace.directory().is_some() {
+        body = body.push(workspace_toolbar(app));
+    }
+    let body = body
+        .push(center)
+        .push(right_spaces)
+        .width(Length::Fill)
+        .height(Length::Fill);
+    let resize = if right {
+        resize::right
+    } else {
+        resize::horizontal
+    };
+    let body = resize(
+        body.into(),
+        app.can_resize_spaces_sidebar().then_some(sidebar_width),
+        if right {
+            sidebar_width + sidebar_progress
+        } else {
+            sidebar_width
+        },
+        Preferences::MIN_SPACES_SIDEBAR_WIDTH..=Preferences::MAX_SPACES_SIDEBAR_WIDTH,
         Message::ResizeSpacesSidebar,
     );
     let left_zone_span = (EXTERNAL_ZONE_WIDTH + 1.) * app.panel_progress(Slot::Left);
+    let left_span = if right {
+        0.
+    } else {
+        sidebar_width + sidebar_progress
+    };
     let header = container(row![
-        header_controls(app, sidebar_width + sidebar_progress + left_zone_span),
+        header_controls(app, left_span + left_zone_span),
         header(app),
     ])
     .style(theme::surface);
@@ -311,9 +334,12 @@ fn header(app: &App) -> Element<'_, Message> {
             ))
             .id("nav-settings"),
         );
-        if let Some(update) = crate::ui::updates::header_button(app) {
-            heading = heading.push(update);
-        }
+    }
+    if app.workspace.preferences.spaces_sidebar_right {
+        heading = heading.push(spaces_toggle(app));
+    }
+    if !is_settings && let Some(update) = crate::ui::updates::header_button(app) {
+        heading = heading.push(update);
     }
     #[cfg(target_os = "windows")]
     let right_inset = theme::WINDOW_CAPTION_WIDTH + 12.;
@@ -339,33 +365,47 @@ fn header(app: &App) -> Element<'_, Message> {
     .into()
 }
 
+fn spaces_toggle(app: &App) -> Element<'_, Message> {
+    let preferences = &app.workspace.preferences;
+    container(icon_button(
+        &app.i18n,
+        if preferences.spaces_sidebar_right {
+            Icon::SidebarRight
+        } else {
+            Icon::Sidebar
+        },
+        if preferences.show_spaces_sidebar {
+            Key::HideSpacesSidebar
+        } else {
+            Key::ShowSpacesSidebar
+        },
+        Message::ToggleSpacesSidebar,
+        preferences.show_spaces_sidebar,
+    ))
+    .id("toggle-spaces-sidebar")
+    .into()
+}
+
 fn header_controls(app: &App, panel_span: f32) -> Element<'_, Message> {
-    let show_spaces = app.workspace.preferences.show_spaces_sidebar;
     let inset = if cfg!(target_os = "macos") {
         theme::MACOS_WINDOW_CONTROLS_WIDTH * 100. / f32::from(app.workspace.preferences.window_zoom)
     } else {
         theme::FILE_PANEL_TOOL_INSET
     };
-    let minimum = inset + theme::WORKSPACE_HEADER_BUTTON_SIZE + 8.;
-    let controls = row![
-        container(icon_button(
-            &app.i18n,
-            Icon::Sidebar,
-            if show_spaces {
-                Key::HideSpacesSidebar
-            } else {
-                Key::ShowSpacesSidebar
-            },
-            Message::ToggleSpacesSidebar,
-            show_spaces,
-        ))
-        .id("toggle-spaces-sidebar"),
-        space().width(Length::Fill),
-        vertical_divider()
-            .id("workspace-header-separator")
-            .height(22),
-    ]
-    .align_y(Alignment::Center);
+    let mut controls = Row::new();
+    let mut minimum = inset;
+    if !app.workspace.preferences.spaces_sidebar_right {
+        controls = controls.push(spaces_toggle(app));
+        minimum += theme::WORKSPACE_HEADER_BUTTON_SIZE + 8.;
+    }
+    let controls = controls
+        .push(space().width(Length::Fill))
+        .push(
+            vertical_divider()
+                .id("workspace-header-separator")
+                .height(22),
+        )
+        .align_y(Alignment::Center);
     mouse_area(
         container(controls)
             .id("window-header-drag-area")
@@ -479,6 +519,11 @@ fn selection_count(app: &App, count: usize) -> String {
 }
 
 fn sidebar(app: &App) -> Element<'_, Message> {
+    let tooltip_side = if app.workspace.preferences.spaces_sidebar_right {
+        tooltip::Position::Left
+    } else {
+        tooltip::Position::Right
+    };
     let navigation: Element<'_, Message> = {
         container(
             row![
@@ -506,7 +551,7 @@ fn sidebar(app: &App) -> Element<'_, Message> {
                     )
                     .id("new-space"),
                     text(app.i18n.text(Key::NewSpace)).size(12),
-                    tooltip::Position::Right,
+                    tooltip_side,
                 ),
             ]
             .align_y(Alignment::Center)
@@ -591,7 +636,7 @@ fn sidebar(app: &App) -> Element<'_, Message> {
             ))
             .id(format!("edit-space-{space_index}")),
             text(app.i18n.text(Key::EditSpace)).size(12),
-            tooltip::Position::Right,
+            tooltip_side,
         );
         let chevron = button(
             container(file_icons::chevron(
@@ -935,7 +980,7 @@ fn deployment_content(app: &App, width: f32) -> Element<'_, Message> {
     resize::right(
         body.width(Length::Fill).height(Length::Fill).into(),
         (visible && !app.panel_moving(Slot::Deployment)).then_some(panel_width),
-        width - reserved,
+        reserved,
         220. ..=maximum,
         |width, finished| deployment_message(Event::Resize(width, finished)),
     )

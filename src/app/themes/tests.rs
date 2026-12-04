@@ -51,6 +51,18 @@ fn workspace_theme_applies_both_variants_and_survives_metadata_reload() {
         dark.color(ColorRole::AnsiRed),
         Color::from_rgb8(186, 94, 82)
     );
+    assert_eq!(
+        dark.color(ColorRole::ActiveTab),
+        dark.color(ColorRole::Background)
+    );
+    assert_eq!(
+        dark.color(ColorRole::EditorGutter),
+        dark.color(ColorRole::CodeBackground)
+    );
+    assert_eq!(
+        dark.color(ColorRole::EditorLineNumber),
+        dark.color(ColorRole::Muted)
+    );
     assert_eq!(dark.control_radius(), 9.);
     assert!(dark.icon("settings").is_some());
     dark.with_typography(|| {
@@ -106,6 +118,37 @@ fn bundled_islands_is_available_without_import_and_preserves_appearance() {
 
     let _ = restored.update(Message::Themes(Event::Select(BUILTIN_ID.to_owned())));
     assert_eq!(restored.theme(), Theme::Light);
+}
+
+#[test]
+fn selecting_darcula_restores_the_reference_colors_without_installation() {
+    let mut app = App::new(Rc::new(I18n::new(Language::English)));
+    let _ = app.update(Message::Themes(Event::Select(DARCULA_ID.to_owned())));
+    let mut restored = App::new(Rc::clone(&app.i18n));
+    restored.workspace =
+        serde_json::from_value(serde_json::to_value(&app.workspace).unwrap()).unwrap();
+    let dark = restored.theme();
+    for (role, rgb) in [
+        (ColorRole::Background, [0x3c, 0x3f, 0x41]),
+        (ColorRole::CodeBackground, [0x2b, 0x2b, 0x2b]),
+        (ColorRole::EditorGutter, [0x31, 0x33, 0x35]),
+        (ColorRole::ActiveTab, [0x4e, 0x52, 0x54]),
+        (ColorRole::SyntaxKeyword, [0xcc, 0x78, 0x32]),
+        (ColorRole::SyntaxString, [0x6a, 0x87, 0x59]),
+        (ColorRole::SyntaxVariable, [0xa9, 0xb7, 0xc6]),
+        (ColorRole::SyntaxConstant, [0x98, 0x76, 0xaa]),
+        (ColorRole::SyntaxTypeParameter, [0x50, 0x78, 0x74]),
+        (ColorRole::AnsiRed, [0xf0, 0x52, 0x4f]),
+    ] {
+        assert_eq!(&dark.color(role).into_rgba8()[..3], &rgb);
+    }
+    let _ = restored.update(Message::SetAppearance(Appearance::Light));
+    assert_eq!(
+        restored.theme().color(ColorRole::CodeBackground),
+        Color::WHITE
+    );
+    let _ = restored.update(Message::SetAppearance(Appearance::Dark));
+    assert_eq!(restored.theme(), dark);
 }
 
 #[test]
