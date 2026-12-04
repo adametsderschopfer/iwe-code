@@ -4,6 +4,73 @@ QIWE uses local language servers to analyze editable project files. Language ser
 through the Language Server Protocol (LSP). The application starts each server when a document first
 needs it. Servers receive unsaved text from open project documents.
 
+Rust navigation waits for Cargo project analysis when you first open a workspace. If analysis
+continues past the waiting period, the editor asks you to try again.
+
+In Go, use **Go to Definition** on a quoted local header in the comment above `import "C"`. The
+editor opens the project header. Use **Back** to return to the include directive.
+
+Open **Parameter information** inside a call to see its signature and active parameter. The card
+follows the cursor as you move between arguments or type a comma. It also lists other available
+signatures.
+
+In **Settings → Code**, choose **Inferred types** and **Parameter names** independently. The editor
+places these hints next to declarations and call arguments. Selection and copying use the source
+text. For PHP projects, install PHPantom to see supported hints.
+
+Open **Call hierarchy** on a function or method. Use Control+Option+H on macOS or Ctrl+Alt+H on
+Windows and Linux. The editor menu and command search also open the hierarchy. Select **Callers** or
+**Callees** to choose the direction. The arrow keys move through results. Right explores a function
+and Left returns to the previous level. Enter opens the selected declaration. Choose a call site to
+open that occurrence. Alt+Enter opens the first call site. Escape closes the list.
+
+TypeScript, JavaScript, Rust, and Go use their regular language servers. For PHP, install the
+PHPantom package and select its executable in Settings when it is outside PATH. Open the Composer
+project containing the function. [PHPantom](https://github.com/PHPantom-dev/phpantom_lsp).
+
+## Project dependencies
+
+Open **Dependencies** from the file sidebar. The shortcut is Command+Option+Shift+D on macOS and
+Ctrl+Alt+Shift+D on Windows and Linux. Choose a workspace member to see its direct dependencies.
+Select a package to inspect its version, consumers, and a path from the selected member. Use the
+search field to find a reachable package by name or version.
+
+Use **Show package for symbol** in the editor to inspect an imported symbol's package. Its default
+shortcut is Command+Option+P on macOS and Ctrl+Alt+P on Windows and Linux. The editor asks the
+language server for the declaration in the current document. When several packages contain the
+returned declarations, choose one in the sidebar. **Open source** opens the installed package. Use
+**Back** to restore the caller's cursor.
+
+Install the official Rust, Go, PHP, or TypeScript package for the corresponding project. The
+TypeScript package also serves JavaScript. The sidebar reads local package information. Cargo and Go
+require their project toolchains. Composer uses the project lockfile and installation metadata. npm
+uses the package lock and consumer-specific package directories. The sidebar marks missing installed
+sources and shows differences between recorded and installed versions where available.
+
+The Rust profile locates standard library sources supplied by the selected toolchain's `rust-src`
+component. The Go profile lists imported standard packages from the active build. The Composer
+profile shows the project interpreter’s executable and version. It reads these from Composer when
+available. Older Composer versions use PHP on the project search path. With a lockfile, Composer
+checks local PHP and extensions against the project requirements. **Open API stub** opens an
+extension's declarations from the active Intelephense package.
+
+### Change a project dependency
+
+Choose a workspace member and select **Add dependency**. Enter the package name and an optional
+version. To update or remove a package, open it from the member that declares it. The review shows
+the exact command, working directory, manifest, and lockfile. Check the command before approving
+project scripts. Tab moves between controls. Enter activates the focused control.
+
+QIWE runs the project’s package manager after confirmation. It checks the reviewed files again
+before launching the command. Save open changes to these files first. The result lists actual
+changes, including writes from a command that failed. Select a filename to inspect it. Close the
+result to see the refreshed dependencies of the same workspace member.
+
+Cargo can show a new workspace before it has a lockfile. Installed Yarn Plug'n'Play packages can
+store their sources in ZIP archives. **Open source** verifies the archive against the Yarn lockfile.
+It opens a read-only copy in the editor’s source cache. Bun text lockfiles and pnpm snapshots
+preserve the version selected by each workspace member.
+
 ## Project language packages
 
 Open Settings and select Store to install language support. QIWE installs each package once in
@@ -53,12 +120,43 @@ Vite builds can resolve the same alias differently. The
 [project tools comparison](frontend-ecosystem-comparison.md#project-tools) lists the tested
 configurations and expected targets.
 
+In a Cargo project, place the cursor on a macro invocation and choose **Expand macro**. The Rust
+package asks rust-analyzer for the expanded code. QIWE displays it in the documentation card with
+Rust highlighting. Press Escape to return to the source.
+
+### Project build options
+
+Install the Rust or Go package. Open **Settings → Language servers** for the current project. Enter
+comma-separated Cargo feature names or Go build tags in the corresponding server card. Choose
+**Apply**. The next navigation request uses the new build conditions. Clearing the field restores
+the package defaults. QIWE also uses the selected names for individual tests. Delve uses the
+selected Go tags when it builds a debug target. LLDB opens the configured binary.
+
+See the [rust-analyzer settings](https://rust-analyzer.github.io/book/configuration.html) and
+[gopls build settings](https://go.dev/gopls/settings#build).
+
+### Project formatting and analysis
+
+To run Clippy on save, install the Clippy component for the project's Rust toolchain. Set the
+`check.command` value to `"clippy"` in the project's `rust-analyzer.toml`. Clippy reads lint
+settings from the project, including `clippy.toml`. Set `check.command` to `"check"` to use Cargo's
+ordinary compiler checks.
+
+The Go package uses gopls for formatting and vet diagnostics. Select project options in
+`.qiwe/gopls.json`. For example, `{"analyses":{"shadow":true}}` reports shadowed variables. The
+package also accepts boolean values for `analyses.printf`, `analyses.unreachable`, `staticcheck`,
+and `gofumpt`. Reopen the project to reload its server settings.
+[Go formatting](https://go.dev/gopls/features/transformation) ·
+[Go analyzers](https://go.dev/gopls/analyzers).
+
 ### Package routes
 
 The installer validates each package's `language.json` before activation. Each route maps file
 suffixes to server language identifiers. `rootFiles` lists alternative project markers.
-`requiresPackages` lists alternative dependencies from the project manifest. A route can limit its
-requests with `methods` and specify its order with `priority`.
+`requiresPackages` lists alternative dependencies from the project manifest. Routes with the
+`composer.json` marker read Composer's `require` and `require-dev` sections. Other dependency
+selectors read npm package manifests. A route can limit its requests with `methods` and specify its
+order with `priority`.
 
 `server.program` names a locally installed tool. Packages with an included adapter omit this field.
 `server.args` supplies separate command arguments. The editor substitutes `${root}`,
@@ -96,6 +194,17 @@ cargo test --locked --bin qiwe definition_shortcut_opens_component -- --ignored
 
 ## Editing
 
+Rust, Go, PHP, JavaScript, and TypeScript projects can show separate colors for symbol roles. QIWE
+reads the server's token legend and applies ranges to the matching version of the file. Servers that
+report document symbols can provide declaration colors. The editor keeps its grammar colors while a
+server starts or restarts. See the [language editor verification](language-editor-verification.md)
+for the tested ranges.
+
+Open **File structure** to browse declarations in the active document. Type to filter the list. The
+second column shows the containing type or function. Open **Project symbols** to find a name in the
+active language project. Both searches open the selected declaration and record the return position.
+Use the editor menu or Search Everywhere. Change the shortcuts under Settings.
+
 Type an identifier or member access to request suggestions. Press Control+Space to request
 suggestions explicitly. Use the arrow keys to select a suggestion. Press Enter or Tab to insert it.
 Matching preserves the typed letter case: `per` ranks `person` above `Person`, while `Per` reverses
@@ -116,9 +225,12 @@ Use Command+B on macOS to open a definition. Use Control+B on Windows and Linux.
 shortcut in Settings, Shortcuts. You can also hold Command on macOS or Control on Windows and Linux
 and point at a symbol. A link underline and hand cursor appear when QIWE finds its definition. Click
 the symbol while holding the key to open the definition. Multiple definitions appear in a selection
-list. Code errors have separate underlines. Hover over a diagnostic underline to read its message.
-Long messages wrap within the editor. The tooltip opens above or below the underline, depending on
-the available space.
+list. Code errors have separate underlines. Hover over a diagnostic underline to read its message,
+source, and code. Open **Problems** to see the current file’s diagnostics. Select a row to open its
+source location. The panel discards results after a change to the open file. Open it from the
+sidebar, the editor menu, or command search. Its default shortcut is Command+Shift+M on macOS and
+Ctrl+Shift+M on Windows and Linux. Long messages wrap within the editor. The tooltip opens above or
+below the underline, depending on the available space.
 
 For JavaScript, TypeScript and React, use **Go to type definition** to open the symbol's type. Use
 **Go to implementation** to find its implementations. On macOS, use Command+Shift+B and
@@ -205,9 +317,26 @@ line navigation.
 Editable tabs add clipboard commands, undo, redo, and line duplication. **Navigate** offers line
 navigation, definitions, and language-server references for supported symbols. **Code actions**
 provides formatting and semantic renaming. The editor asks the selected language service for all
-affected ranges. For a project rename, the preview lists each file and the number of replacements.
+affected ranges. Select a file in the project rename preview to see its original and proposed code.
+Underlines mark the changes. Use **Next** to inspect another replacement in that file. Long
+replacements have separate pages. The same preview handles file moves and project code actions.
 Confirm the preview to update open drafts and closed files. Undo or Redo in a participant applies
 the command across the group. Resolve conflicting local edits before retrying the command.
+
+Use **Rename** or **Move** in the project tree to change a source file's path. When the language
+server supplies import changes, review the paths and confirm. In TypeScript and JavaScript, the
+review includes imports inside the moved file and imports from its consumers. Undo in either file
+restores the old path and imports. Redo reapplies them together.
+
+Install the React package and select a complete JSX element made from HTML or SVG tags. Choose
+**Extract React component**. QIWE creates a component in the same file. Expressions stay in scope at
+the call site. TSX uses typed props. JSX uses JSDoc. Selections containing a custom component,
+spread attributes, keys, or refs do not offer this action.
+
+To move a TypeScript function, JavaScript function or React component declaration, choose **Move to
+a new file** in **Code actions**. In Go choose **Extract declarations to new file**. Review the
+added file and affected callers before applying. One Undo restores the original declarations and
+removes the added file. An external change to that file stops Undo.
 
 The editor checks document versions supplied by the server, UTF-16 ranges, original text, project
 boundaries, and file permissions. It stages replacements and rollback copies before updating files.
@@ -357,6 +486,33 @@ Windows, QIWE resolves supported npm packages to their JavaScript entry points. 
 points through `node.exe` without executing command wrappers. Node must exist beside the wrapper or
 in the discovery search paths.
 
+## Cancel a location search
+
+While QIWE searches for a declaration or its usages, press **Escape** or choose **Cancel** to stop
+the search. You can keep editing. A new search supersedes the previous request.
+
+## PHP method navigation and rename
+
+Install the PHP and Phpactor packages for a Composer project. The PHP package uses Intelephense. The
+Phpactor adds class import fixes, method renaming, and navigation to types and implementations.
+Install the Phpactor executable or choose its PHP archive in **Settings → Language Servers**. The
+archive uses your PHP interpreter. Review the files before applying a rename. Undo restores the
+group. [Phpactor language features](https://phpactor.readthedocs.io/en/master/lsp/support.html).
+
+## PHP project checks
+
+Install PHPStan, PHPCS or PHP-CS-Fixer through Composer and add the corresponding project
+configuration. Phpactor runs the installed tools from `vendor/bin`. Open **Problems** to see their
+findings for the current draft. **Format** uses the configured PHP-CS-Fixer rules. Undo restores the
+previous draft. To disable an individual integration, set its enable option to `false` in
+`.phpactor.json`.
+[Phpactor settings](https://phpactor.readthedocs.io/en/master/reference/configuration.html).
+
+For Psalm projects, install the Psalm package in QIWE and `vimeo/psalm` through Composer. The
+package starts the project's Psalm language server beside `psalm.xml` or `psalm.xml.dist`. Its
+diagnostics update as you edit.
+[Psalm language server](https://psalm.dev/docs/running_psalm/language_server/).
+
 ## Sass and Less modules
 
 The SCSS package uses Some Sass for variables, mixins and functions. Go to Definition follows module
@@ -381,6 +537,10 @@ files. See the [frontend verification](frontend-editor-verification.md) for test
 
 ## Navigating large declaration files
 
+Go to Definition places the declaration on the first visible row. This works within a file and
+across tabs. Near the end of a file, the editor scrolls as far as the remaining lines allow. Back
+restores the previous cursor and viewport.
+
 Click a name on a page of a local declaration file. Use Go to Definition or Quick Documentation.
 QIWE uses the clicked source position and reads the displayed file version for the language server.
 The viewer keeps the file paged. The language transport accepts messages up to 16 MiB. Back and
@@ -388,5 +548,177 @@ Forward restore the source position and viewport. These commands also work acros
 one declaration.
 
 In a pnpm workspace, an import resolves against the dependencies of its importing application. The
-two-version fixture opens different `next/script` declarations from the same workspace. See the
-installed-package fixture instructions in the official packages repository.
+two-version fixture opens different `next/script` declarations from the same workspace. **Show
+package for symbol** opens the selected application’s pnpm v9 snapshot. **Open locked version**
+takes you to that version in `pnpm-lock.yaml`. See the installed-package fixture instructions in the
+official packages repository.
+
+## Running an individual test
+
+Place the cursor inside the test. Choose **Run test or target at cursor** from the editor menu or
+from project search. Open **Settings → Shortcuts** to change its shortcut. QIWE saves local project
+drafts before launching the test. Results appear below the source. Use **Run again** to rerun after
+a change.
+
+Rust and Go packages use the project language server to identify the selected test. TypeScript,
+JavaScript, and PHP packages read the test declaration and the local project configuration. See the
+[verification examples](language-editor-verification.md#run-an-individual-project-test).
+
+In Pest, select a `test` or `it` declaration, including one inside `describe`. To run one static
+data set, select its quoted key in `with`. For PHPUnit, select the named `TestWith` attribute on the
+test method. Running from the method or case body executes every data set for that declaration.
+
+In Rust, place the cursor inside a fenced documentation test or a Cargo example’s entry point. The
+Rust package selects its Cargo target and applies the project’s features. The editor lists matching
+documentation tests before running one. This prevents adjacent blocks or another source file with
+the same line number from running.
+
+In a Go benchmark, **Run test or target at cursor** displays measurements from the Go tool. After a
+test, choose **Run package tests** or **Check for data races**. Select a fuzz target to run its seed
+cases. **Fuzz for 10 seconds** generates inputs for a bounded run. **Run again** repeats the
+selected mode. **Stop** cancels the running process group.
+
+## Build and run a launch configuration
+
+Open a source file and choose **Build project target** in its menu or command search. Choose **Run
+launch configuration** to execute the selected program. **Debug to cursor** uses the same
+`.qiwe/launch.json` entry. Each action saves project drafts first. Project commands show elapsed
+time, captured output, and completion status. **Stop** terminates the running command and its
+children.
+
+Rust builds with Cargo and runs the configured binary. Go builds the project and runs the configured
+package, executable, or test. Both use the project's selected build conditions. The TypeScript
+package runs the project's npm build script and launches the configured JavaScript file with
+Node.js. PHP builds the Composer autoloader and runs the configured script. HTTP listener
+configurations start from **Debug to cursor**.
+
+Set `cwd`, `args`, and `env` once per configuration. Values supplied through `env` are masked in
+project command output. Override the defaults with an argument array in `buildCommand` or
+`runCommand`. The first element names the executable. Each remaining element supplies one argument.
+Use `${program}`, `${workspaceFolder}` or `${file}` for project paths. A standalone `${args}`,
+`${runtimeArgs}` or `${buildFlags}` inserts the corresponding argument list.
+
+```json
+{
+  "configurations": [{
+    "name": "Web",
+    "type": "pwa-node",
+    "program": "packages/web/dist/index.js",
+    "cwd": "packages/web",
+    "buildCommand": ["pnpm", "run", "build"],
+    "args": ["--port", "8080"]
+  }]
+}
+```
+
+## Debug a Rust or Go program
+
+Enable the matching language package. Install LLDB with `lldb-dap` for Rust or Delve with `dlv` for
+Go. On macOS, QIWE can also find LLDB through Xcode.
+
+1. Open a project source file and place the cursor on an executable line.
+2. Choose **Debug to cursor** from the editor menu or command search.
+3. On the first run, choose **Edit configuration**. Edit and save `.qiwe/launch.json`.
+4. Return to the source line and choose **Debug to cursor** again.
+5. Select a configuration if the project contains several for this language.
+
+This example opens a Rust debug build and a Go package in the same workspace.
+
+```json
+{
+  "configurations": [
+    { "name": "Rust app", "type": "lldb", "program": "target/debug/app", "cwd": "." },
+    { "name": "Go app", "type": "go", "program": "./cmd/app", "cwd": ".", "mode": "debug" }
+  ]
+}
+```
+
+Build the Rust program with debug information before launching it. For an existing Go binary, set
+`mode` to `exec`. Build that binary with `go build -gcflags="all=-N -l"`. To debug a Go test
+package, select it as `program` and set `mode` to `test`. Pass `-test.run` and a slash-separated
+test filter in `args` to select a named subtest. Choose a Go toolchain supported by your Delve
+version. Set `args` to an array of program arguments. Set `env` to an object of environment variable
+names and values. Relative paths start at the workspace directory. The `program` and `cwd` fields
+also accept `${workspaceFolder}` and `${file}`.
+
+The panel distinguishes pending and active breakpoints. A stop opens the source line and lists call
+frames and local variables. Select a frame to inspect its variables. Enter an expression and press
+Enter to watch its value through subsequent steps. Choose **Step over**, **Step into**, **Step
+out**, or **Continue**. Closing the debugger stops its launched program.
+
+### Debug PHP scripts and web requests
+
+Enable the PHP package and install PHP with Xdebug. Install the
+[PHP Debug adapter](https://github.com/xdebug/vscode-php-debug/releases). QIWE can run
+`php-debug-adapter` from your executable search path. Alternatively, extract the published VSIX
+under `debuggers/php-debug` in the QIWE data directory. Keep `extension/out/phpDebug.js` and the
+extension dependencies together. This installation uses Node.js to run the adapter.
+
+For CLI debugging, use a configuration like this.
+
+```json
+{ "configurations": [{ "name": "PHP script", "type": "php", "program": "${file}" }] }
+```
+
+Use `runtimeExecutable` to select a PHP interpreter. Use `runtimeArgs` for additional interpreter
+options. The adapter selects a free local port and starts the script with Xdebug enabled.
+
+For a web request, add a listening configuration. This example maps the server directory to the
+workspace.
+
+```json
+{
+  "configurations": [
+    {
+      "name": "Web request",
+      "type": "php",
+      "listen": true,
+      "port": 9003,
+      "pathMappings": { "/app": "${workspaceFolder}" }
+    }
+  ]
+}
+```
+
+Configure web PHP to connect to that port. Forward the connection to the local listener when using a
+container. Choose **Debug to cursor** and send the request to your application. Stopping the
+debugger leaves the web server running.
+
+### Debug JavaScript and compiled TypeScript
+
+Enable the TypeScript package for both languages. Install Node.js and the
+[standalone JavaScript debug adapter](https://github.com/microsoft/vscode-js-debug/releases). Use
+`js-debug-adapter` from your executable search path or extract the standalone archive under the QIWE
+data directory's `debuggers` folder. Keep the archive's `js-debug/src/dapDebugServer.js` path and
+its runtime files together.
+
+For JavaScript, set the configuration type to `pwa-node` and the program to your entry script. For
+TypeScript, compile the project with source maps. Select the generated JavaScript entry script and
+identify the generated files.
+
+```json
+{
+  "configurations": [
+    {
+      "name": "Node app",
+      "type": "pwa-node",
+      "program": "dist/index.js",
+      "outFiles": ["dist/**/*.js"],
+      "cwd": "."
+    }
+  ]
+}
+```
+
+Open the TypeScript source and choose **Debug to cursor** on an executable line. QIWE opens the
+mapped source when the program stops. Watches and stepping use the paused Node.js process.
+
+### Apply a code action
+
+Press **Alt+Enter** on a symbol or selection. Choose an action by its title and language server. In
+**Problems**, choose **Show fixes** for a diagnostic. QIWE also checks related locations reported by
+that server. For example, a Rust ownership error can suggest editing the earlier move.
+
+An edit to the current file updates the open document. Use **Undo** to restore the original text.
+Review changes to other files before applying them. QIWE checks the affected text again before
+applying the changes.

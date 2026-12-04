@@ -11,11 +11,20 @@ pub(crate) enum Command {
     GoToDefinition,
     GoToTypeDefinition,
     GoToImplementation,
+    CallHierarchy,
     ParameterInfo,
     GoToLine,
     NavigateBack,
     NavigateForward,
     GoToFile,
+    FileStructure,
+    ProjectSymbols,
+    Dependencies,
+    Problems,
+    CodeActions,
+    SymbolPackage,
+    DebugAtCaret,
+    RunTest,
     Search,
     FindInFiles,
     SaveFile,
@@ -28,18 +37,27 @@ pub(crate) enum Command {
 }
 
 impl Command {
-    pub(crate) const ALL: [Self; 20] = [
+    pub(crate) const ALL: [Self; 29] = [
         Self::DuplicateLine,
         Self::FormatCode,
         Self::QuickDocumentation,
         Self::GoToDefinition,
         Self::GoToTypeDefinition,
         Self::GoToImplementation,
+        Self::CallHierarchy,
         Self::ParameterInfo,
         Self::GoToLine,
         Self::NavigateBack,
         Self::NavigateForward,
         Self::GoToFile,
+        Self::FileStructure,
+        Self::ProjectSymbols,
+        Self::Dependencies,
+        Self::Problems,
+        Self::CodeActions,
+        Self::SymbolPackage,
+        Self::RunTest,
+        Self::DebugAtCaret,
         Self::Search,
         Self::FindInFiles,
         Self::SaveFile,
@@ -58,13 +76,21 @@ impl Command {
                 Self::FormatCode => "L",
                 Self::QuickDocumentation => "Q",
                 Self::GoToDefinition | Self::GoToTypeDefinition | Self::GoToImplementation => "B",
-                Self::ParameterInfo => "P",
+                Self::CodeActions => "Enter",
+                Self::Problems => "M",
+                Self::ParameterInfo | Self::SymbolPackage => "P",
                 Self::GoToLine if cfg!(target_os = "macos") => "L",
                 Self::GoToLine => "G",
                 Self::NavigateBack => "BracketLeft",
                 Self::NavigateForward => "BracketRight",
                 Self::GoToFile if cfg!(target_os = "macos") => "O",
                 Self::GoToFile => "N",
+                Self::FileStructure => "F12",
+                Self::CallHierarchy => "H",
+                Self::ProjectSymbols => "O",
+                Self::RunTest => "R",
+                Self::DebugAtCaret => "F5",
+                Self::Dependencies => "D",
                 Self::Search | Self::FindInFiles => "F",
                 Self::Copy | Self::DeploymentCompare => "C",
                 Self::SelectAll | Self::DeploymentUpload => "A",
@@ -73,12 +99,28 @@ impl Command {
                 Self::ReopenTab => "T",
             }
             .to_owned(),
-            control: self == Self::QuickDocumentation || !cfg!(target_os = "macos"),
-            super_key: self != Self::QuickDocumentation && cfg!(target_os = "macos"),
-            alt: matches!(self, Self::FormatCode | Self::GoToImplementation),
+            control: matches!(self, Self::QuickDocumentation | Self::CallHierarchy)
+                || (!cfg!(target_os = "macos") && self != Self::CodeActions),
+            super_key: !matches!(
+                self,
+                Self::QuickDocumentation | Self::CallHierarchy | Self::CodeActions
+            ) && cfg!(target_os = "macos"),
+            alt: matches!(
+                self,
+                Self::FormatCode
+                    | Self::CodeActions
+                    | Self::GoToImplementation
+                    | Self::CallHierarchy
+                    | Self::ProjectSymbols
+                    | Self::SymbolPackage
+                    | Self::Dependencies
+            ),
             shift: matches!(
                 self,
                 Self::GoToTypeDefinition
+                    | Self::RunTest
+                    | Self::Problems
+                    | Self::Dependencies
                     | Self::FindInFiles
                     | Self::GoToFile
                     | Self::ReopenTab
@@ -101,7 +143,7 @@ pub(crate) struct Binding {
 impl Binding {
     pub(crate) fn valid(&self) -> bool {
         let key = self.key.as_bytes();
-        let supported = matches!(self.key.as_str(), "BracketLeft" | "BracketRight")
+        let supported = matches!(self.key.as_str(), "BracketLeft" | "BracketRight" | "Enter")
             || (key.len() == 1 && (key[0].is_ascii_uppercase() || key[0].is_ascii_digit()))
             || self
                 .key
@@ -177,9 +219,18 @@ impl Shortcuts {
         matches!(
             command,
             Command::FindInFiles
+                | Command::DebugAtCaret
+                | Command::RunTest
+                | Command::FileStructure
+                | Command::ProjectSymbols
+                | Command::CodeActions
+                | Command::Problems
+                | Command::Dependencies
+                | Command::SymbolPackage
                 | Command::QuickDocumentation
                 | Command::GoToTypeDefinition
                 | Command::GoToImplementation
+                | Command::CallHierarchy
                 | Command::ParameterInfo
         ) && !self.0.contains_key(&command)
             && self

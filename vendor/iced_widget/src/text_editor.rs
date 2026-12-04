@@ -396,12 +396,17 @@ where
 
 type ScrollLine<Editor> = fn(&Editor) -> usize;
 
+enum ViewportRequest<Editor> {
+    Restore(usize, ScrollLine<Editor>),
+    RevealCursorAtTop,
+}
+
 struct Internal<R>
 where
     R: text::Renderer,
 {
     editor: R::Editor,
-    restore_scroll: Option<(usize, ScrollLine<R::Editor>)>,
+    viewport_request: Option<ViewportRequest<R::Editor>>,
 }
 
 impl<R> Content<R>
@@ -429,7 +434,7 @@ where
     pub fn from_editor(editor: R::Editor) -> Self {
         Self(RefCell::new(Internal {
             editor,
-            restore_scroll: None,
+            viewport_request: None,
         }))
     }
 
@@ -443,9 +448,10 @@ where
         read_scroll: ScrollLine<R::Editor>,
     ) {
         let internal = self.0.get_mut();
-        let top = internal
-            .restore_scroll
-            .map_or_else(|| read_scroll(&internal.editor), |(top, _)| top);
+        let top = match internal.viewport_request {
+            Some(ViewportRequest::Restore(top, _)) => top,
+            _ => read_scroll(&internal.editor),
+        };
         let cursor = internal.editor.cursor();
         let mut editor = R::Editor::with_text(text);
         let last_line = editor.line_count().saturating_sub(1);
@@ -465,14 +471,38 @@ where
             selection: cursor.selection.map(clamp),
         });
         internal.editor = editor;
-        internal.restore_scroll = Some((top.min(last_line), read_scroll));
+        if !matches!(
+            internal.viewport_request,
+            Some(ViewportRequest::RevealCursorAtTop)
+        ) {
+            internal.viewport_request =
+                Some(ViewportRequest::Restore(top.min(last_line), read_scroll));
+        }
     }
 
     /// Restore a saved viewport after layout has revealed the current cursor.
     pub fn restore_top_line(&mut self, top: usize, read_scroll: fn(&R::Editor) -> usize) {
         let internal = self.0.get_mut();
         let last = internal.editor.line_count().saturating_sub(1);
-        internal.restore_scroll = Some((top.min(last), read_scroll));
+        internal.viewport_request =
+            Some(ViewportRequest::Restore(top.min(last), read_scroll));
+    }
+
+    /// Places the cursor at the top edge when the remaining text fills the viewport.
+    pub fn reveal_cursor_at_top(&mut self, cursor: Cursor) {
+        let internal = self.0.get_mut();
+        if internal.editor.cursor().position == cursor.position
+            && internal.editor.line_count() > 1
+        {
+            // Reopening the same location still requires a fresh cursor reveal.
+            let line = cursor.position.line.checked_sub(1).unwrap_or(1);
+            internal.editor.move_to(Cursor {
+                position: Position { line, column: 0 },
+                selection: None,
+            });
+        }
+        internal.editor.move_to(cursor);
+        internal.viewport_request = Some(ViewportRequest::RevealCursorAtTop);
     }
 
     /// Performs an [`Action`] on the [`Content`].
@@ -486,6 +516,12 @@ where
     pub fn move_to(&mut self, cursor: Cursor) {
         let internal = self.0.get_mut();
 
+        if matches!(
+            internal.viewport_request,
+            Some(ViewportRequest::RevealCursorAtTop)
+        ) {
+            internal.viewport_request = None;
+        }
         internal.editor.move_to(cursor);
     }
 
@@ -722,27 +758,34 @@ where
             .min_height(self.min_height)
             .max_height(self.max_height);
 
-        let update = |editor: &mut Renderer::Editor| {
+        let bounds = limits.shrink(self.padding).max();
+        let text_size = self.text_size.unwrap_or_else(|| renderer.default_size());
+        let update = |editor: &mut Renderer::Editor, size| {
             editor.update(
-                limits.shrink(self.padding).max(),
+                size,
                 self.font.unwrap_or_else(|| renderer.default_font()),
-                self.text_size.unwrap_or_else(|| renderer.default_size()),
+                text_size,
                 self.line_height,
                 self.wrapping,
                 state.highlighter.borrow_mut().deref_mut(),
             );
         };
-        let restore_scroll = internal.restore_scroll.take();
-        if restore_scroll.is_some() {
+        let request = internal.viewport_request.take();
+        if matches!(request, Some(ViewportRequest::Restore(..))) {
             state.highlighter.borrow_mut().change_line(0);
         }
-        update(&mut internal.editor);
-        if let Some((top, read_scroll)) = restore_scroll {
+        if matches!(request, Some(ViewportRequest::RevealCursorAtTop)) {
+            // Let the renderer reveal one complete row before expanding the viewport.
+            let height = self.line_height.to_absolute(text_size).0.min(bounds.height);
+            update(&mut internal.editor, Size::new(bounds.width, height));
+        }
+        update(&mut internal.editor, bounds);
+        if let Some(ViewportRequest::Restore(top, read_scroll)) = request {
             // Restore after layout so revealing the cursor cannot override the scroll.
             let lines = top as i32 - read_scroll(&internal.editor) as i32;
             if lines != 0 {
                 internal.editor.perform(Action::Scroll { lines });
-                update(&mut internal.editor);
+                update(&mut internal.editor, bounds);
             }
         }
 

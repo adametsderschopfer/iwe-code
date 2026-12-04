@@ -13,6 +13,7 @@ use std::{
     path::{Path, PathBuf},
     sync::Arc,
 };
+use tokio_util::sync::CancellationToken;
 
 #[cfg(test)]
 mod tests;
@@ -48,8 +49,12 @@ impl Locations {
         mut targets: Vec<Definition>,
         symbol: String,
         buffers: Vec<(PathBuf, Arc<String>)>,
+        cancel: CancellationToken,
     ) -> std::io::Result<Self> {
         tokio::task::spawn_blocking(move || {
+            if cancel.is_cancelled() {
+                return Err(std::io::ErrorKind::Interrupted.into());
+            }
             targets.sort_by(|a, b| {
                 a.path.cmp(&b.path).then_with(|| {
                     (a.range.start.line, a.range.start.character)
@@ -64,8 +69,11 @@ impl Locations {
             let mut syntax = std::collections::HashMap::new();
             for (target, excerpt) in targets
                 .iter_mut()
-                .zip(usage_previews::read(positions, buffers))
+                .zip(usage_previews::read(positions, buffers, &cancel)?)
             {
+                if cancel.is_cancelled() {
+                    return Err(std::io::ErrorKind::Interrupted.into());
+                }
                 if let Some(excerpt) = excerpt {
                     let colors = syntax
                         .entry((code::syntax_for(&target.path), excerpt.text))
@@ -78,13 +86,13 @@ impl Locations {
                     });
                 }
             }
-            Self {
+            Ok(Self {
                 targets,
                 usages: Some(symbol),
-            }
+            })
         })
         .await
-        .map_err(std::io::Error::other)
+        .map_err(std::io::Error::other)?
     }
 }
 
@@ -137,6 +145,7 @@ pub(crate) enum Origin {
     Caret(text_editor::Position, u64),
     Hover(u64),
     Click(u64),
+    Package(text_editor::Position, u64),
 }
 
 pub(super) struct Hover {
@@ -156,6 +165,21 @@ impl Drop for Hover {
     }
 }
 
+pub(crate) struct Search {
+    revision: u64,
+    session: u64,
+    tab: u64,
+    source: Snapshot,
+    caret: Option<text_editor::Position>,
+    pub(super) cancel: CancellationToken,
+}
+
+impl Drop for Search {
+    fn drop(&mut self) {
+        self.cancel.cancel();
+    }
+}
+
 impl App {
     pub(crate) fn definition_link(&self) -> Option<&Symbol> {
         let hover = self.editor.definition_hover.as_ref()?;
@@ -168,6 +192,18 @@ impl App {
     }
 
     pub(in crate::app) fn dismiss_stale_definition_hover(&mut self) {
+        if self.editor.location_search.as_ref().is_some_and(|search| {
+            self.navigation != crate::app::Navigation::Files
+                || self.preview().id != search.tab
+                || self.editor.session_revision != search.session
+                || !search.source.matches(self)
+                || search
+                    .caret
+                    .is_some_and(|caret| search.source.caret(self) != Some(caret))
+        }) {
+            self.editor.location_search = None;
+            self.editor.definition_request = None;
+        }
         if self
             .editor
             .definition_request
@@ -252,12 +288,10 @@ impl App {
         self.editor.definition_revision += 1;
         let revision = self.editor.definition_revision;
         if click {
-            self.editor.definition_request = Some((tab, revision));
-            return self.request_locations_at(
+            return self.begin_location_search(
                 cursor,
                 Location::Definition,
                 Origin::Click(revision),
-                None,
             );
         }
         let cancel = tokio_util::sync::CancellationToken::new();
@@ -275,7 +309,7 @@ impl App {
             cursor,
             Location::Definition,
             Origin::Hover(revision),
-            Some(cancel),
+            cancel,
         )
     }
 
@@ -286,8 +320,59 @@ impl App {
         };
         self.editor.definition_revision += 1;
         let revision = self.editor.definition_revision;
-        self.editor.definition_request = Some((self.preview().id, revision));
-        self.request_locations_at(cursor, location, Origin::Caret(cursor, revision), None)
+        self.begin_location_search(cursor, location, Origin::Caret(cursor, revision))
+    }
+
+    fn begin_location_search(
+        &mut self,
+        cursor: text_editor::Position,
+        location: Location,
+        origin: Origin,
+    ) -> Task<Message> {
+        let Some((source, _)) = Snapshot::current(self) else {
+            return Task::none();
+        };
+        if self.workspace.directory().is_none()
+            || source
+                .line(self, cursor.line)
+                .is_none_or(|line| line.get(..cursor.column).is_none())
+        {
+            return Task::none();
+        }
+        let cancel = CancellationToken::new();
+        let tab = self.preview().id;
+        let revision = self.editor.definition_revision;
+        self.editor.definition_request = Some((tab, revision));
+        self.editor.definitions.clear();
+        self.editor.usage_symbol = None;
+        self.editor.location_search = Some(Search {
+            tab,
+            revision,
+            session: self.editor.session_revision,
+            source,
+            caret: matches!(origin, Origin::Caret(..)).then_some(cursor),
+            cancel: cancel.clone(),
+        });
+        self.request_locations_at(cursor, location, origin, cancel)
+    }
+
+    pub(in crate::app) fn request_dependency_at_caret(
+        &self,
+        request: u64,
+        cancel: tokio_util::sync::CancellationToken,
+    ) -> Task<Message> {
+        let Some(cursor) = Snapshot::current(self).and_then(|(source, _)| source.caret(self))
+        else {
+            return Task::done(Message::Dependencies(
+                crate::app::dependencies::Event::Located(request, vec![]),
+            ));
+        };
+        self.request_locations_at(
+            cursor,
+            Location::Definition,
+            Origin::Package(cursor, request),
+            cancel,
+        )
     }
 
     fn request_locations_at(
@@ -295,7 +380,7 @@ impl App {
         cursor: text_editor::Position,
         location: Location,
         origin: Origin,
-        cancel: Option<tokio_util::sync::CancellationToken>,
+        cancel: CancellationToken,
     ) -> Task<Message> {
         use crate::infrastructure::language_server::service::Query;
         let Some((source, path)) = Snapshot::current(self) else {
@@ -333,15 +418,13 @@ impl App {
         let buffers = self.language_buffers();
         Task::future(async move {
             let method = location.method();
-            let query = if let Some(token) = cancel {
+            if matches!(origin, Origin::Hover(_)) {
                 tokio::select! {
-                    () = token.cancelled() => return None,
+                    () = cancel.cancelled() => return None,
                     () = tokio::time::sleep(std::time::Duration::from_millis(100)) => {}
                 }
-                Query::Cancellable(method, token)
-            } else {
-                Query::Method(method)
-            };
+            }
+            let query = Query::Cancellable(method, cancel.clone());
             let text = match source.load(&path).await {
                 Ok(text) => text,
                 Err(key) => {
@@ -354,14 +437,22 @@ impl App {
                     ));
                 }
             };
-            let position = source.absolute_position(&text, position)?;
-            let mut service = service.lock().await;
-            if matches!(&query, Query::Cancellable(_, token) if token.is_cancelled()) {
-                return None;
-            }
+            let Some(position) = source.absolute_position(&text, position) else {
+                return Some(Event::Definitions(
+                    generation,
+                    tab,
+                    source,
+                    origin,
+                    Err(crate::i18n::Key::EditorConflict),
+                ));
+            };
+            let mut service = tokio::select! {
+                () = cancel.cancelled() => return None,
+                lock = service.lock() => lock,
+            };
             service.configure(&configured);
             let drafts = if matches!(location, Location::Definition | Location::References)
-                && !matches!(origin, Origin::Hover(_))
+                && !matches!(origin, Origin::Hover(_) | Origin::Package(..))
             {
                 buffers.clone()
             } else {
@@ -380,26 +471,42 @@ impl App {
                 };
                 let is_declaration = |target: &Definition| target.declares(&path, start, name);
                 let on_declaration = matches!(location, Location::Definition)
-                    && !matches!(origin, Origin::Hover(_))
+                    && !matches!(origin, Origin::Hover(_) | Origin::Package(..))
                     && targets.iter().any(is_declaration);
                 if on_declaration {
                     let result = service
-                        .request(&root, &path, &text, position, Location::References.method())
+                        .request(
+                            &root,
+                            &path,
+                            &text,
+                            position,
+                            Query::Cancellable(Location::References.method(), cancel.clone()),
+                        )
                         .await?;
                     targets = parse(result, &root);
                     targets.retain(|target| !is_declaration(target));
                 }
                 drop(service);
-                prepare_paths(&mut targets, &root, !matches!(origin, Origin::Caret(..))).await;
+                tokio::select! {
+                    ()=cancel.cancelled()=>return Err(std::io::ErrorKind::Interrupted.into()),
+                    ()=prepare_paths(&mut targets, &root, !matches!(origin, Origin::Caret(..)))=>{}
+                }
+                if matches!(origin, Origin::Package(..)) {
+                    for target in &mut targets {
+                        if let Ok(path) = tokio::fs::canonicalize(&target.path).await {
+                            target.path = path;
+                        }
+                    }
+                }
                 if on_declaration || matches!(location, Location::References) {
                     let symbol = token.map(|(name, _)| name).unwrap_or_default();
-                    Locations::usages(targets, symbol, drafts).await
+                    Locations::usages(targets, symbol, drafts, cancel.clone()).await
                 } else {
                     Ok(Locations::definitions(targets))
                 }
             }
             .await
-            .map_err(|_: std::io::Error| crate::i18n::Key::EditorLanguageUnavailable);
+            .map_err(super::language_error);
             Some(Event::Definitions(
                 generation,
                 tab,
@@ -427,7 +534,23 @@ impl App {
         if generation != self.generation || self.preview().id != tab || !source.matches(self) {
             return Task::none();
         }
+        if let Origin::Click(revision) | Origin::Caret(_, revision) = origin
+            && self
+                .editor
+                .location_search
+                .as_ref()
+                .is_some_and(|search| search.revision == revision)
+        {
+            self.editor.location_search = None;
+        }
         match origin {
+            Origin::Package(cursor, request) if source.caret(self) == Some(cursor) => {
+                let paths = definitions
+                    .map(|found| found.targets.into_iter().map(|d| d.path).collect())
+                    .unwrap_or_default();
+                return self
+                    .update_dependencies(crate::app::dependencies::Event::Located(request, paths));
+            }
             Origin::Hover(revision) => {
                 if let Some(hover) = &mut self.editor.definition_hover
                     && hover.revision == revision

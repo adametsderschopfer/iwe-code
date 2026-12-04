@@ -563,6 +563,10 @@ Iced theme carries resolved colors, fonts, metrics, and icon shapes to the inter
 highlighting retains semantic roles. Theme changes preserve document state and invalidate cached
 drawing colors. See [theme files](themes.md) for the format and storage behavior.
 
+The editor requests inline hints for visible source rows. Each label uses its source byte offset.
+The view measures labels with the selected code font. It maps pointer positions back to source
+glyphs for selection, editing, and navigation. The source buffer retains only the original text.
+
 The left sidebar contains navigation and projects. A separate file panel sits beside the source
 preview, with a vertical toolbar on its left. Flat content panes use subtle separators instead of
 nested frames. macOS uses Helvetica Neue. Windows uses Segoe UI. Linux uses the bundled sans-serif
@@ -680,6 +684,14 @@ and asynchronous selection. They also verify native material state and graphics 
 Headless tests cannot verify native material appearance. Check appearance with a local application
 run. See [workspace behavior](workspace.md) for feature limits and provider authentication.
 
+### Project package management
+
+An installed language package reads the project graph and prepares package-manager arguments. The
+dependency panel binds a review to its workspace member. The process layer compares the reviewed
+files, runs the confirmed command, and returns actual changes. The panel reloads its graph after
+completion. Yarn source requests verify the lockfile checksum and extract to a profile-local,
+read-only cache.
+
 ### Editable text buffers
 
 `domain/language` defines language identities, UTF-16 positions, validated edits, and Markdown fence
@@ -691,6 +703,19 @@ project sessions. `infrastructure/formatter` selects project tools and runs boun
 formatting without rewriting source files. `app/editor` coordinates asynchronous language requests
 and rejects obsolete results. `ui/editor` renders completion, definition, and diagnostic surfaces.
 See [code assistance](language-servers.md) for supported programs and current limitations.
+
+Language packages can add methods when a project contains the configured tool and its configuration
+file. An explicit disable setting takes precedence. A changed tool selection invalidates the cached
+server session. The editor accepts the first successful formatting response, including an empty edit
+list.
+
+Workspace edit previews distinguish a new path from an existing empty file. The journal records
+absence on each side of a creation or undo. Creating a file requires an unused destination.
+TypeScript move actions request a proposal from the project compiler before any file creation.
+
+Language packages describe their debug adapters and transports. The editor owns launch selection,
+cancellation, and source navigation. `infrastructure/debugger` drives local debug adapters and reads
+their stack frames and variables. It shares bounded message framing with the language server client.
 
 `domain/editor` shares immutable text snapshots across saves, bounded undo history, searches, and
 language requests. Each edit creates a new snapshot. Workers retain the revision they received.

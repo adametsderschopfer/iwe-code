@@ -2,37 +2,62 @@
 
 use super::Session;
 use serde_json::{Value, json};
-use std::{collections::HashMap, io, path::Path, time::Duration};
+use std::{
+    collections::{HashMap, HashSet},
+    io,
+    path::Path,
+    time::Duration,
+};
 
 const CSS_DATA_URI: &str = "qiwe-css://profile/custom-data.json";
+mod inlays;
+mod semantic;
 
 #[cfg(test)]
 mod tests;
 
 pub(crate) struct Client {
+    pub(super) identity: std::sync::Arc<()>,
     session: Session,
     pub capabilities: Value,
     diagnostics: Diagnostics,
+    semantic: semantic::Cache,
+    hints: Option<inlays::Snapshot>,
+    hint_generation: u64,
     settings: Value,
     css_custom_data: Option<String>,
     sass_change_after_open: bool,
     folders: Value,
     documents: HashMap<String, (i32, String)>,
+    last_save: HashMap<String, u64>,
+    project_quiescent: Option<bool>,
+    progress: HashSet<String>,
+    pub(super) completed_progress: u64,
+    first_index: tokio::time::Instant,
 }
 
 impl Client {
+    pub(super) fn indexing(&self) -> bool {
+        self.project_quiescent == Some(false) || !self.progress.is_empty()
+    }
+
     pub(super) fn matches_document_versions(&self, edit: &Value) -> bool {
         edit["documentChanges"].as_array().is_none_or(|changes| {
             changes.iter().all(|change| {
                 let document = &change["textDocument"];
                 document["version"].is_null()
                     || document["uri"].as_str().is_some_and(|uri| {
-                        self.documents.get(uri).is_some_and(|(version, _)| {
-                            document["version"].as_i64() == Some(i64::from(*version))
-                        })
+                        // gopls and Phpactor use zero for files outside the open-document set.
+                        // Rename preparation checks their spelling and disk contents before commit.
+                        let expected = self.documents.get(uri).map_or(0, |(version, _)| *version);
+                        document["version"].as_i64() == Some(i64::from(expected))
                     })
             })
         })
+    }
+
+    pub(super) fn document_version(&self, uri: &str) -> Option<i32> {
+        self.documents.get(uri).map(|(version, _)| *version)
     }
 
     pub(crate) fn document_uris(&self) -> Vec<String> {
@@ -92,6 +117,7 @@ impl Client {
             });
         let session = Session::start(program, arguments, root)?;
         let mut client = Self {
+            identity: Default::default(),
             session,
             settings,
             css_custom_data,
@@ -99,7 +125,15 @@ impl Client {
             folders,
             capabilities: Value::Null,
             diagnostics: Diagnostics::default(),
+            semantic: semantic::Cache::default(),
+            hints: None,
+            hint_generation: 0,
             documents: HashMap::new(),
+            last_save: HashMap::new(),
+            project_quiescent: None,
+            progress: HashSet::new(),
+            completed_progress: 0,
+            first_index: tokio::time::Instant::now(),
         };
         let result = client.call("initialize", json!({
             "processId": std::process::id(),
@@ -108,11 +142,17 @@ impl Client {
             "workspaceFolders": client.folders,
             "capabilities": {
                 "general": {"positionEncodings": ["utf-16"]},
-                "workspace": {"configuration": true, "workspaceFolders": true, "workspaceEdit":{"documentChanges":true}},
+                "window":{"workDoneProgress":true},
+                "experimental": {"serverStatusNotification":true},
+                "workspace": {"applyEdit":true,"configuration": true, "workspaceFolders": true, "fileOperations":{"willRename":true}, "workspaceEdit":{"documentChanges":true,"resourceOperations":["create"],"failureHandling":"transactional"}, "semanticTokens":{"refreshSupport":true},"inlayHint":{"refreshSupport":true}},
                 "textDocument": {
+                    "callHierarchy": {"dynamicRegistration": false},
+                    "inlayHint": {"dynamicRegistration":false},
                     "synchronization": {"didSave": true},
+                    "semanticTokens": semantic::capabilities(),
+                    "documentSymbol": {"hierarchicalDocumentSymbolSupport":true},
                     "completion": {"completionItem": {"snippetSupport": false, "resolveSupport": {"properties":["documentation","detail","additionalTextEdits"]}, "documentationFormat": ["markdown", "plaintext"]}},
-                    "codeAction": {"codeActionLiteralSupport":{"codeActionKind":{"valueSet":["source.fixAll"]}}},
+                    "codeAction": {"dataSupport":true,"isPreferredSupport":true,"resolveSupport":{"properties":["edit"]},"codeActionLiteralSupport":{"codeActionKind":{"valueSet":["quickfix","refactor","source.fixAll"]}}},
                     "hover": {"contentFormat": ["markdown", "plaintext"]},
                     "definition": {"linkSupport": true},
                     "typeDefinition": {"linkSupport": true},
@@ -124,6 +164,9 @@ impl Client {
             }
         })).await?;
         client.capabilities = result["capabilities"].clone();
+        if result["serverInfo"]["name"] == "rust-analyzer" && client.project_quiescent.is_none() {
+            client.project_quiescent = Some(false);
+        }
         if client.capabilities["positionEncoding"]
             .as_str()
             .is_some_and(|value| value != "utf-16")
@@ -131,6 +174,7 @@ impl Client {
             return Err(io::Error::from(io::ErrorKind::Unsupported));
         }
         client.session.notify("initialized", json!({})).await?;
+        client.first_index = tokio::time::Instant::now() + Duration::from_secs(1);
         if client.css_custom_data.is_some() {
             client
                 .notify("css/customDataChanged", json!([[CSS_DATA_URI]]))
@@ -207,6 +251,40 @@ impl Client {
                 .insert(uri.to_owned(), (version, text.to_owned()));
         }
         self.diagnostics.remove(uri);
+        self.semantic.invalidate();
+        self.invalidate_hints();
+        Ok(())
+    }
+
+    pub(super) async fn document_saved(
+        &mut self,
+        uri: &str,
+        token: u64,
+        previous: &str,
+        saved: &str,
+    ) -> io::Result<()> {
+        let Some((_, open)) = self.documents.get(uri) else {
+            return Ok(());
+        };
+        let save = &self.capabilities["textDocumentSync"]["save"];
+        if !(save == true || save.is_object())
+            || self
+                .last_save
+                .get(uri)
+                .is_some_and(|latest| *latest >= token)
+        {
+            return Ok(());
+        }
+        let mut params = json!({"textDocument":{"uri":uri}});
+        if save["includeText"] == true {
+            params["text"] = json!(saved);
+        }
+        // A later edit may already be visible to this server while the disk write finishes.
+        if open == previous {
+            self.synchronize(uri, "", saved).await?;
+        }
+        self.notify("textDocument/didSave", params).await?;
+        self.last_save.insert(uri.to_owned(), token);
         Ok(())
     }
 
@@ -218,6 +296,9 @@ impl Client {
             )
             .await?;
             self.documents.remove(uri);
+            self.last_save.remove(uri);
+            self.semantic.close(uri);
+            self.invalidate_hints();
             self.diagnostics.remove(uri);
         }
         Ok(())
@@ -269,8 +350,8 @@ impl Client {
                 continue;
             }
             if message["id"].as_u64() == Some(request) {
-                if message.get("error").is_some() {
-                    return Err(io::Error::from(io::ErrorKind::Other));
+                if let Some(error) = message.get("error") {
+                    return Err(response_error(error));
                 }
                 return message
                     .get("result")
@@ -280,9 +361,114 @@ impl Client {
         }
     }
 
+    pub(super) async fn execute_edit_command(
+        &mut self,
+        params: Value,
+        buffers: crate::infrastructure::editor::workspace_edits::Buffers,
+        proposals: tokio::sync::mpsc::Sender<super::service::actions::command::Proposal>,
+        cancel: &tokio_util::sync::CancellationToken,
+    ) -> io::Result<()> {
+        use super::service::actions::command::{propose, synchronize_edits};
+        synchronize_edits(self, &buffers).await?;
+        let mut buffers = std::sync::Arc::new(buffers);
+        let mut started = std::time::SystemTime::now();
+        let request = self
+            .session
+            .request("workspace/executeCommand", params)
+            .await?;
+        let mut refused = false;
+        loop {
+            let message = tokio::select! {
+                ()=cancel.cancelled()=>return Err(io::ErrorKind::Interrupted.into()),
+                result=tokio::time::timeout(Duration::from_secs(30),self.session.receive())=>result.map_err(|_|io::ErrorKind::TimedOut)??,
+            };
+            if message["method"] == "workspace/applyEdit"
+                && let Some(id) = message.get("id")
+            {
+                let edit = &message["params"]["edit"];
+                let applied = if !refused && self.matches_document_versions(edit) {
+                    propose(edit.clone(), buffers.clone(), started, &proposals, cancel).await
+                } else {
+                    None
+                };
+                self.session
+                    .respond(id.clone(), json!({"applied":applied.is_some()}))
+                    .await?;
+                if let Some(next) = applied {
+                    synchronize_edits(self, &next).await?;
+                    buffers = std::sync::Arc::new(next);
+                    started = std::time::SystemTime::now();
+                } else {
+                    refused = true;
+                }
+            } else if message.get("method").is_some() {
+                self.handle(message).await?;
+            } else if message["id"].as_u64() == Some(request) {
+                if let Some(error) = message.get("error") {
+                    return Err(response_error(error));
+                }
+                if refused || message["result"]["applied"] == false {
+                    return Err(io::ErrorKind::Interrupted.into());
+                }
+                return Ok(());
+            }
+        }
+    }
+
     pub(crate) async fn poll(&mut self) -> io::Result<()> {
         let message = self.session.receive().await?;
         self.handle(message).await
+    }
+
+    /// Rust may answer a definition with no targets while it loads the Cargo workspace.
+    pub(super) async fn wait_for_project(
+        &mut self,
+        deadline: tokio::time::Instant,
+        cancel: Option<&tokio_util::sync::CancellationToken>,
+    ) -> io::Result<()> {
+        while self.project_quiescent == Some(false) {
+            if !self.poll_until(deadline, cancel).await? {
+                return Err(io::ErrorKind::WouldBlock.into());
+            }
+        }
+        Ok(())
+    }
+
+    async fn poll_until(
+        &mut self,
+        deadline: tokio::time::Instant,
+        cancel: Option<&tokio_util::sync::CancellationToken>,
+    ) -> io::Result<bool> {
+        if tokio::time::Instant::now() >= deadline {
+            return Ok(false);
+        }
+        tokio::select! {
+            biased;
+            ()=async {match cancel {Some(token)=>token.cancelled().await,None=>std::future::pending().await}}=>Err(io::ErrorKind::Interrupted.into()),
+            result=tokio::time::timeout_at(deadline,self.poll())=>match result {Ok(result)=>result.map(|()|true),Err(_)=>Ok(false)}
+        }
+    }
+
+    /// Some servers start indexing after their first empty response. Retry once after progress ends.
+    pub(super) async fn finished_index(
+        &mut self,
+        before: u64,
+        cancel: Option<&tokio_util::sync::CancellationToken>,
+    ) -> io::Result<bool> {
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(8);
+        loop {
+            if self.progress.is_empty() && self.completed_progress != before {
+                return Ok(true);
+            }
+            let next = if self.progress.is_empty() {
+                self.first_index.min(deadline)
+            } else {
+                deadline
+            };
+            if !self.poll_until(next, cancel).await? {
+                return Ok(false);
+            }
+        }
     }
 
     pub(crate) async fn document_diagnostics(&mut self, uri: &str) -> io::Result<Value> {
@@ -293,7 +479,17 @@ impl Client {
                     json!({"textDocument": {"uri": uri}}),
                 )
                 .await?;
-            return Ok(result["items"].clone());
+            // A server can publish compiler errors separately from the diagnostics it returns.
+            let mut items = result["items"].as_array().cloned().unwrap_or_default();
+            let version = self.documents.get(uri).map(|(version, _)| *version);
+            if let Some(published) = self
+                .diagnostics
+                .current(uri, version)
+                .and_then(Value::as_array)
+            {
+                super::merge_diagnostics(&mut items, published);
+            }
+            return Ok(Value::Array(items));
         }
         while let Some(message) = self.session.try_receive()? {
             self.handle(message).await?;
@@ -324,6 +520,7 @@ impl Client {
                 {
                     json!(self.css_custom_data)
                 }
+                "workspace/applyEdit" => json!({"applied":false}),
                 "workspace/workspaceFolders" => self.folders.clone(),
                 "workspace/configuration" => Value::Array(
                     message["params"]["items"]
@@ -336,18 +533,58 @@ impl Client {
                         })
                         .unwrap_or_default(),
                 ),
-                "client/registerCapability"
-                | "client/unregisterCapability"
-                | "window/workDoneProgress/create" => Value::Null,
+                "workspace/semanticTokens/refresh" => {
+                    self.semantic.invalidate();
+                    Value::Null
+                }
+                "workspace/inlayHint/refresh" => {
+                    self.invalidate_hints();
+                    Value::Null
+                }
+                "window/workDoneProgress/create" => {
+                    self.progress.insert(message["params"]["token"].to_string());
+                    Value::Null
+                }
+                "client/registerCapability" | "client/unregisterCapability" => Value::Null,
                 _ => return self.session.reject(id.clone()).await,
             };
             return self.session.respond(id.clone(), result).await;
         }
-        if method == "textDocument/publishDiagnostics" {
+        if method == "$/progress" {
+            let token = message["params"]["token"].to_string();
+            match message["params"]["value"]["kind"].as_str() {
+                Some("begin") => {
+                    self.progress.insert(token);
+                }
+                Some("end") if self.progress.remove(&token) => {
+                    self.completed_progress = self.completed_progress.wrapping_add(1);
+                }
+                _ => {}
+            }
+        } else if method == "textDocument/publishDiagnostics" {
             self.diagnostics.publish(message["params"].clone());
+        } else if method == "experimental/serverStatus"
+            && let Some(ready) = message["params"]["quiescent"].as_bool()
+        {
+            self.project_quiescent = Some(ready);
         }
         Ok(())
     }
+}
+
+fn response_error(error: &Value) -> io::Error {
+    let kind = match error["code"].as_i64() {
+        Some(-32801 | -32802) => io::ErrorKind::WouldBlock,
+        Some(-32800) => io::ErrorKind::Interrupted,
+        Some(-32601) => io::ErrorKind::Unsupported,
+        _ => io::ErrorKind::Other,
+    };
+    io::Error::new(
+        kind,
+        error["message"]
+            .as_str()
+            .unwrap_or("Language server request failed"),
+    )
 }
 
 #[derive(Default)]

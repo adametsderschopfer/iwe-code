@@ -3,8 +3,12 @@
 use super::{
     assets,
     client::Client,
+    merge_diagnostics,
     routing::{self, Installed, Roots},
 };
+pub(crate) mod actions;
+mod file_moves;
+pub(crate) mod hierarchy;
 use crate::domain::language::{Language, Position, embedded};
 use serde_json::{Value, json};
 use std::{
@@ -14,10 +18,16 @@ use std::{
     sync::Arc,
 };
 
+use crate::domain::language::inlays::Hints;
+
 pub(crate) enum Query<'a> {
     Method(&'a str),
     Cancellable(&'a str, tokio_util::sync::CancellationToken),
+    WorkspaceSymbols(&'a str, tokio_util::sync::CancellationToken),
     Rename(&'a str),
+    MoveFile(&'a url::Url),
+    Inlays(std::ops::Range<usize>, &'a mut Option<Arc<Hints>>),
+    Actions(actions::Request<'a>, tokio_util::sync::CancellationToken),
 }
 
 impl<'a> From<&'a str> for Query<'a> {
@@ -28,11 +38,24 @@ impl<'a> From<&'a str> for Query<'a> {
 
 pub(crate) use super::completions::Resolver as CompletionResolver;
 
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct NavigationSupport {
+    pub actions: bool,
+    pub hierarchy: bool,
+    pub type_definition: bool,
+    pub implementation: bool,
+    pub signature: bool,
+    pub outline: bool,
+    pub symbols: bool,
+}
+
 #[derive(Default)]
 pub(crate) struct Service {
+    hierarchy_provider: Option<routing::Key>,
     configured: std::collections::BTreeMap<String, String>,
     root: PathBuf,
     clients: HashMap<routing::Key, Client>,
+    command_sessions: HashMap<routing::Key, std::sync::Weak<()>>,
     cancellation: tokio_util::sync::CancellationToken,
     packs: Arc<Vec<Installed>>,
     interpreter: Option<PathBuf>,
@@ -44,6 +67,93 @@ pub(crate) struct Service {
 }
 
 impl Service {
+    /// Some workspace indexes select a whole declaration. Refine only the selected result.
+    pub(crate) async fn symbol_selection(
+        &mut self,
+        root: &Path,
+        symbol: &crate::domain::language::symbols::Symbol,
+        cancel: tokio_util::sync::CancellationToken,
+    ) -> Option<crate::domain::language::Range> {
+        use crate::domain::language::symbols;
+        use tokio::io::AsyncReadExt;
+        let range = symbol.range;
+        if range.start.line == range.end.line
+            && range.end.character.checked_sub(range.start.character)
+                == u32::try_from(symbol.name.encode_utf16().count()).ok()
+        {
+            return Some(range);
+        }
+        let text = match self.buffers.iter().find(|(path, _)| path == &symbol.path) {
+            Some((_, text)) => Arc::clone(text),
+            None => {
+                let limit = crate::domain::editor::LIMIT;
+                let metadata = tokio::fs::metadata(&symbol.path).await.ok()?;
+                if !metadata.is_file() || metadata.len() > limit as u64 {
+                    return None;
+                }
+                let file = tokio::fs::File::open(&symbol.path).await.ok()?;
+                let mut text = String::new();
+                file.take(limit as u64 + 1)
+                    .read_to_string(&mut text)
+                    .await
+                    .ok()?;
+                if text.len() > limit {
+                    return None;
+                }
+                Arc::new(text)
+            }
+        };
+        let value = self
+            .request(
+                root,
+                &symbol.path,
+                &text,
+                range.start,
+                Query::Cancellable("textDocument/documentSymbol", cancel),
+            )
+            .await
+            .ok()?;
+        let pos = |p: Position| (p.line, p.character);
+        let outline = symbols::read(&value, Some(&symbol.path));
+        let mut matches = outline.iter().filter(|entry| {
+            entry.name == symbol.name
+                && entry.path == symbol.path
+                && pos(range.start) <= pos(entry.range.start)
+                && pos(entry.range.end) <= pos(range.end)
+        });
+        let candidate = matches.next()?;
+        matches.next().is_none().then_some(candidate.range)
+    }
+
+    pub(crate) fn navigation_support(&self, root: &Path, path: &Path) -> NavigationSupport {
+        let mut roots = Roots::default();
+        let mut available = |method| {
+            routing::providers(
+                &self.packs,
+                &mut roots,
+                root,
+                path,
+                method,
+                Language::for_path(path),
+            )
+            .iter()
+            .any(|provider| {
+                self.clients.get(&provider.key).map_or_else(
+                    || provider.declares(method, &self.packs),
+                    |client| supports(&client.capabilities, method),
+                )
+            })
+        };
+        NavigationSupport {
+            actions: available("textDocument/codeAction"),
+            hierarchy: available(hierarchy::PREPARE),
+            type_definition: available("textDocument/typeDefinition"),
+            implementation: available("textDocument/implementation"),
+            signature: available("textDocument/signatureHelp"),
+            outline: available("textDocument/documentSymbol"),
+            symbols: available("workspace/symbol"),
+        }
+    }
     fn snapshot(&self, path: &Path, text: &str) -> Arc<String> {
         self.buffers
             .iter()
@@ -61,6 +171,60 @@ impl Service {
 
     pub(crate) fn completion_resolver(&self) -> Option<CompletionResolver> {
         self.resolver.clone()
+    }
+
+    /// Reuse the providers synchronized during the diagnostic pass.
+    pub(crate) async fn semantic_tokens(
+        &mut self,
+        root: &Path,
+        path: &Path,
+        text: &str,
+    ) -> Option<Arc<crate::domain::language::semantic::Tokens>> {
+        let uri = url::Url::from_file_path(path).ok()?;
+        let providers = routing::providers(
+            &self.packs,
+            &mut Roots::default(),
+            root,
+            path,
+            "textDocument/semanticTokens/full",
+            Language::for_path(path),
+        );
+        for provider in providers {
+            if let Some(client) = self.clients.get_mut(&provider.key) {
+                let response = tokio::select! {
+                    () = self.cancellation.cancelled() => return None,
+                    response = client.semantic_tokens(uri.as_str(), text) => response,
+                };
+                if let Ok(Some(tokens)) = response {
+                    return Some(tokens);
+                }
+            }
+        }
+        None
+    }
+
+    /// Request hints from a synchronized language provider for the visible part of the document.
+    pub(crate) async fn inlay_hints(
+        &mut self,
+        root: &Path,
+        path: &Path,
+        text: &str,
+        rows: std::ops::Range<usize>,
+    ) -> Option<Arc<crate::domain::language::inlays::Hints>> {
+        let mut result = None;
+        self.request(
+            root,
+            path,
+            text,
+            Position {
+                line: 0,
+                character: 0,
+            },
+            Query::Inlays(rows, &mut result),
+        )
+        .await
+        .ok()?;
+        result
     }
 
     /// A server can invalidate its completion cache with the next completion list.
@@ -103,6 +267,7 @@ impl Service {
     pub(crate) async fn maintain(&mut self, root: &Path, buffers: Vec<(PathBuf, Arc<String>)>) {
         if self.cancellation.is_cancelled() {
             self.clients.clear();
+            self.command_sessions.clear();
             self.resolver = None;
             self.origins.clear();
             self.buffers.clear();
@@ -111,10 +276,16 @@ impl Service {
         }
         if self.root != root || buffers.is_empty() {
             self.clients.clear();
+            self.command_sessions.clear();
             self.resolver = None;
             self.origins.clear();
             self.root = root.to_owned();
         }
+        let mut roots = routing::Roots::default();
+        self.clients
+            .retain(|key, _| key.tools_current(&self.packs, &mut roots));
+        self.command_sessions
+            .retain(|key, _| key.tools_current(&self.packs, &mut roots));
         self.tagged_styles.retain(&buffers);
         self.buffers = buffers;
         let mut failed = Vec::new();
@@ -137,9 +308,41 @@ impl Service {
         self.origins
             .retain(|_, origin| self.buffers.iter().any(|(path, _)| path == origin));
     }
+    pub(crate) async fn document_saved(
+        &mut self,
+        path: &Path,
+        token: u64,
+        previous: &str,
+        saved: &str,
+    ) {
+        let Ok(uri) = url::Url::from_file_path(path) else {
+            return;
+        };
+        if self
+            .origins
+            .get(uri.as_str())
+            .is_none_or(|origin| origin != path)
+        {
+            return;
+        }
+        let mut disconnected = Vec::new();
+        for (key, client) in &mut self.clients {
+            if client
+                .document_saved(uri.as_str(), token, previous, saved)
+                .await
+                .is_err()
+            {
+                disconnected.push(key.clone());
+            }
+        }
+        for key in disconnected {
+            self.clients.remove(&key);
+        }
+    }
     pub(crate) fn configure(&mut self, configured: &std::collections::BTreeMap<String, String>) {
         if &self.configured != configured {
             self.clients.clear();
+            self.command_sessions.clear();
             self.resolver = None;
             self.configured = configured.clone();
         }
@@ -169,13 +372,26 @@ impl Service {
         position: Position,
         query: Query<'_>,
     ) -> io::Result<Value> {
-        let (method, rename, cancellation) = match query {
+        let mut actions = None;
+        let mut inlays = None;
+        let (method, argument, cancellation) = match query {
+            Query::Inlays(rows, out) => {
+                inlays = Some((rows, out));
+                ("textDocument/inlayHint", None, None)
+            }
+            Query::Actions(request, cancel) => {
+                actions = Some(request);
+                ("textDocument/codeAction", None, Some(cancel))
+            }
             Query::Method(method) => (method, None, None),
             Query::Cancellable(method, token) => (method, None, Some(token)),
+            Query::MoveFile(target) => ("workspace/willRenameFiles", Some(target.as_str()), None),
             Query::Rename(name) => ("textDocument/rename", Some(name), None),
+            Query::WorkspaceSymbols(query, token) => ("workspace/symbol", Some(query), Some(token)),
         };
         if self.root != root {
             self.clients.clear();
+            self.command_sessions.clear();
             self.resolver = None;
             self.root = root.to_owned();
         }
@@ -186,7 +402,9 @@ impl Service {
         if language == Some(Language::Env) {
             return Ok(super::environment::request(root, path, text, position, method).await);
         }
-        let block = if language == Some(Language::Markdown) {
+        let block = if inlays.is_some() || method == "workspace/willRenameFiles" {
+            None
+        } else if language == Some(Language::Markdown) {
             embedded::at(text, position)
         } else if method == "textDocument/definition"
             && path.extension().is_some_and(|v| v == "svelte")
@@ -272,6 +490,9 @@ impl Service {
                 ))
             }
         });
+        if actions.is_some() && block.is_some() {
+            return Err(io::ErrorKind::Unsupported.into());
+        }
         let server_path = projected_path.as_deref().unwrap_or(path);
         let server_text = block.as_ref().map_or(text, |block| block.text.as_str());
         if block.is_some() && method == "textDocument/formatting" {
@@ -290,6 +511,28 @@ impl Service {
             block.as_ref().map(|b| b.language).or(language),
         );
         let has_providers = !providers.is_empty();
+        if has_providers
+            && method == "textDocument/definition"
+            && let Some(native @ (Language::Go | Language::Rust)) = language
+            && match native {
+                Language::Go => text.contains("//go:embed") || text.contains("include"),
+                _ => text.contains("include"),
+            }
+        {
+            let snapshot = self.snapshot(server_path, server_text);
+            let request = assets::native(root, path, native, snapshot, position);
+            let found = if let Some(token) = &cancellation {
+                tokio::select! {
+                    () = token.cancelled() => return Err(io::ErrorKind::Interrupted.into()),
+                    result = request => result,
+                }
+            } else {
+                request.await
+            };
+            if let Some(found) = found {
+                return Ok(found);
+            }
+        }
         let css = language == Some(Language::Css) && has_providers;
         let variable = method == "qiwe/cssVariable";
         if (css && variable)
@@ -352,6 +595,14 @@ impl Service {
                 return Err(io::ErrorKind::Interrupted.into());
             }
             let key = &provider.key;
+            if self
+                .command_sessions
+                .get(key)
+                .is_some_and(|owner| owner.strong_count() > 0)
+            {
+                last_error = io::ErrorKind::WouldBlock.into();
+                continue;
+            }
             if !self.clients.contains_key(key) {
                 let launch = match provider.launch(
                     &self.packs,
@@ -427,15 +678,96 @@ impl Service {
                     .synchronize(&uri, &provider.language, server_text)
                     .await?;
                 self.origins.insert(uri.clone(), path.to_owned());
-                let result = perform(
+                if provider.language == "rust"
+                    && (actions.is_some()
+                        || matches!(
+                            method,
+                            "textDocument/definition"
+                                | hierarchy::PREPARE
+                                | "textDocument/hover"
+                                | "textDocument/signatureHelp"
+                                | "textDocument/implementation"
+                                | "textDocument/references"
+                                | "textDocument/rename"
+                                | "textDocument/typeDefinition"
+                                | "workspace/symbol"
+                                | "workspace/willRenameFiles"
+                                | "experimental/runnables"
+                                | crate::domain::language::pack::RUST_MACRO_EXPANSION
+                        ))
+                {
+                    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(30);
+                    client
+                        .wait_for_project(deadline, cancellation.as_ref())
+                        .await?;
+                }
+                if let Some((rows, out)) = inlays.as_mut() {
+                    if let Some(hints) = client
+                        .inlay_hints(&uri, server_text, rows.clone(), &self.cancellation)
+                        .await?
+                        && !hints.is_empty()
+                    {
+                        **out = Some(hints);
+                        return Ok(Value::Bool(true));
+                    }
+                    return Ok(Value::Null);
+                }
+                if let Some(request) = actions.as_mut() {
+                    if provider.language == "php" {
+                        client
+                            .finished_index(client.completed_progress, cancellation.as_ref())
+                            .await?;
+                    }
+                    request
+                        .collect(
+                            client,
+                            key,
+                            key.name(&self.packs),
+                            &uri,
+                            cancellation.as_ref(),
+                        )
+                        .await?;
+                    return Ok(Value::Null);
+                }
+                let progress = client.completed_progress;
+                let mut result = perform(
                     client,
                     &uri,
                     position,
                     method,
-                    rename,
+                    argument,
                     cancellation.as_ref(),
                 )
                 .await?;
+                if provider.language == "php"
+                    && (method == "textDocument/rename"
+                        || (matches!(
+                            method,
+                            "textDocument/definition"
+                                | "textDocument/hover"
+                                | "textDocument/references"
+                                | "textDocument/implementation"
+                                | "workspace/symbol"
+                                | hierarchy::PREPARE
+                        ) && (result.is_null()
+                            || result.as_array().is_some_and(Vec::is_empty))))
+                    && client
+                        .finished_index(progress, cancellation.as_ref())
+                        .await?
+                {
+                    result = perform(
+                        client,
+                        &uri,
+                        position,
+                        method,
+                        argument,
+                        cancellation.as_ref(),
+                    )
+                    .await?;
+                }
+                if method == "textDocument/rename" && client.indexing() {
+                    return Err(io::ErrorKind::WouldBlock.into());
+                }
                 if method == "textDocument/definition" && provider.language == "vue" {
                     return super::vue_events::follow(
                         client,
@@ -452,6 +784,16 @@ impl Service {
             }
             .await;
             match result {
+                // An empty response from the selected formatter means the document already matches its style.
+                Ok(value) if method == "textDocument/formatting" => {
+                    return Ok(if value.is_null() { json!([]) } else { value });
+                }
+                Err(error)
+                    if method == "textDocument/formatting"
+                        && error.kind() != io::ErrorKind::Unsupported =>
+                {
+                    return Err(error);
+                }
                 Ok(value) if method == "textDocument/completion" => {
                     let owner = (block.is_none()
                         && client.capabilities["completionProvider"]["resolveProvider"] == true)
@@ -472,10 +814,28 @@ impl Service {
                         || value["items"].as_array().is_some_and(Vec::is_empty);
                     answer = Some(value);
                     if !empty {
+                        if method == hierarchy::PREPARE {
+                            self.hierarchy_provider = Some(key.clone());
+                        }
                         break;
                     }
                 }
+                Err(error)
+                    if method == "textDocument/rename"
+                        && error.kind() == io::ErrorKind::WouldBlock =>
+                {
+                    return Err(error);
+                }
                 Err(error) if error.kind() == io::ErrorKind::Interrupted => return Err(error),
+                // The process remains healthy while its project index changes.
+                Err(error)
+                    if matches!(
+                        error.kind(),
+                        io::ErrorKind::WouldBlock | io::ErrorKind::Unsupported
+                    ) =>
+                {
+                    last_error = error;
+                }
                 Err(error) => {
                     if self.resolver.as_ref().is_some_and(|r| r.owns(key)) {
                         self.resolver = None;
@@ -500,7 +860,9 @@ impl Service {
                         items.retain(|item| edits_stay_in_block(item, block));
                     }
                 }
-                if let Ok(original) = url::Url::from_file_path(path) {
+                if method != hierarchy::PREPARE
+                    && let Ok(original) = url::Url::from_file_path(path)
+                {
                     restore_uri(&mut value, &uri, original.as_str());
                 }
             }
@@ -509,31 +871,18 @@ impl Service {
     }
 }
 
-fn merge_diagnostics(target: &mut Vec<Value>, items: &[Value]) {
-    for item in items {
-        let duplicate = target.iter().any(|previous| {
-            [
-                "range",
-                "message",
-                "severity",
-                "code",
-                "codeDescription",
-                "tags",
-                "relatedInformation",
-            ]
-            .iter()
-            .all(|key| previous[*key] == item[*key])
-        });
-        if !duplicate {
-            target.push(item.clone());
-        }
-    }
-}
-
 fn supports(capabilities: &Value, method: &str) -> bool {
     let name = match method {
+        "workspace/willRenameFiles" => {
+            return capabilities["workspace"]["fileOperations"]["willRename"].is_object();
+        }
+        hierarchy::PREPARE => "callHierarchyProvider",
+        "textDocument/inlayHint" => "inlayHintProvider",
         "textDocument/hover" => "hoverProvider",
         "textDocument/definition" => "definitionProvider",
+        "textDocument/documentSymbol" => "documentSymbolProvider",
+        "textDocument/codeLens" => "codeLensProvider",
+        "workspace/symbol" => "workspaceSymbolProvider",
         "textDocument/typeDefinition" => "typeDefinitionProvider",
         "textDocument/implementation" => "implementationProvider",
         "textDocument/signatureHelp" => "signatureHelpProvider",
@@ -554,11 +903,37 @@ async fn perform(
     uri: &str,
     position: Position,
     method: &str,
-    rename: Option<&str>,
+    argument: Option<&str>,
     cancel: Option<&tokio_util::sync::CancellationToken>,
 ) -> io::Result<Value> {
     if method == "textDocument/diagnostic" {
         return client.document_diagnostics(uri).await;
+    }
+    if method == "workspace/willRenameFiles" {
+        return file_moves::request(
+            client,
+            uri,
+            argument.ok_or(io::ErrorKind::InvalidInput)?,
+            cancel,
+        )
+        .await;
+    }
+    if method == "workspace/symbol" {
+        return client
+            .call_cancellable(
+                method,
+                json!({"query":argument.unwrap_or_default()}),
+                cancel,
+            )
+            .await;
+    }
+    if matches!(
+        method,
+        "textDocument/documentSymbol" | "textDocument/codeLens"
+    ) {
+        return client
+            .call_cancellable(method, json!({"textDocument":{"uri":uri}}), cancel)
+            .await;
     }
     if method == "textDocument/codeAction" {
         return super::fixes::document_edits(client, uri, position, cancel).await;
@@ -582,7 +957,7 @@ async fn perform(
         if method == "textDocument/references" {
             params["context"] = json!({"includeDeclaration":false});
         }
-        if let Some(name) = rename {
+        if let Some(name) = argument {
             params["newName"] = json!(name);
         }
     }
@@ -603,7 +978,7 @@ async fn perform(
             return Ok(target);
         }
     }
-    if rename.is_some() && !client.matches_document_versions(&value) {
+    if method == "textDocument/rename" && !client.matches_document_versions(&value) {
         return Err(io::ErrorKind::InvalidData.into());
     }
     Ok(value)

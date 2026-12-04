@@ -1,5 +1,8 @@
 //! Move focus between form fields and reveal the selected field in its scroll area.
 
+mod control;
+pub(crate) use control::control;
+
 use crate::ui::theme::iced;
 use iced::{
     Element, Event, Length, Rectangle, Renderer, Size, Theme, Vector,

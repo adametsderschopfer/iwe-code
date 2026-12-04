@@ -26,7 +26,9 @@ fn excerpts_follow_utf16_locations_and_prefer_open_drafts() {
     let previews = read(
         locations,
         vec![(draft, Arc::new("  /*🌱*/ Widget; Alias".into()))],
-    );
+        &tokio_util::sync::CancellationToken::new(),
+    )
+    .unwrap();
     for (preview, expected) in previews[..3].iter().zip(["Widget", "Widget", "Alias"]) {
         let preview = preview.as_ref().unwrap();
         assert_eq!(&preview.text[preview.highlight.clone()], expected);

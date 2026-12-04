@@ -19,11 +19,37 @@ pub(crate) enum Event {
     Import,
     Imported(Result<Option<Box<Definition>>, Error>),
     Select(String),
+    PreviewLanguage(PreviewLanguage),
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(crate) enum PreviewLanguage {
+    #[default]
+    Rust,
+    Php,
+    Go,
+    TypeScript,
+    JavaScript,
+}
+
+impl PreviewLanguage {
+    pub(crate) fn for_extension(extension: &str) -> Option<Self> {
+        Some(match extension.to_ascii_lowercase().as_str() {
+            "rs" => Self::Rust,
+            "php" | "phtml" => Self::Php,
+            "go" => Self::Go,
+            "ts" | "cts" | "mts" | "tsx" => Self::TypeScript,
+            "js" | "cjs" | "mjs" | "jsx" => Self::JavaScript,
+            _ => return None,
+        })
+    }
 }
 
 #[derive(Default)]
 pub(crate) struct State {
     installed: BTreeMap<String, InstalledTheme>,
+    pub(crate) preview_language: Option<PreviewLanguage>,
+    pub(crate) snippets: crate::ui::code::snippets::Snippets,
     pub(crate) ready: bool,
     pub(crate) importing: bool,
     pub(crate) error: Option<Key>,
@@ -57,6 +83,7 @@ impl State {
 impl App {
     pub(super) fn update_themes(&mut self, event: Event) -> Task<Message> {
         match event {
+            Event::PreviewLanguage(language) => self.themes.preview_language = Some(language),
             Event::Loaded(definitions) => {
                 self.themes.installed.clear();
                 for definition in definitions {

@@ -81,9 +81,24 @@ impl Link<'_> {
             let stylesheet = crate::domain::language::hover::is_stylesheet(path);
             let asset =
                 command && (stylesheet || crate::domain::language::asset_literal::supports(path));
-            let bytes = asset
-                .then(|| crate::domain::language::asset_literal::candidate(run.text, glyph.start))
+            let native = command
+                .then(|| crate::domain::language::Language::for_path(path))
                 .flatten()
+                .and_then(|language| {
+                    crate::domain::language::asset_literal::native::candidate(
+                        language,
+                        run.text,
+                        glyph.start,
+                    )
+                });
+            let bytes = native
+                .or_else(|| {
+                    asset
+                        .then(|| {
+                            crate::domain::language::asset_literal::candidate(run.text, glyph.start)
+                        })
+                        .flatten()
+                })
                 .or_else(|| {
                     if stylesheet {
                         crate::domain::language::hover::word(run.text, glyph.start, true)

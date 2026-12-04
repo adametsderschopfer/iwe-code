@@ -62,6 +62,260 @@ fn rejects_responses_after_the_pointer_left_the_document() {
     assert!(app.editor.documentation.is_none());
 }
 
+#[tokio::test]
+#[ignore = "requires rust-analyzer and the official Rust language profile"]
+async fn editor_expands_a_workspace_macro_with_the_installed_rust_package() {
+    use crate::{app::editor::menu, infrastructure::language_server::routing};
+    use std::path::PathBuf;
+
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().canonicalize().unwrap();
+    std::fs::create_dir(root.join("src")).unwrap();
+    std::fs::write(
+        root.join("Cargo.toml"),
+        "[package]\nname='expand'\nversion='0.1.0'\nedition='2021'\n",
+    )
+    .unwrap();
+    let file = root.join("src/lib.rs");
+    let source =
+        "macro_rules! twice { ($n:expr) => { $n + $n }; }\npub fn value() -> u32 { twice!(21) }\n";
+    std::fs::write(&file, source).unwrap();
+    let mut app = App::new(Rc::new(I18n::new(Language::English)));
+    app.workspace
+        .create_space("Macros".into(), vec![root.clone()]);
+    app.loaded = true;
+    let _ = app.open_file(file);
+    let tab = app.preview().id;
+    let _ = app.finish_preview(tab, Ok(Document::new(source.into(), "rs")));
+    assert!(!app.can_expand_macro());
+    let profile = PathBuf::from(std::env::var_os("IWE_LANGUAGE_PACK_SOURCES").unwrap())
+        .join("packages/rust/language.json");
+    let adapter = std::env::current_exe().unwrap();
+    let packs = routing::load(vec![(profile.clone(), adapter.clone(), true)]).unwrap();
+    let _ = app.apply_language_packs(0, root.clone(), Ok(packs));
+    assert!(
+        iced_test::Simulator::with_size(iced::Settings::default(), (1200., 720.), app.view())
+            .find(Id::from(format!("text-editor-{tab}")))
+            .is_ok()
+    );
+    let open_menu = |app: &mut App, line: usize, column: usize| {
+        let _ = app.update(menu::message(menu::Event::Open(
+            tab,
+            iced::Point::ORIGIN,
+            Some(text_editor::Position { line, column }),
+        )));
+    };
+    open_menu(
+        &mut app,
+        1,
+        source.lines().nth(1).unwrap().find("twice").unwrap() + 2,
+    );
+    assert!(
+        app.editor_menu_items(app.editor.menu.as_ref().unwrap())
+            .contains(&menu::Action::ExpandMacro)
+    );
+    finish(
+        &mut app,
+        menu::message(menu::Event::Choose(menu::Action::ExpandMacro)),
+    )
+    .await;
+    let card = app
+        .editor
+        .documentation
+        .as_ref()
+        .and_then(|r| r.card.as_ref())
+        .unwrap();
+    assert!(card.title.contains("twice"), "{}", card.title);
+    assert!(
+        matches!(&card.blocks[..], [Body::Code { language, source }] if language == "rust" && source.replace(' ', "").contains("21+21"))
+    );
+    assert!(
+        iced_test::Simulator::with_size(iced::Settings::default(), (1200., 720.), app.view())
+            .find(Id::from("editor-documentation"))
+            .is_ok()
+    );
+    open_menu(&mut app, 1, 8);
+    finish(
+        &mut app,
+        menu::message(menu::Event::Choose(menu::Action::ExpandMacro)),
+    )
+    .await;
+    assert!(app.editor.documentation.is_none());
+    let packs = routing::load(vec![(profile, adapter, false)]).unwrap();
+    let _ = app.apply_language_packs(0, root, Ok(packs));
+    assert!(!app.can_expand_macro());
+}
+
+#[tokio::test]
+#[ignore = "uses the official TypeScript, Rust, Go, and PHP profiles and their language servers"]
+async fn editor_completes_and_documents_a_project_symbol_in_each_language() {
+    use crate::{app::editor, infrastructure::language_server::routing};
+    use std::path::PathBuf;
+    let packs = PathBuf::from(std::env::var_os("IWE_LANGUAGE_PACK_SOURCES").unwrap());
+    for (package, file, manifest, config, source, prefix, expected) in [
+        (
+            "typescript",
+            "badge.ts",
+            "tsconfig.json",
+            "{}",
+            "/** Returns the badge label. */\nfunction badgeLabel(): string { return 'ok'; }\nconst result = badgeLa;\n",
+            "badgeLa",
+            "badgeLabel",
+        ),
+        (
+            "typescript",
+            "badge.js",
+            "jsconfig.json",
+            "{\"compilerOptions\":{\"checkJs\":true}}",
+            "/** Returns the badge label. */\nfunction badgeLabel() { return 'ok'; }\nconst result = badgeLa;\n",
+            "badgeLa",
+            "badgeLabel",
+        ),
+        (
+            "rust",
+            "src/lib.rs",
+            "Cargo.toml",
+            "[package]\nname='badges'\nversion='0.1.0'\nedition='2021'\n",
+            "/// Returns the badge label.\nfn badge_label() -> u32 { 1 }\npub fn demo() { let _ = badge_la; }\n",
+            "badge_la",
+            "badge_label",
+        ),
+        (
+            "go",
+            "badge.go",
+            "go.mod",
+            "module example.test/badges\n\ngo 1.23.0\n",
+            "package badges\n// BadgeLabel returns the badge label.\nfunc BadgeLabel() string { return \"ok\" }\nfunc Demo() { _ = BadgeLa }\n",
+            "BadgeLa",
+            "BadgeLabel",
+        ),
+        (
+            "php",
+            "Badge.php",
+            "composer.json",
+            "{\"name\":\"example/badges\"}",
+            "<?php\nclass Badge {\n/** Returns the badge label. */\npublic function badgeLabel(): string { return 'ok'; }\npublic function demo() { return $this->badgeLa(); }\n}\n",
+            "badgeLa",
+            "badgeLabel",
+        ),
+    ] {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().canonicalize().unwrap();
+        let path = root.join(file);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(root.join(manifest), config).unwrap();
+        std::fs::write(&path, source).unwrap();
+        let mut app = App::new(Rc::new(I18n::new(Language::English)));
+        app.workspace
+            .create_space("Symbols".into(), vec![root.clone()]);
+        app.loaded = true;
+        let profiles = routing::load(vec![(
+            packs.join("packages").join(package).join("language.json"),
+            std::env::current_exe().unwrap(),
+            true,
+        )])
+        .unwrap();
+        let _ = app.apply_language_packs(0, root, Ok(profiles));
+        let _ = app.open_file(path.clone());
+        let tab = app.preview().id;
+        let _ = app.finish_preview(
+            tab,
+            Ok(Document::new(
+                source.into(),
+                path.extension().unwrap().to_str().unwrap(),
+            )),
+        );
+        let at = source.rfind(prefix).unwrap();
+        let position = |byte: usize| text_editor::Position {
+            line: source[..byte].bytes().filter(|b| *b == b'\n').count(),
+            column: source[..byte].rsplit('\n').next().unwrap().len(),
+        };
+        app.preview_mut()
+            .editor
+            .as_mut()
+            .unwrap()
+            .content
+            .move_to(text_editor::Cursor {
+                position: position(at + prefix.len()),
+                selection: None,
+            });
+        let index = tokio::time::timeout(std::time::Duration::from_secs(30), async {
+            loop {
+                finish(&mut app, Message::Editor(editor::Event::Complete(tab))).await;
+                if let Some(index) = app.editor.suggestions.as_ref().and_then(|s| {
+                    s.items.iter().position(|it| {
+                        it["label"].as_str().is_some_and(|v| {
+                            v == expected
+                                || v.strip_prefix(expected)
+                                    .is_some_and(|suffix| suffix.starts_with('('))
+                        })
+                    })
+                }) {
+                    break index;
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(150)).await;
+            }
+        })
+        .await
+        .unwrap_or_else(|_| panic!("{file}: project completion missing"));
+        assert!(
+            iced_test::Simulator::with_size(iced::Settings::default(), (1200., 720.), app.view())
+                .find(Id::from("editor-completion-popup"))
+                .is_ok()
+        );
+        finish(
+            &mut app,
+            Message::Editor(editor::Event::AcceptCompletion(index)),
+        )
+        .await;
+        assert!(
+            app.editor_buffer().unwrap().document.text[at..].starts_with(expected),
+            "{file}"
+        );
+        app.preview_mut()
+            .editor
+            .as_mut()
+            .unwrap()
+            .content
+            .move_to(text_editor::Cursor {
+                position: position(at + 2),
+                selection: None,
+            });
+        finish(&mut app, Event::AtCaret.message()).await;
+        let card = app
+            .editor
+            .documentation
+            .as_ref()
+            .and_then(|r| r.card.as_ref())
+            .unwrap_or_else(|| panic!("{file}: no documentation"));
+        let body = card
+            .blocks
+            .iter()
+            .map(|part| match part {
+                Body::Plain(s) | Body::Code { source: s, .. } => s.clone(),
+                Body::Markdown(items) => format!("{items:?}"),
+            })
+            .collect::<Vec<_>>()
+            .join(" ");
+        assert!(
+            body.to_lowercase().contains("badge label"),
+            "{file}: {body}"
+        );
+        assert!(
+            iced_test::Simulator::with_size(iced::Settings::default(), (1200., 720.), app.view())
+                .find(Id::from("editor-documentation"))
+                .is_ok()
+        );
+        let _ = app.update(Event::Close.message());
+        let _ = app.update(Message::Editor(editor::Event::Undo(tab, false)));
+        assert_eq!(
+            app.editor_buffer().unwrap().document.text.as_str(),
+            source,
+            "{file}"
+        );
+    }
+}
+
 #[test]
 fn hover_preserves_the_current_token_during_diagnostics_scrolling_and_tab_changes() {
     use crate::domain::language::{Diagnostic, Range};
@@ -103,10 +357,15 @@ fn hover_preserves_the_current_token_during_diagnostics_scrolling_and_tab_change
     assert!(app.editor.documentation.as_ref().unwrap().card.is_none());
     let _ = app.update(Event::Received(current, content("current value")).message());
     app.editor.diagnostics = Some(super::super::diagnostics::Report {
+        navigation: Default::default(),
+        hints: None,
+        tokens: None,
         generation: app.generation,
         tab,
         text: app.editor_buffer().unwrap().document.text.clone(),
         diagnostics: vec![Diagnostic {
+            source: Some("fixture".into()),
+            code: Some(crate::domain::language::DiagnosticCode::Number(123)),
             range: Range {
                 start: Position {
                     line: 0,
@@ -126,6 +385,7 @@ fn hover_preserves_the_current_token_during_diagnostics_scrolling_and_tab_change
     fn screen(app: &App) -> iced_test::Simulator<'_, Message, iced::Theme> {
         iced_test::Simulator::with_size(iced::Settings::default(), (1200., 720.), app.view())
     }
+    assert!(screen(&app).find("fixture [123]").is_ok());
     assert!(screen(&app).find("Overlapping diagnostic").is_ok());
     let _ = app.update(Message::Editor(super::super::Event::Action(
         tab,
@@ -550,5 +810,93 @@ fn signature_uses_active_overload_and_utf16_parameter_bounds() {
     assert!(
         matches!(&content.blocks[0],crate::domain::language::hover::Block::Code {source,..} if source=="age: number")
     );
+    assert!(
+        matches!(content.blocks.last(),Some(crate::domain::language::hover::Block::Code {source,..}) if source=="different()")
+    );
     assert!(super::signature_content(&serde_json::json!({"signatures":[]})).is_none());
+}
+
+#[tokio::test]
+#[ignore = "requires the official TypeScript profile and TypeScript Language Server"]
+async fn parameter_card_tracks_comma_and_cursor_motion_with_unsaved_arguments() {
+    use crate::{app::editor, infrastructure::language_server::routing};
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().canonicalize().unwrap();
+    let path = root.join("badge.ts");
+    let source = "function badge(first: number, second?: string) {}\nbadge(1);\n";
+    std::fs::write(root.join("tsconfig.json"), "{}").unwrap();
+    std::fs::write(&path, source).unwrap();
+    let mut app = App::new(Rc::new(I18n::new(Language::English)));
+    app.workspace
+        .create_space("Parameters".into(), vec![root.clone()]);
+    app.loaded = true;
+    let profile = std::path::PathBuf::from(std::env::var_os("IWE_LANGUAGE_PACK_SOURCES").unwrap())
+        .join("packages/typescript/language.json");
+    let packs = routing::load(vec![(profile, std::env::current_exe().unwrap(), true)]).unwrap();
+    let _ = app.apply_language_packs(0, root, Ok(packs));
+    let _ = app.open_file(path);
+    let tab = app.preview().id;
+    let _ = app.finish_preview(tab, Ok(Document::new(source.into(), "ts")));
+    app.preview_mut()
+        .editor
+        .as_mut()
+        .unwrap()
+        .content
+        .move_to(text_editor::Cursor {
+            position: text_editor::Position { line: 1, column: 7 },
+            selection: None,
+        });
+    fn active(app: &App) -> &str {
+        let request = app.editor.documentation.as_ref().unwrap();
+        let card = request.card.as_ref().unwrap();
+        assert_eq!(card.note, Some(Key::ActiveParameter));
+        match &card.blocks[0] {
+            Body::Code { source, .. } => source,
+            _ => panic!("missing active parameter"),
+        }
+    }
+    finish(&mut app, Event::Signature.message()).await;
+    assert!(active(&app).contains("first"));
+    finish(
+        &mut app,
+        Message::Editor(editor::Event::Action(
+            tab,
+            text_editor::Action::Edit(text_editor::Edit::Insert(',')),
+        )),
+    )
+    .await;
+    assert!(active(&app).contains("second"));
+    finish(
+        &mut app,
+        Message::Editor(editor::Event::Action(
+            tab,
+            text_editor::Action::Move(text_editor::Motion::Left),
+        )),
+    )
+    .await;
+    assert!(active(&app).contains("first"));
+    let revision = app.editor.documentation.as_ref().unwrap().revision;
+    finish(
+        &mut app,
+        Message::Editor(editor::Event::Action(
+            tab,
+            text_editor::Action::Scroll { lines: 1 },
+        )),
+    )
+    .await;
+    assert_eq!(
+        app.editor.documentation.as_ref().unwrap().revision,
+        revision
+    );
+    let notices = app.notifications.items.len();
+    finish(
+        &mut app,
+        Message::Editor(editor::Event::Action(
+            tab,
+            text_editor::Action::Move(text_editor::Motion::End),
+        )),
+    )
+    .await;
+    assert!(app.editor.documentation.is_none());
+    assert_eq!(app.notifications.items.len(), notices);
 }

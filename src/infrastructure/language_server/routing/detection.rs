@@ -2,8 +2,7 @@
 
 use crate::domain::{language::Language, store::Detection};
 use regex::Regex;
-use serde_json::Value;
-use std::{collections::BTreeSet, fs, io::Read, path::Path, sync::LazyLock};
+use std::{collections::HashMap, path::Path, sync::LazyLock};
 
 pub(crate) fn recommendations(
     workspace: &Path,
@@ -52,9 +51,7 @@ pub(crate) fn recommendations(
             })
             .unwrap_or(workspace)
     });
-    let npm = std::cell::LazyCell::new(|| {
-        package_dependencies(&boundary.join("package.json")).unwrap_or_default()
-    });
+    let mut manifests = HashMap::new();
     let mut limit = text.len().min(64 * 1024);
     while !text.is_char_boundary(limit) {
         limit -= 1;
@@ -81,8 +78,14 @@ pub(crate) fn recommendations(
                 if !(exact || marker || jsx_source) {
                     return None;
                 }
+                let (manifest, fields) = super::package_manifest(&detect.root_files);
+                let meta = manifests
+                    .entry(manifest)
+                    .or_insert_with(|| super::read_manifest(&boundary.join(manifest)));
                 let matches = detect.requires_packages.iter().any(|dependency| {
-                    npm.contains(dependency)
+                    fields
+                        .iter()
+                        .any(|key| meta[*key].get(dependency).is_some())
                         && (exact || marker || uses_jsx_or_import(text, dependency))
                 });
                 return matches.then(|| id.clone());
@@ -105,31 +108,6 @@ pub(crate) fn recommendations(
             .then(|| id.clone())
         })
         .collect()
-}
-
-fn package_dependencies(path: &Path) -> Option<BTreeSet<String>> {
-    let mut bytes = Vec::new();
-    let size = fs::File::open(path)
-        .ok()?
-        .take(1_048_577)
-        .read_to_end(&mut bytes)
-        .ok()?;
-    if size > 1_048_576 {
-        return None;
-    }
-    let metadata: Value = serde_json::from_slice(&bytes).ok()?;
-    Some(
-        [
-            "dependencies",
-            "devDependencies",
-            "peerDependencies",
-            "optionalDependencies",
-        ]
-        .into_iter()
-        .filter_map(|key| metadata[key].as_object())
-        .flat_map(|table| table.keys().cloned())
-        .collect(),
-    )
 }
 
 fn uses_jsx_or_import(text: &str, dependency: &str) -> bool {

@@ -19,6 +19,74 @@ use std::{
 };
 
 impl App {
+    pub(crate) fn package_build_option(
+        &self,
+        id: &str,
+    ) -> Option<crate::domain::language::build_options::BuildOption> {
+        self.editor
+            .packs
+            .iter()
+            .find(|p| p.enabled && p.profile.id == id)
+            .and_then(|p| {
+                p.profile
+                    .routes
+                    .iter()
+                    .find_map(|route| route.build_option())
+            })
+    }
+
+    pub(in crate::app) fn apply_project_build_option(
+        &mut self,
+        option: crate::domain::language::build_options::BuildOption,
+    ) -> Task<Message> {
+        let Some(root) = self.workspace.directory().cloned() else {
+            return Task::none();
+        };
+        let key = (root.clone(), option);
+        let Some(value) = self.language_server_settings.build_inputs.get(&key) else {
+            return Task::none();
+        };
+        let Some(names) = option.parse(value) else {
+            return Task::none();
+        };
+        self.language_server_settings.build_inputs.remove(&key);
+        let previous = self
+            .workspace
+            .preferences
+            .build_selections
+            .get(&root)
+            .and_then(|s| s.get(&option))
+            .map(Vec::as_slice)
+            .unwrap_or_default();
+        if previous == names {
+            return Task::none();
+        }
+        self.editor.test = None;
+        let saved = self
+            .workspace
+            .preferences
+            .build_selections
+            .entry(root.clone())
+            .or_default();
+        if names.is_empty() {
+            saved.remove(&option);
+        } else {
+            saved.insert(option, names);
+        }
+        if saved.is_empty() {
+            self.workspace.preferences.build_selections.remove(&root);
+        }
+        if self.editor.packs_loading {
+            return self.save();
+        }
+        let restart = self.apply_language_packs(
+            self.editor.pack_request,
+            root,
+            Ok(self.editor.packs.as_ref().clone()),
+        );
+        Task::batch([self.save(), restart])
+    }
+
     pub(in crate::app) fn refresh_language_packs(&mut self) -> Task<Message> {
         let Some(root) = self.workspace.directory().cloned() else {
             return Task::none();
@@ -45,6 +113,8 @@ impl App {
     }
 
     pub(in crate::app) fn reset_project_languages(&mut self) -> Task<Message> {
+        self.editor.test = None;
+        self.editor.debugger = None;
         self.editor.session_cancel.cancel();
         self.editor.session_revision += 1;
         let idle = Service::default();
@@ -91,11 +161,35 @@ impl App {
             .cloned();
         self.editor.session_cancel.cancel();
         self.editor.session_revision += 1;
-        let service = Service::with_packs(Arc::clone(&packs), interpreter);
+        let mut configured = Arc::clone(&packs);
+        if let Some(selections) = self.workspace.preferences.build_selections.get(&root) {
+            for route in Arc::make_mut(&mut configured)
+                .iter_mut()
+                .flat_map(|p| &mut p.profile.routes)
+            {
+                if let Some(option) = route.build_option()
+                    && let Some(names) = selections.get(&option)
+                {
+                    option.configure(&mut route.server, names);
+                }
+            }
+        }
+        let service = Service::with_packs(configured, interpreter);
         self.editor.session_cancel = service.cancellation();
         self.editor.languages = Arc::new(tokio::sync::Mutex::new(service));
         self.editor.diagnostics_busy = false;
+        if self.editor.test.as_ref().is_some_and(|test| {
+            crate::infrastructure::language_server::run_tests::runner(&packs, &test.file, None)
+                .is_none()
+        }) {
+            self.editor.test = None;
+        }
         self.editor.packs = packs;
+        if let Some(s) = &self.editor.debugger
+            && self.debug_adapter(&s.file).is_none()
+        {
+            self.editor.debugger = None;
+        }
         self.editor.invalidate_completion();
         self.editor.suggestions = None;
         self.editor.definitions.clear();
@@ -234,7 +328,7 @@ impl App {
             Some((pack.profile.id.as_str(), program))
         })
     }
-    pub(super) fn handles_language_file(&self, path: &Path) -> bool {
+    pub(in crate::app) fn handles_language_file(&self, path: &Path) -> bool {
         if self.editor.packs_loading {
             return false;
         }

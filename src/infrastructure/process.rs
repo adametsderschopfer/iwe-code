@@ -139,6 +139,17 @@ pub(crate) async fn run_with_env(
     timeout: Duration,
     env: &[(&str, &str)],
 ) -> Result<Vec<u8>, Failure> {
+    run_with_output_limit(name, args, cwd, timeout, env, 4 * 1024 * 1024).await
+}
+
+pub(crate) async fn run_with_output_limit(
+    name: &str,
+    args: &[&str],
+    cwd: Option<&Path>,
+    timeout: Duration,
+    env: &[(&str, &str)],
+    limit: usize,
+) -> Result<Vec<u8>, Failure> {
     let mut command = Command::new(executable(name));
     command
         .args(args)
@@ -165,24 +176,10 @@ pub(crate) async fn run_with_env(
                 Failure::Unavailable
             }
         })?;
-        let mut output = Vec::new();
-        let mut errors = Vec::new();
         let stdout = child.stdout.take().ok_or(Failure::Unavailable)?;
         let stderr = child.stderr.take().ok_or(Failure::Unavailable)?;
-        let (out, err) = tokio::join!(
-            async {
-                stdout
-                    .take(4 * 1024 * 1024 + 1)
-                    .read_to_end(&mut output)
-                    .await
-            },
-            async { stderr.take(64 * 1024 + 1).read_to_end(&mut errors).await },
-        );
-        out.map_err(|_| Failure::Read)?;
-        err.map_err(|_| Failure::Read)?;
-        if output.len() > 4 * 1024 * 1024 || errors.len() > 64 * 1024 {
-            return Err(Failure::TooLarge);
-        }
+        let (output, errors) =
+            tokio::try_join!(bounded(stdout, limit), bounded(stderr, 64 * 1024))?;
         let status = child.wait().await.map_err(|_| Failure::Unavailable)?;
         if status.success() {
             return Ok(output);
@@ -204,4 +201,20 @@ pub(crate) async fn run_with_env(
     tokio::time::timeout(timeout, operation)
         .await
         .map_err(|_| Failure::Unavailable)?
+}
+
+pub(crate) async fn bounded(
+    input: impl tokio::io::AsyncRead + Unpin,
+    limit: usize,
+) -> Result<Vec<u8>, Failure> {
+    let mut bytes = Vec::new();
+    input
+        .take(limit as u64 + 1)
+        .read_to_end(&mut bytes)
+        .await
+        .map_err(|_| Failure::Read)?;
+    if bytes.len() > limit {
+        return Err(Failure::TooLarge);
+    }
+    Ok(bytes)
 }

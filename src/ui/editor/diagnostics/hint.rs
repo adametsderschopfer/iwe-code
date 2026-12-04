@@ -179,11 +179,15 @@ impl<M> Widget<M, Theme, Renderer> for Hover<'_> {
             *state = None;
             return;
         };
-        let message = &self.0.diagnostics[index].message;
-        if message.is_empty() {
+        let diagnostic = &self.0.diagnostics[index];
+        if diagnostic.message.is_empty() {
             *state = None;
             return;
         }
+        let message = diagnostic.origin().map_or_else(
+            || std::borrow::Cow::Borrowed(diagnostic.message.as_str()),
+            |origin| std::borrow::Cow::Owned(format!("{origin}\n{}", diagnostic.message)),
+        );
         let font = theme::font();
         let unchanged = state.as_ref().is_some_and(|card| {
             card.index == index
@@ -192,7 +196,7 @@ impl<M> Widget<M, Theme, Renderer> for Hover<'_> {
                 && card.font == font
         });
         if !unchanged {
-            *state = Some(Card::new(index, message, anchor, width, font));
+            *state = Some(Card::new(index, &message, anchor, width, font));
         }
         let Some(card) = state.as_mut() else { return };
         card.anchor = anchor;

@@ -1,7 +1,9 @@
 //! Isolate operating-system access from the interface.
+pub(crate) mod debugger;
 pub(crate) mod editor;
 pub(crate) mod file_operations;
 pub(crate) mod formatter;
+mod framing;
 
 pub(crate) mod assistant;
 pub(crate) mod auth;

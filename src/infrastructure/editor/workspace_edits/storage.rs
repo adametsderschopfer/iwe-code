@@ -1,6 +1,8 @@
 //! Stage replacements, serialize QIWE writers, and recover interrupted multi-file renames.
 
-use super::{BATCH_LIMIT, Direction, Error, FILE_LIMIT, Plan, checked, read};
+use super::{
+    BATCH_LIMIT, Direction, Error, FILE_LIMIT, Plan, Relocation, check_vacant, checked, read,
+};
 use serde::{Deserialize, Serialize};
 use std::{
     fs,
@@ -16,13 +18,15 @@ struct Journal {
     id: String,
     root: PathBuf,
     files: Vec<Entry>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    relocation: Option<Relocation>,
 }
 
 #[derive(Serialize, Deserialize)]
 struct Entry {
     path: PathBuf,
-    original: String,
-    replacement: String,
+    original: Option<String>,
+    replacement: Option<String>,
 }
 
 #[cfg(test)]
@@ -88,8 +92,34 @@ fn staging_path(path: &Path, id: &str, index: usize, role: &str) -> Result<PathB
         .join(format!(".qiwe-rename-{id}-{index}-{role}")))
 }
 
-fn stage(root: &Path, path: &Path, temporary: PathBuf, text: &str) -> Result<NamedTempFile, Error> {
-    let metadata = checked(root, path)?;
+fn contents(root: &Path, path: &Path) -> Result<Option<String>, Error> {
+    match fs::symlink_metadata(path) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            check_vacant(root, path)?;
+            Ok(None)
+        }
+        Ok(_) => read(root, path).map(Some),
+        Err(_) => Err(Error::Access),
+    }
+}
+
+fn stage(
+    root: &Path,
+    path: &Path,
+    temporary: PathBuf,
+    text: Option<&str>,
+) -> Result<Option<NamedTempFile>, Error> {
+    let Some(text) = text else {
+        return Ok(None);
+    };
+    let permissions = match fs::symlink_metadata(path) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            check_vacant(root, path)?;
+            None
+        }
+        Ok(_) => Some(checked(root, path)?.permissions()),
+        Err(_) => return Err(Error::Access),
+    };
     let mut options = fs::OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]
@@ -103,11 +133,26 @@ fn stage(root: &Path, path: &Path, temporary: PathBuf, text: &str) -> Result<Nam
         TempPath::try_from_path(temporary).map_err(|_| Error::Access)?,
     );
     file.write_all(text.as_bytes()).map_err(|_| Error::Access)?;
-    file.as_file()
-        .set_permissions(metadata.permissions())
-        .map_err(|_| Error::Access)?;
+    if let Some(permissions) = permissions {
+        file.as_file()
+            .set_permissions(permissions)
+            .map_err(|_| Error::Access)?;
+    }
     file.as_file().sync_all().map_err(|_| Error::Access)?;
-    Ok(file)
+    Ok(Some(file))
+}
+
+fn install(path: &Path, staged: Option<NamedTempFile>, vacant: bool) -> Result<(), Error> {
+    match staged {
+        Some(file) if vacant => {
+            file.persist_noclobber(path).map_err(|_| Error::Changed)?;
+        }
+        Some(file) => {
+            file.persist(path).map_err(|_| Error::Access)?;
+        }
+        None => fs::remove_file(path).map_err(|_| Error::Access)?,
+    }
+    Ok(())
 }
 
 fn clear(directory: &Path, name: &str) -> Result<(), Error> {
@@ -122,6 +167,9 @@ fn discard_staging(journal: &Journal) -> Result<(), Error> {
             ("backup", &entry.original),
             ("restore", &entry.original),
         ] {
+            let Some(expected) = expected else {
+                continue;
+            };
             let temporary = staging_path(&entry.path, &journal.id, index, role)?;
             match fs::symlink_metadata(&temporary) {
                 Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
@@ -156,10 +204,41 @@ fn load(directory: &Path, name: &str) -> Result<Option<Journal>, Error> {
     }
     let file = fs::File::open(path).map_err(|_| Error::Access)?;
     let journal: Journal = serde_json::from_reader(file).map_err(|_| Error::Access)?;
-    if journal.version != 1 || journal.files.is_empty() || journal.files.len() > FILE_LIMIT {
+    if !matches!(journal.version, 1 | 2)
+        || journal.files.is_empty()
+        || journal.files.len() > FILE_LIMIT
+        || journal
+            .files
+            .iter()
+            .any(|entry| entry.original.is_none() && entry.replacement.is_none())
+    {
         return Err(Error::Access);
     }
     Ok(Some(journal))
+}
+
+fn move_file(root: &Path, from: &Path, to: &Path) -> Result<(), Error> {
+    use crate::infrastructure::file_operations::{self, Operation, Request};
+    checked(root, from)?;
+    let request = Request {
+        operation: Operation::Move,
+        source: Some(from.to_owned()),
+        destination: Some(to.to_owned()),
+    };
+    file_operations::run(root, &[], &request).map_err(|error| match error {
+        file_operations::Error::Conflict | file_operations::Error::Missing => Error::Changed,
+        _ => Error::Access,
+    })
+}
+
+fn sync_move(from: &Path, to: &Path) -> Result<(), Error> {
+    let old_parent = from.parent().ok_or(Error::Access)?;
+    let new_parent = to.parent().ok_or(Error::Access)?;
+    sync_directory(old_parent)?;
+    if old_parent != new_parent {
+        sync_directory(new_parent)?;
+    }
+    Ok(())
 }
 
 pub(super) fn recover_locked(directory: &Path) -> Result<(), Error> {
@@ -172,8 +251,28 @@ pub(super) fn recover_locked(directory: &Path) -> Result<(), Error> {
     };
     let mut paths = std::collections::BTreeSet::new();
     let mut changed = Vec::new();
+    let mut moved = None;
     for (index, entry) in journal.files.iter().enumerate() {
-        let actual = read(&journal.root, &entry.path)?;
+        let mut path = &entry.path;
+        if let Some(relocation) = &journal.relocation
+            && entry.path == relocation.from
+        {
+            match (
+                fs::symlink_metadata(&relocation.from),
+                fs::symlink_metadata(&relocation.to),
+            ) {
+                (Ok(_), Err(e)) if e.kind() == io::ErrorKind::NotFound => {}
+                (Err(e), Ok(_)) if e.kind() == io::ErrorKind::NotFound => {
+                    path = &relocation.to;
+                    moved = Some(relocation);
+                }
+                _ => return Err(Error::Changed),
+            }
+        }
+        let actual = contents(&journal.root, path)?;
+        if path != &entry.path && actual != entry.replacement {
+            return Err(Error::Changed);
+        }
         if !paths.insert(&entry.path) {
             return Err(Error::Access);
         }
@@ -185,6 +284,10 @@ pub(super) fn recover_locked(directory: &Path) -> Result<(), Error> {
         }
         changed.push((index, entry));
     }
+    if let Some(relocation) = moved {
+        move_file(&journal.root, &relocation.to, &relocation.from)?;
+        sync_move(&relocation.to, &relocation.from)?;
+    }
     discard_staging(&journal)?;
     let mut restore = Vec::new();
     for (index, entry) in changed {
@@ -192,15 +295,15 @@ pub(super) fn recover_locked(directory: &Path) -> Result<(), Error> {
             &journal.root,
             &entry.path,
             staging_path(&entry.path, &journal.id, index, "restore")?,
-            &entry.original,
+            entry.original.as_deref(),
         )?;
         restore.push((entry, backup));
     }
     for (entry, backup) in restore {
-        if read(&journal.root, &entry.path)? != entry.replacement {
+        if contents(&journal.root, &entry.path)? != entry.replacement {
             return Err(Error::Changed);
         }
-        backup.persist(&entry.path).map_err(|_| Error::Access)?;
+        install(&entry.path, backup, entry.replacement.is_none())?;
         sync_directory(entry.path.parent().ok_or(Error::Access)?)?;
     }
     clear(directory, "pending.json")
@@ -244,24 +347,52 @@ pub(super) fn commit_at(
     recover_locked(directory)?;
     let mut nonce = [0u8; 16];
     getrandom::fill(&mut nonce).map_err(|_| Error::Access)?;
-    for file in &plan.files {
-        if read(&plan.root, &file.path)? != **file.disk(direction) {
+    let relocation = plan.relocation.as_ref().map(|r| {
+        let (from, to) = r.paths(direction);
+        Relocation {
+            from: from.to_owned(),
+            to: to.to_owned(),
+        }
+    });
+    if let Some(r) = &relocation {
+        match fs::symlink_metadata(&r.to) {
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+            _ => return Err(Error::Changed),
+        }
+        if !plan
+            .files
+            .iter()
+            .any(|file| plan.current_path(file, direction) == r.from)
+        {
             return Err(Error::Changed);
         }
     }
+    let mut entries = Vec::new();
+    for file in &plan.files {
+        let path = plan.current_path(file, direction);
+        let original = (!file.created || direction == Direction::Undo)
+            .then(|| file.disk(direction).as_ref().clone());
+        let replacement = (!file.created || direction != Direction::Undo)
+            .then(|| file.target(direction).as_ref().clone());
+        if contents(&plan.root, path)? != original {
+            return Err(Error::Changed);
+        }
+        entries.push(Entry {
+            path: path.to_owned(),
+            original,
+            replacement,
+        });
+    }
     let journal = Journal {
-        version: 1,
+        version: if plan.files.iter().any(|file| file.created) {
+            2
+        } else {
+            1
+        },
         id: format!("{:032x}", u128::from_be_bytes(nonce)),
         root: plan.root.clone(),
-        files: plan
-            .files
-            .iter()
-            .map(|file| Entry {
-                path: file.path.clone(),
-                original: file.disk(direction).as_ref().clone(),
-                replacement: file.target(direction).as_ref().clone(),
-            })
-            .collect(),
+        files: entries,
+        relocation,
     };
     let persist = || -> Result<(), Error> {
         let mut temp = NamedTempFile::new_in(directory).map_err(|_| Error::Access)?;
@@ -273,33 +404,39 @@ pub(super) fn commit_at(
     };
     persist()?;
     let mut applied = Vec::new();
+    let mut moved = false;
     let result = (|| {
         let mut files = Vec::new();
-        for (index, file) in plan.files.iter().enumerate() {
+        for (index, file) in journal.files.iter().enumerate() {
             files.push((
                 file,
                 stage(
                     &plan.root,
                     &file.path,
                     staging_path(&file.path, &journal.id, index, "draft")?,
-                    file.target(direction),
+                    file.replacement.as_deref(),
                 )?,
                 stage(
                     &plan.root,
                     &file.path,
                     staging_path(&file.path, &journal.id, index, "backup")?,
-                    file.disk(direction),
+                    file.original.as_deref(),
                 )?,
             ));
         }
         for (index, (file, staged, backup)) in files.into_iter().enumerate() {
             before_write(index)?;
-            if read(&plan.root, &file.path)? != **file.disk(direction) {
+            if contents(&plan.root, &file.path)? != file.original {
                 return Err(Error::Changed);
             }
-            staged.persist(&file.path).map_err(|_| Error::Access)?;
+            install(&file.path, staged, file.original.is_none())?;
             applied.push((file, backup));
             sync_directory(file.path.parent().ok_or(Error::Access)?)?;
+        }
+        if let Some(r) = &journal.relocation {
+            move_file(&plan.root, &r.from, &r.to)?;
+            moved = true;
+            sync_move(&r.from, &r.to)?;
         }
         fs::rename(
             directory.join("pending.json"),
@@ -317,16 +454,28 @@ pub(super) fn commit_at(
         Ok(())
     })();
     if let Err(failure) = result {
+        if moved && let Some(r) = &journal.relocation {
+            let entry = journal
+                .files
+                .iter()
+                .find(|e| e.path == r.from)
+                .ok_or(Error::Changed)?;
+            if contents(&journal.root, &r.to)? != entry.replacement {
+                return Err(Error::Changed);
+            }
+            move_file(&plan.root, &r.to, &r.from)?;
+            sync_move(&r.to, &r.from)?;
+        }
         for (file, _) in &applied {
-            if read(&plan.root, &file.path)? != **file.target(direction) {
+            if contents(&plan.root, &file.path)? != file.replacement {
                 return Err(Error::Changed);
             }
         }
         for (file, backup) in applied.into_iter().rev() {
-            if read(&plan.root, &file.path)? != **file.target(direction) {
+            if contents(&plan.root, &file.path)? != file.replacement {
                 return Err(Error::Changed);
             }
-            backup.persist(&file.path).map_err(|_| Error::Access)?;
+            install(&file.path, backup, file.replacement.is_none())?;
             sync_directory(file.path.parent().ok_or(Error::Access)?)?;
         }
         clear(directory, "pending.json")?;

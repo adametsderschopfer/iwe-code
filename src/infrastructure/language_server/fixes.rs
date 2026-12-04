@@ -29,8 +29,20 @@ pub(super) async fn document_edits(
         {
             continue;
         }
+        let resolved;
+        let action = if action["edit"].is_null()
+            && !action["data"].is_null()
+            && client.capabilities["codeActionProvider"]["resolveProvider"] == true
+        {
+            resolved = client
+                .call_cancellable("codeAction/resolve", action.clone(), cancel)
+                .await?;
+            &resolved
+        } else {
+            action
+        };
         let edit = &action["edit"];
-        if edit.is_null() || !action["command"].is_null() {
+        if edit.is_null() || !action["disabled"].is_null() || !action["command"].is_null() {
             continue;
         }
         if !client.matches_document_versions(edit) {

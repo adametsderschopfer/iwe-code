@@ -26,25 +26,15 @@ fn section(action: Action) -> Option<Key> {
 pub(super) fn overlay<'a>(app: &'a App, base: Element<'a, Message>) -> Element<'a, Message> {
     let tab = app.preview().id;
     if let Some(plan) = &app.editor.renames.preview {
-        let paths = plan.files.iter().fold(column![].spacing(4), |rows, file| {
-            let relative = file.path.strip_prefix(&plan.root).unwrap_or(&file.path);
-            rows.push(text(format!("{}  ({})", relative.display(), file.count)).size(13))
-        });
-        let content = modal::content(app.i18n.text(Key::EditorRenamePreview))
-            .push(container(scrollable(paths).height(Length::Shrink)).max_height(260))
-            .push(
-                modal::actions()
-                    .push(
-                        theme::text_button(app.i18n.text(Key::Cancel))
-                            .on_press(message(Event::RenameCancel)),
-                    )
-                    .push(
-                        theme::text_button(app.i18n.text(Key::FileRename))
-                            .on_press(message(Event::ApplyRename))
-                            .style(theme::primary),
-                    ),
-            );
-        return modal::overlay(base, content.into(), 520., message(Event::RenameCancel));
+        return super::edit_preview::overlay(
+            app,
+            base,
+            plan,
+            app.i18n.text(Key::EditorRenamePreview),
+            Key::FileRename,
+            message(Event::ApplyRename),
+            message(Event::RenameCancel),
+        );
     }
     if let Some(form) = app.editor.rename.as_ref().filter(|form| form.tab == tab) {
         let valid = !form.value.trim().is_empty() && form.value != form.symbol;

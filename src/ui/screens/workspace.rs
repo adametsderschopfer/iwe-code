@@ -778,7 +778,9 @@ fn workspace_toolbar(app: &App) -> Element<'_, Message> {
             continue;
         }
         let (symbol, label, id) = match panel {
+            FilePanel::Problems => (Icon::Warning, Key::Problems, "file-panel-problems"),
             FilePanel::Project => (Icon::Folder, Key::ProjectFiles, "file-panel-project"),
+            FilePanel::Dependencies => (Icon::Cube, Key::Dependencies, "file-panel-dependencies"),
             FilePanel::Changes => (Icon::Changes, Key::WorkingChanges, "file-panel-changes"),
         };
         tools = tools.push(tooltip::view(
@@ -968,9 +970,17 @@ fn project_content(app: &App, width: f32) -> Element<'_, Message> {
         FilePanel::Changes => {
             super::working_changes::view(app, panel_width - 2. * theme::FILE_PANEL_CONTENT_INSET)
         }
+        FilePanel::Problems => container(super::problems::view(app))
+            .width((panel_width - 2. * theme::FILE_PANEL_CONTENT_INSET).max(1.))
+            .into(),
+        FilePanel::Dependencies => container(super::dependencies::view(app))
+            .width((panel_width - 2. * theme::FILE_PANEL_CONTENT_INSET).max(1.))
+            .into(),
     };
     let title = app.i18n.text(match file_panel {
         FilePanel::Project => Key::ProjectFiles,
+        FilePanel::Problems => Key::Problems,
+        FilePanel::Dependencies => Key::Dependencies,
         FilePanel::Changes => Key::WorkingChanges,
     });
     use crate::app::files::Event as Files;
@@ -985,6 +995,15 @@ fn project_content(app: &App, width: f32) -> Element<'_, Message> {
         .width(Length::Fill)
     ]
     .align_y(Alignment::Center);
+    if file_panel == FilePanel::Dependencies {
+        heading = heading.push(icon_button(
+            &app.i18n,
+            Icon::Refresh,
+            Key::Refresh,
+            Message::Dependencies(crate::app::dependencies::Event::Refresh),
+            false,
+        ));
+    }
     if file_panel == FilePanel::Project {
         let select = IconButton::Inline(26.).button(
             Icon::Locate,
@@ -1052,6 +1071,8 @@ fn project_content(app: &App, width: f32) -> Element<'_, Message> {
         context_menu::fallback(browser, |point| {
             Message::Files(crate::app::files::Event::OpenMenu(root.clone(), point))
         })
+    } else if file_panel == FilePanel::Dependencies {
+        crate::ui::focus::form(browser.into())
     } else {
         browser.into()
     };

@@ -28,9 +28,14 @@ async fn usage_rows_share_syntax_across_equal_lines_and_preserve_each_match() {
         }
     }
     targets.push(targets[0].clone());
-    let found = Locations::usages(targets, "Login".into(), vec![(path, Arc::new(source))])
-        .await
-        .unwrap();
+    let found = Locations::usages(
+        targets,
+        "Login".into(),
+        vec![(path, Arc::new(source))],
+        CancellationToken::new(),
+    )
+    .await
+    .unwrap();
     assert_eq!(found.targets.len(), 256);
     let colors = &found.targets[0].excerpt.as_ref().unwrap().colors;
     let started = std::time::Instant::now();
@@ -67,4 +72,12 @@ async fn usage_rows_share_syntax_across_equal_lines_and_preserve_each_match() {
         "Rendered 256 cached usage rows in two themes in {:?}",
         started.elapsed()
     );
+}
+
+#[tokio::test]
+async fn cancelled_usage_search_stops_before_reading_previews() {
+    let cancel = CancellationToken::new();
+    cancel.cancel();
+    let result = Locations::usages(vec![], "Unused".into(), vec![], cancel).await;
+    assert_eq!(result.unwrap_err().kind(), std::io::ErrorKind::Interrupted);
 }

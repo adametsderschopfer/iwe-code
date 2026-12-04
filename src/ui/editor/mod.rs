@@ -1,15 +1,21 @@
 //! Render editable source buffers and unsaved-change decisions.
 
 use crate::ui::theme::iced;
+mod actions;
 mod color;
 mod completion;
+mod debugger;
 mod definition;
 mod diagnostics;
 mod documentation;
+mod edit_preview;
 mod gutter;
+mod hierarchy;
+mod inlays;
 pub(crate) mod language_support;
 mod link;
 mod menu;
+mod run_tests;
 mod scrollbar;
 mod search;
 pub(crate) mod syntax;
@@ -36,7 +42,9 @@ pub(crate) fn view<'a>(app: &'a App, buffer: &'a Buffer) -> Element<'a, Message>
     let line_height = f32::from(app.workspace.preferences.code_line_height) / 100.;
     let font = theme::selected_code_font(app.workspace.preferences.code_font);
     let bindings = &app.workspace.preferences.shortcuts;
-    let blocked = app.modules.docker.has_dialog()
+    let blocked = app.editor.actions.is_some()
+        || app.editor.hierarchy.is_some()
+        || app.modules.docker.has_dialog()
         || app.editor.menu.as_ref().is_some_and(|menu| menu.tab == id)
         || app
             .editor
@@ -57,6 +65,9 @@ pub(crate) fn view<'a>(app: &'a App, buffer: &'a Buffer) -> Element<'a, Message>
         .as_deref()
         .map(crate::ui::code::syntax_for)
         .unwrap_or_default();
+    let report = app.editor.diagnostics.as_ref().filter(|report| {
+        report.tab == id && std::sync::Arc::ptr_eq(&report.text, &buffer.document.text)
+    });
     let editor = text_editor(&buffer.content)
         .id(format!("text-editor-{id}"))
         .on_action(move |action| Message::Editor(Event::Action(id, action)))
@@ -68,7 +79,10 @@ pub(crate) fn view<'a>(app: &'a App, buffer: &'a Buffer) -> Element<'a, Message>
         .wheel_scroll_scale(theme::CODE_WHEEL_SCROLL_SCALE)
         .wrapping(iced::widget::text::Wrapping::None)
         .highlight_with::<syntax::Highlighter>(
-            buffer.syntax.settings(&buffer.document.text, extension),
+            buffer
+                .syntax
+                .settings(&buffer.document.text, extension)
+                .with_semantics(report.and_then(|report| report.tokens.clone())),
             |tone, theme| iced::advanced::text::highlighter::Format {
                 color: Some(tone.resolve(theme)),
                 font: None,
@@ -105,6 +119,7 @@ pub(crate) fn view<'a>(app: &'a App, buffer: &'a Buffer) -> Element<'a, Message>
                 return None;
             }
             if let Some(request) = &app.editor.documentation
+                && app.editor.suggestions.is_none()
                 && key.modifiers.is_empty()
             {
                 use crate::app::editor::documentation::Event as Doc;
@@ -277,27 +292,40 @@ pub(crate) fn view<'a>(app: &'a App, buffer: &'a Buffer) -> Element<'a, Message>
     } else {
         iced::widget::stack![editor].into()
     };
-    let editor: Element<'_, Message> = if let Some(report) =
-        app.editor.diagnostics.as_ref().filter(|report| {
-            !report.diagnostics.is_empty()
-                && report.tab == id
-                && report.text == buffer.document.text
-        }) {
+    let editor: Element<'_, Message> = if let Some(tokens) = report
+        .and_then(|report| report.tokens.as_deref())
+        .filter(|tokens| tokens.has_deprecations())
+    {
         iced::widget::stack![
             editor,
-            diagnostics::view(
-                &buffer.content,
-                &report.diagnostics,
-                app.editor
-                    .documentation
-                    .as_ref()
-                    .is_none_or(|r| r.card.is_none())
-            )
+            iced::widget::canvas(syntax::deprecated::Deprecated {
+                content: &buffer.content,
+                tokens
+            })
+            .width(Length::Fill)
+            .height(Length::Fill)
         ]
         .into()
     } else {
-        iced::widget::stack![editor].into()
+        editor
     };
+    let editor: Element<'_, Message> =
+        if let Some(report) = report.filter(|r| !r.diagnostics.is_empty()) {
+            iced::widget::stack![
+                editor,
+                diagnostics::view(
+                    &buffer.content,
+                    &report.diagnostics,
+                    app.editor
+                        .documentation
+                        .as_ref()
+                        .is_none_or(|r| r.card.is_none())
+                )
+            ]
+            .into()
+        } else {
+            iced::widget::stack![editor].into()
+        };
     let editor = iced::widget::stack![
         editor,
         iced::widget::canvas(color::Markers {
@@ -320,7 +348,10 @@ pub(crate) fn view<'a>(app: &'a App, buffer: &'a Buffer) -> Element<'a, Message>
         .width(Length::Fill)
         .height(Length::Fill)
     ];
+    let projection = inlays::LayoutMap::new(app, buffer, report.and_then(|r| r.hints.as_deref()));
+    let editor = inlays::wrap(editor, projection.clone());
     let editor = crate::ui::context_menu::positioned(editor, move |point, local| {
+        let local = projection.source(local);
         let hit = buffer
             .content
             .with_editor(|editor| {
@@ -348,7 +379,16 @@ pub(crate) fn view<'a>(app: &'a App, buffer: &'a Buffer) -> Element<'a, Message>
         &[]
     };
     let numbers = app.workspace.preferences.line_numbers;
-    if numbers || !marks.is_empty() {
+    let (breakpoint, execution) = match (&buffer.target, app.current_debugger()) {
+        (crate::app::editor::Target::Local(path), Some(session)) => session.marks(path),
+        _ => (None, None),
+    };
+    let debug_lane = if breakpoint.is_some() || execution.is_some() {
+        gutter::DEBUG_LANE
+    } else {
+        0.
+    };
+    if numbers || !marks.is_empty() || debug_lane > 0. {
         let digits = buffer.content.line_count().max(1).ilog10() + 1;
         body = body.push(
             container(
@@ -356,15 +396,17 @@ pub(crate) fn view<'a>(app: &'a App, buffer: &'a Buffer) -> Element<'a, Message>
                     content: &buffer.content,
                     tab: id,
                     marks,
+                    breakpoint,
+                    execution,
                     numbers,
                     size,
                     line_height,
                     font,
                 })
                 .width(if numbers {
-                    size * 0.65 * digits.max(3) as f32 + gutter::MARKER_LANE + 8.
+                    size * 0.65 * digits.max(3) as f32 + gutter::MARKER_LANE + debug_lane + 8.
                 } else {
-                    gutter::MARKER_LANE
+                    gutter::MARKER_LANE + debug_lane
                 })
                 .height(Length::Fill),
             )
@@ -386,17 +428,24 @@ pub(crate) fn view<'a>(app: &'a App, buffer: &'a Buffer) -> Element<'a, Message>
             .id("editor-scrollbar"),
         )
         .height(Length::Fill);
-    column![
-        body,
-        container(
-            text(format!("{}:{}", cursor.line + 1, cursor.column + 1))
-                .size(11)
-                .style(theme::MUTED.text())
+    let mut source = column![body];
+    if let Some(session) = app.current_debugger() {
+        source = source.push(debugger::panel(app, session));
+    }
+    if let Some(session) = app.current_test() {
+        source = source.push(run_tests::panel(app, session));
+    }
+    source
+        .push(
+            container(
+                text(format!("{}:{}", cursor.line + 1, cursor.column + 1))
+                    .size(11)
+                    .style(theme::MUTED.text()),
+            )
+            .padding([4, 12]),
         )
-        .padding([4, 12])
-    ]
-    .height(Length::Fill)
-    .into()
+        .height(Length::Fill)
+        .into()
 }
 
 pub(crate) fn paged_language_overlays<'a>(
@@ -407,6 +456,18 @@ pub(crate) fn paged_language_overlays<'a>(
 }
 
 pub(crate) fn overlay<'a>(app: &'a App, base: Element<'a, Message>) -> Element<'a, Message> {
+    let base = background_overlays(app, base);
+    if let Some(browser) = &app.editor.actions {
+        return actions::overlay(app, browser, base);
+    }
+    // Keep the source widget at the same tree position when the action dialog closes.
+    crate::ui::context_menu::on_key(iced::widget::stack![base], |_| None)
+}
+
+fn background_overlays<'a>(app: &'a App, base: Element<'a, Message>) -> Element<'a, Message> {
+    if let Some(browser) = &app.editor.hierarchy {
+        return hierarchy::overlay(app, browser, base);
+    }
     let base = menu::overlay(app, base);
     let base = color::overlay(app, base);
     let base = if let Some(buffer) = app.editor_buffer()

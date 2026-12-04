@@ -19,11 +19,20 @@ use tokio_util::sync::CancellationToken;
 pub(crate) enum Event {
     AtCaret,
     Signature,
+    RefreshSignature,
+    ExpandMacro,
     Point(u64, Option<Symbol>),
     Received(u64, Result<Content, Key>),
     Scroll(bool),
     Close,
     Link(String),
+}
+
+#[derive(Clone, Copy)]
+enum Lookup {
+    Hover,
+    Signature { caret: Position, refresh: bool },
+    Macro(Position),
 }
 
 impl Event {
@@ -63,6 +72,7 @@ pub(crate) struct Request {
     pub language: String,
     revision: u64,
     pub keyboard: bool,
+    lookup: Lookup,
     token: CancellationToken,
     pub card: Option<Card>,
 }
@@ -73,7 +83,40 @@ impl Drop for Request {
     }
 }
 
+impl Request {
+    pub(super) fn follows_caret(&self, tab: u64) -> bool {
+        self.tab == tab && matches!(self.lookup, Lookup::Signature { .. })
+    }
+}
+
 impl App {
+    pub(super) fn refresh_signature(&mut self, tab: u64) -> Task<Message> {
+        if self.preview().id == tab
+            && self
+                .editor
+                .documentation
+                .as_ref()
+                .is_some_and(|request| request.follows_caret(tab))
+        {
+            self.update_documentation(Event::RefreshSignature)
+        } else {
+            Task::none()
+        }
+    }
+
+    pub(crate) fn can_expand_macro(&self) -> bool {
+        super::semantic_source::Snapshot::current(self).is_some_and(|(_, path)| {
+            self.workspace.directory().is_some()
+                && self
+                    .editor
+                    .packs
+                    .iter()
+                    .filter(|p| p.enabled)
+                    .flat_map(|p| &p.profile.routes)
+                    .any(|route| route.language(&path).is_some() && route.expands_macros())
+        })
+    }
+
     pub(in crate::app) fn dismiss_stale_documentation(&mut self) {
         if self.editor.documentation.as_ref().is_some_and(|request| {
             request.tab != self.preview().id
@@ -81,7 +124,7 @@ impl App {
                 || request.session != self.editor.session_revision
                 || self.navigation == crate::app::Navigation::Settings
                 || self.editor.menu.is_some()
-                || self.editor.suggestions.is_some()
+                || (self.editor.suggestions.is_some() && !request.follows_caret(self.preview().id))
                 || !self.editor.definitions.is_empty()
                 || !request.snapshot.matches(self)
         }) {
@@ -92,8 +135,10 @@ impl App {
     pub(super) fn update_documentation(&mut self, event: Event) -> Task<Message> {
         self.dismiss_stale_documentation();
         match event {
-            Event::AtCaret | Event::Signature => {
-                let signature = matches!(event, Event::Signature);
+            Event::AtCaret | Event::Signature | Event::RefreshSignature | Event::ExpandMacro => {
+                if matches!(event, Event::ExpandMacro) && !self.can_expand_macro() {
+                    return Task::none();
+                }
                 let Some((source, path)) = super::semantic_source::Snapshot::current(self) else {
                     return Task::none();
                 };
@@ -103,7 +148,10 @@ impl App {
                 let Some(line) = source.line(self, pos.line) else {
                     return Task::none();
                 };
-                let bytes = if signature {
+                let bytes = if matches!(
+                    event,
+                    Event::Signature | Event::RefreshSignature | Event::ExpandMacro
+                ) {
                     let anchor = if let Some((start, _)) = line[..pos.column].char_indices().last()
                     {
                         start..pos.column
@@ -116,20 +164,30 @@ impl App {
                 };
                 let Some(bytes) = bytes else {
                     self.editor.documentation = None;
-                    self.notifications.success(Key::NoDocumentation, None);
+                    if !matches!(event, Event::RefreshSignature) {
+                        self.notifications.success(Key::NoDocumentation, None);
+                    }
                     return Task::none();
                 };
-                let caret = signature.then(|| Position {
+                let caret = Position {
                     line: pos.line as u32,
                     character: line[..pos.column].encode_utf16().count() as u32,
-                });
+                };
+                let lookup = match event {
+                    Event::Signature | Event::RefreshSignature => Lookup::Signature {
+                        caret,
+                        refresh: matches!(event, Event::RefreshSignature),
+                    },
+                    Event::ExpandMacro => Lookup::Macro(caret),
+                    _ => Lookup::Hover,
+                };
                 self.request_documentation(
                     Symbol {
                         line: pos.line,
                         bytes,
                     },
                     true,
-                    caret,
+                    lookup,
                 )
             }
             Event::Point(tab, symbol) if tab == self.preview().id => {
@@ -151,7 +209,7 @@ impl App {
                     {
                         return Task::none();
                     }
-                    self.request_documentation(symbol, false, None)
+                    self.request_documentation(symbol, false, Lookup::Hover)
                 } else {
                     self.editor.documentation = None;
                     Task::none()
@@ -188,9 +246,17 @@ impl App {
                             snippets: Default::default(),
                         });
                     }
+                    Err(Key::NoParameterInfo)
+                        if matches!(request.lookup, Lookup::Signature { refresh: true, .. }) =>
+                    {
+                        self.editor.documentation = None;
+                    }
                     Err(key) if request.keyboard => {
                         self.editor.documentation = None;
-                        if matches!(key, Key::NoDocumentation | Key::NoParameterInfo) {
+                        if matches!(
+                            key,
+                            Key::NoDocumentation | Key::NoParameterInfo | Key::NoMacroExpansion
+                        ) {
                             self.notifications.success(key, None);
                         } else {
                             self.notifications.error(key, None);
@@ -225,7 +291,7 @@ impl App {
         &mut self,
         symbol: Symbol,
         keyboard: bool,
-        signature: Option<Position>,
+        lookup: Lookup,
     ) -> Task<Message> {
         let Some((snapshot, path)) = super::semantic_source::Snapshot::current(self) else {
             return Task::none();
@@ -276,6 +342,7 @@ impl App {
             language: crate::ui::code::syntax_for(&path),
             revision,
             keyboard,
+            lookup,
             token: token.clone(),
             card: None,
         });
@@ -283,18 +350,21 @@ impl App {
         let buffers = self.language_buffers();
         let configured = self.workspace.preferences.language_servers.clone();
         Task::future(async move {
-            if !keyboard {
+            let delay = match lookup {
+                Lookup::Hover if !keyboard => 320,
+                Lookup::Signature { refresh: true, .. } => 75,
+                _ => 0,
+            };
+            if delay != 0 {
                 tokio::select! {
                     () = token.cancelled() => return Err(Key::NoDocumentation),
-                    () = tokio::time::sleep(std::time::Duration::from_millis(320)) => {}
+                    () = tokio::time::sleep(std::time::Duration::from_millis(delay)) => {}
                 }
             }
             let data = snapshot.load(&path).await?;
             let inside = snapshot
                 .absolute_position(&data, inside)
                 .ok_or(Key::NoDocumentation)?;
-            let signature = signature.and_then(|p| snapshot.absolute_position(&data, p));
-            let snapshot = data;
             let mut server = tokio::select! {
                 () = token.cancelled() => return Err(Key::NoDocumentation),
                 service = service.lock() => service
@@ -302,19 +372,45 @@ impl App {
             server.configure(&configured);
             server.maintain(&root, buffers).await;
             let query = |method| Query::Cancellable(method, token.clone());
-            if let Some(position) = signature {
+            if let Lookup::Macro(position)
+            | Lookup::Signature {
+                caret: position, ..
+            } = lookup
+            {
+                let position = snapshot
+                    .absolute_position(&data, position)
+                    .ok_or(Key::NoDocumentation)?;
+                let method = match lookup {
+                    Lookup::Macro(_) => crate::domain::language::pack::RUST_MACRO_EXPANSION,
+                    _ => "textDocument/signatureHelp",
+                };
                 let value = server
-                    .request(
-                        &root,
-                        &path,
-                        &snapshot,
-                        position,
-                        query("textDocument/signatureHelp"),
-                    )
+                    .request(&root, &path, &data, position, query(method))
                     .await
-                    .map_err(|_| Key::NoParameterInfo)?;
+                    .map_err(|error| match (lookup, error.kind()) {
+                        (Lookup::Signature { .. }, std::io::ErrorKind::Unsupported) => {
+                            Key::NoParameterInfo
+                        }
+                        _ => super::language_error(error),
+                    })?;
+                if matches!(lookup, Lookup::Macro(_)) {
+                    let source = value["expansion"]
+                        .as_str()
+                        .filter(|v| !v.trim().is_empty())
+                        .ok_or(Key::NoMacroExpansion)?;
+                    return Ok(Content {
+                        title: value["name"].as_str().unwrap_or(&name).to_owned(),
+                        note: None,
+                        blocks: vec![Block::Code {
+                            language: "rust".into(),
+                            source: source.into(),
+                        }],
+                        color: None,
+                    });
+                }
                 return signature_content(&value).ok_or(Key::NoParameterInfo);
             }
+            let snapshot = data;
             if css && name.starts_with("--") {
                 let v = server
                     .request(&root, &path, &snapshot, inside, query("qiwe/cssVariable"))
@@ -336,13 +432,13 @@ impl App {
             let response = server
                 .request(&root, &path, &snapshot, inside, query("textDocument/hover"))
                 .await;
-            let missing = match &response {
-                Err(err) if err.kind() != std::io::ErrorKind::Unsupported => {
-                    Key::EditorLanguageUnavailable
+            let (referred, missing) = match response {
+                Ok(value) => (value, Key::NoDocumentation),
+                Err(error) if error.kind() == std::io::ErrorKind::Unsupported => {
+                    (Value::Null, Key::NoDocumentation)
                 }
-                _ => Key::NoDocumentation,
+                Err(error) => (Value::Null, super::language_error(error)),
             };
-            let referred = response.unwrap_or_default();
             let property = css.then(|| hover::property(&referred, &snapshot)).flatten();
             let check_keyword = css && (css_marker || property.is_some_and(|p| p != name));
             let completions = if check_keyword && !token.is_cancelled() {
@@ -428,6 +524,16 @@ fn signature_content(value: &Value) -> Option<Content> {
         blocks.extend(hover::blocks(&parameter["documentation"]));
     }
     blocks.extend(hover::blocks(&signature["documentation"]));
+    for alternative in signatures
+        .iter()
+        .filter_map(|s| s["label"].as_str())
+        .filter(|label| *label != title)
+    {
+        blocks.push(Block::Code {
+            language: String::new(),
+            source: alternative.to_owned(),
+        });
+    }
     Some(Content {
         title,
         note: parameter.map(|_| Key::ActiveParameter),

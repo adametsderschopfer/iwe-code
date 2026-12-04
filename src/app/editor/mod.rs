@@ -11,19 +11,32 @@ use std::{path::PathBuf, sync::Arc, time::Duration};
 
 const AUTOSAVE_DELAY: Duration = Duration::from_millis(800);
 
+pub(crate) mod actions;
 pub(crate) mod color;
 mod completion;
+pub(crate) mod debugger;
 pub(crate) mod definition;
 mod diagnostics;
 pub(crate) mod documentation;
+mod file_moves;
 mod formatting;
+pub(crate) mod hierarchy;
 mod indent;
 mod loading;
 pub(crate) mod marks;
 pub(crate) mod menu;
 mod navigation_history;
 mod packs;
+pub(crate) mod run_tests;
 mod semantic_source;
+pub(crate) mod symbols;
+
+fn language_error(error: std::io::Error) -> Key {
+    match error.kind() {
+        std::io::ErrorKind::WouldBlock => Key::EditorAnalysisPending,
+        _ => Key::EditorLanguageUnavailable,
+    }
+}
 
 #[derive(Debug, Clone)]
 pub(crate) enum Target {
@@ -69,6 +82,12 @@ impl Buffer {
 
 #[derive(Default)]
 pub(crate) struct State {
+    pub actions: Option<actions::Browser>,
+    action_followup: Option<(u64, actions::After)>,
+    pub hierarchy: Option<hierarchy::Browser>,
+    hierarchy_revision: u64,
+    test: Option<run_tests::Session>,
+    debugger: Option<debugger::Session>,
     pub menu: Option<menu::Menu>,
     color: Option<color::Picker>,
     variable_colors: Option<color::Previews>,
@@ -85,13 +104,14 @@ pub(crate) struct State {
     definition_hover: Option<definition::Hover>,
     definition_revision: u64,
     definition_request: Option<(u64, u64)>,
+    pub location_search: Option<definition::Search>,
     definition_target: Option<navigation_history::Pending>,
     history: navigation_history::History,
     pub definition_selected: usize,
     completion_revision: u64,
     completion_cancel: Option<tokio_util::sync::CancellationToken>,
     pub suggestions: Option<completion::Suggestions>,
-    packs: Arc<Vec<crate::infrastructure::language_server::routing::Installed>>,
+    pub(in crate::app) packs: Arc<Vec<crate::infrastructure::language_server::routing::Installed>>,
     pack_request: u64,
     packs_loading: bool,
     session_cancel: tokio_util::sync::CancellationToken,
@@ -117,6 +137,10 @@ impl State {
 
 #[derive(Debug, Clone)]
 pub(crate) enum Event {
+    Actions(actions::Event),
+    Hierarchy(hierarchy::Event),
+    Tests(run_tests::Event),
+    Debugger(debugger::Event),
     Menu(menu::Event),
     Documentation(documentation::Event),
     Color(color::Event),
@@ -139,6 +163,7 @@ pub(crate) enum Event {
         Result<Vec<crate::infrastructure::language_server::routing::Installed>, Key>,
     ),
     DismissDefinitions,
+    OpenProblem(u64, Arc<String>, crate::domain::language::Diagnostic),
     RefreshDiagnostics,
     Diagnostics(diagnostics::Report),
     Definition,
@@ -510,8 +535,29 @@ impl App {
     }
 
     pub(super) fn update_editor(&mut self, event: Event) -> Task<Message> {
+        if let Event::Debugger(e) = event {
+            return self.update_debugger(e);
+        }
+        if let Event::Tests(event) = event {
+            return self.update_project_tests(event);
+        }
         if let Event::Menu(menu::Event::Committed(id, plan, direction, result)) = event {
-            return self.finish_rename(id, plan, direction, result);
+            let finished = self.finish_rename(id, plan, direction, result);
+            if self
+                .editor
+                .action_followup
+                .as_ref()
+                .is_some_and(|(group, _)| *group == id)
+            {
+                let command = self
+                    .editor
+                    .action_followup
+                    .take()
+                    .map(|(_, c)| c)
+                    .filter(|_| result.is_ok());
+                return Task::batch([finished, self.finish_action_command(command)]);
+            }
+            return finished;
         }
         if let Some(plan) = &self.editor.renames.active {
             let target = match &event {
@@ -532,7 +578,8 @@ impl App {
                 && let Some(tab) = self.tabs.files.iter().find(|tab| tab.id == id)
                 && let Some(buffer) = &tab.editor
                 && let Target::Local(path) = &buffer.target
-                && plan.files.iter().any(|file| file.path == *path)
+                && (plan.files.iter().any(|file| file.path == *path)
+                    || plan.relocation.as_ref().is_some_and(|r| r.to == *path))
             {
                 return Task::none();
             }
@@ -614,6 +661,8 @@ impl App {
             Event::Color(event) => return self.update_editor_color(event),
             Event::Menu(event) => return self.update_editor_menu(event),
             Event::Documentation(event) => return self.update_documentation(event),
+            Event::Actions(event) => return self.update_code_actions(event),
+            Event::Hierarchy(event) => return self.update_hierarchy(event),
             Event::Marks(event) => return self.update_marks(event),
             Event::DuplicateLine => return self.duplicate_editor_line(),
             Event::Format => return self.request_document_edits(false),
@@ -624,8 +673,12 @@ impl App {
             }
             Event::LanguagesMaintained => self.editor.diagnostics_busy = false,
             Event::DismissDefinitions => {
+                self.editor.location_search = None;
                 self.editor.definition_request = None;
                 self.editor.definitions.clear();
+            }
+            Event::OpenProblem(tab, text, diagnostic) => {
+                return self.open_file_problem(tab, &text, &diagnostic);
             }
             Event::RefreshDiagnostics => {
                 return Task::batch([self.refresh_variable_colors(), self.refresh_diagnostics()]);
@@ -716,6 +769,7 @@ impl App {
                         });
                 }
                 return Task::batch([
+                    self.refresh_signature(id),
                     self.schedule_autosave(id),
                     if self.file_search().is_some() {
                         self.schedule_search(false)
@@ -725,7 +779,15 @@ impl App {
                 ]);
             }
             Event::Action(id, action) => {
-                self.editor.documentation = None;
+                let signature = self
+                    .editor
+                    .documentation
+                    .as_ref()
+                    .is_some_and(|request| request.follows_caret(id));
+                let scrolled = matches!(action, text_editor::Action::Scroll { .. });
+                if !signature {
+                    self.editor.documentation = None;
+                }
                 self.editor.invalidate_completion();
                 self.editor.suggestions = None;
                 let edited = action.is_edit();
@@ -765,8 +827,14 @@ impl App {
                         }
                     }
                 }
+                let signature_task = if scrolled {
+                    Task::none()
+                } else {
+                    self.refresh_signature(id)
+                };
                 if edited {
                     return Task::batch([
+                        signature_task,
                         self.schedule_completion(id),
                         self.schedule_autosave(id),
                         if self.file_search().is_some() {
@@ -776,6 +844,7 @@ impl App {
                         },
                     ]);
                 }
+                return signature_task;
             }
             Event::Undo(id, redo) if self.editor.pending.is_none() => {
                 if let Some(task) = self.undo_workspace(id, redo) {
@@ -801,6 +870,7 @@ impl App {
                         indent::restore(&mut buffer.content, cursor);
                     }
                     return Task::batch([
+                        self.refresh_signature(id),
                         self.schedule_autosave(id),
                         if self.file_search().is_some() {
                             self.schedule_search(false)
@@ -849,11 +919,39 @@ impl App {
                 buffer.saving = false;
                 buffer.error = result.err();
 
+                let mut notify_language = Task::none();
                 if result.is_ok() {
-                    buffer.document.saved.clone_from(&buffer.snapshot);
+                    let previous =
+                        std::mem::replace(&mut buffer.document.saved, buffer.snapshot.clone());
+                    if let Target::Local(path) = &buffer.target {
+                        self.dependencies.file_saved(path);
+                        let service = self.editor.languages.clone();
+                        let saved = buffer.snapshot.clone();
+                        let path = path.clone();
+                        let revision = self.editor.session_revision;
+                        notify_language = Task::perform(
+                            async move {
+                                service
+                                    .lock()
+                                    .await
+                                    .document_saved(&path, token, &previous, &saved)
+                                    .await;
+                            },
+                            move |()| {
+                                Message::Editor(Event::SessionResult(
+                                    revision,
+                                    Box::new(Event::RefreshDiagnostics),
+                                ))
+                            },
+                        );
+                    }
                 } else {
                     self.editor.saving_all = false;
                 }
+                let test_path = match &buffer.target {
+                    Target::Local(path) => Some(path.clone()),
+                    _ => None,
+                };
                 let id = tab.id;
                 if let Err(error) = result {
                     self.notifications.error(error, Some(tab.title.clone()));
@@ -867,15 +965,21 @@ impl App {
                         return self.flush_editor();
                     }
                 }
+                let test = test_path.map_or_else(Task::none, |p| {
+                    Task::batch([
+                        self.test_save_result(&p, result.err()),
+                        self.debug_save_result(&p, result.err()),
+                    ])
+                });
                 let refresh = if result.is_ok() {
                     self.refresh_saved_editor(id)
                 } else {
                     Task::none()
                 };
                 if self.editor.saving_all {
-                    return Task::batch([refresh, self.save_next_editor()]);
+                    return Task::batch([test, refresh, notify_language, self.save_next_editor()]);
                 }
-                return Task::batch([refresh, self.schedule_autosave(id)]);
+                return Task::batch([test, refresh, notify_language, self.schedule_autosave(id)]);
             }
             Event::FlushPending if self.editor.saving_all => {
                 return self.flush_editor();

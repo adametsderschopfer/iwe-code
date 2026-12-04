@@ -16,12 +16,14 @@ type Line = Arc<Vec<(String, Tone)>>;
 pub(super) struct Syntax {
     extension: String,
     checkpoints: Vec<(usize, State)>,
+    roles: super::structure::Roles,
 }
 
 impl Syntax {
     pub(super) fn reserved_bytes(&self) -> usize {
         // Syntect owns opaque stacks. Reserve additional space for each bounded checkpoint.
         self.extension.capacity()
+            + self.roles.reserved_bytes()
             + self.checkpoints.capacity() * (std::mem::size_of::<State>() + 4096)
     }
 }
@@ -103,6 +105,9 @@ pub(super) fn prepare(
     let mut highlighter = selected
         .filter(|_| !plain)
         .map(|syntax| HighlightLines::new(syntax, &PALETTE));
+    let roles = extension.map_or_else(super::structure::Roles::default, |extension| {
+        super::structure::Roles::parse(extension, &text)
+    });
     let mut checkpoints = Vec::new();
     let mut scratch = String::new();
     let mut plain_lines = HashMap::<Arc<str>, Line>::new();
@@ -145,13 +150,19 @@ pub(super) fn prepare(
                     return None;
                 }
                 let old_index = old.start + index - new.start;
-                let saved = &reference.syntax.as_ref()?.checkpoints;
+                let previous_syntax = reference.syntax.as_ref()?;
+                let saved = &previous_syntax.checkpoints;
                 let checkpoint = saved
                     .binary_search_by_key(&old_index, |(line, _)| *line)
                     .ok()?;
                 let (start, before) = &saved[checkpoint];
                 let (end, after) = saved.get(checkpoint + 1)?;
                 if state != before || end - start > new.end - index {
+                    return None;
+                }
+                if (0..end - start).any(|offset| {
+                    previous_syntax.roles.line(start + offset) != roles.line(index + offset)
+                }) {
                     return None;
                 }
                 Some((*start..*end, after.clone()))
@@ -185,9 +196,15 @@ pub(super) fn prepare(
                 .as_mut()
                 .filter(|_| display.len() <= 16 * 1024)
                 .map(|parser| {
-                    super::highlight_line(parser, display, &mut scratch)
+                    let upper = roles.line(index);
+                    let source = if upper.is_empty() { display } else { original };
+                    let mut spans = super::highlight_line(parser, source, &mut scratch);
+                    if !upper.is_empty() {
+                        spans = super::structure::compose(&spans, upper);
+                    }
+                    spans
                         .into_iter()
-                        .map(|(range, tone)| (display[range].to_owned(), tone))
+                        .map(|(range, tone)| (source[range].replace('\t', "    "), tone))
                         .collect()
                 })
                 .unwrap_or_else(|| vec![(display.to_owned(), syntax::TEXT)]);
@@ -224,6 +241,7 @@ pub(super) fn prepare(
             Arc::new(Syntax {
                 extension: extension.to_owned(),
                 checkpoints,
+                roles,
             })
         }),
     }

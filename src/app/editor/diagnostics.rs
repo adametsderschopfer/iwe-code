@@ -14,6 +14,9 @@ pub(crate) struct Report {
     pub tab: u64,
     pub text: Arc<String>,
     pub diagnostics: Vec<Diagnostic>,
+    pub tokens: Option<Arc<crate::domain::language::semantic::Tokens>>,
+    pub hints: Option<Arc<crate::domain::language::inlays::Hints>>,
+    pub navigation: crate::infrastructure::language_server::service::NavigationSupport,
     pub failed: bool,
     pub issue: Option<crate::infrastructure::language_server::routing::SetupIssue>,
 }
@@ -83,6 +86,41 @@ impl App {
         })
     }
 
+    pub(crate) fn can_view_file_problems(&self) -> bool {
+        self.diagnostic_document().is_some()
+    }
+
+    pub(crate) fn current_diagnostic_report(&self) -> Option<&Report> {
+        self.editor
+            .diagnostics
+            .as_ref()
+            .filter(|report| report.matches(self))
+    }
+
+    pub(super) fn open_file_problem(
+        &mut self,
+        tab: u64,
+        text: &Arc<String>,
+        diagnostic: &Diagnostic,
+    ) -> Task<Message> {
+        if self.current_diagnostic_report().is_none_or(|report| {
+            report.tab != tab
+                || !Arc::ptr_eq(text, &report.text)
+                || !report.diagnostics.contains(diagnostic)
+        }) {
+            return Task::none();
+        }
+        let Some((path, current)) = self.diagnostic_document() else {
+            return Task::none();
+        };
+        if !Arc::ptr_eq(text, current)
+            || crate::domain::language::byte_offset(current, diagnostic.range.start).is_none()
+        {
+            return Task::none();
+        }
+        self.jump_to_symbol(path.to_owned(), diagnostic.range.start)
+    }
+
     fn diagnostic_document(&self) -> Option<(&Path, &Arc<String>)> {
         self.workspace.directory()?;
         let buffer = self.editor_buffer()?;
@@ -141,6 +179,19 @@ impl App {
         let service = Arc::clone(&self.editor.languages);
         let session_revision = self.editor.session_revision;
         let configured = self.workspace.preferences.language_servers.clone();
+        let hint_rows = (self.workspace.preferences.type_hints
+            || self.workspace.preferences.parameter_hints)
+            .then(|| {
+                self.editor_buffer().unwrap().content.with_editor(|editor| {
+                    let buffer = editor.buffer();
+                    let first = buffer.scroll().line / 32 * 32;
+                    let last = buffer
+                        .layout_runs()
+                        .last()
+                        .map_or(first + 63, |run| run.line_i);
+                    first..(last / 32 + 2) * 32
+                })
+            });
         self.editor.diagnostics_busy = true;
         Task::perform(
             async move {
@@ -165,11 +216,20 @@ impl App {
                     .ok()
                     .and_then(|value| serde_json::from_value(value).ok())
                     .unwrap_or_default();
+                let tokens = service.semantic_tokens(&root, &path, &text).await;
+                let hints = match hint_rows {
+                    Some(rows) => service.inlay_hints(&root, &path, &text, rows).await,
+                    None => None,
+                };
+                let navigation = service.navigation_support(&root, &path);
                 Report {
                     generation,
                     tab,
                     text,
                     diagnostics,
+                    tokens,
+                    hints,
+                    navigation,
                     failed,
                     issue,
                 }

@@ -19,11 +19,15 @@ const MARKER_START: f32 = theme::FILE_PANEL_RESIZE_GRAB + 2.;
 const MARKER_WIDTH: f32 = 4.;
 pub(super) const MARKER_LANE: f32 = MARKER_START + MARKER_WIDTH + 3.;
 
+pub(super) const DEBUG_LANE: f32 = 16.;
+
 pub(super) struct Gutter<'a> {
     pub content: &'a text_editor::Content,
     pub tab: u64,
     pub marks: &'a [hunks::Hunk],
     pub numbers: bool,
+    pub breakpoint: Option<(u32, bool)>,
+    pub execution: Option<u32>,
     pub size: f32,
     pub line_height: f32,
     pub font: iced::Font,
@@ -96,7 +100,36 @@ impl canvas::Program<Message, Theme> for Gutter<'_> {
         let mut frame = canvas::Frame::new(renderer, bounds.size());
         frame.with_clip(Rectangle::with_size(bounds.size()), |frame| {
             self.content.with_editor(|editor| {
+                let mut previous = None;
                 for line in editor.buffer().layout_runs() {
+                    if previous != Some(line.line_i) {
+                        previous = Some(line.line_i);
+                        let row = line.line_i as u32;
+                        let y = super::TEXT_PADDING + line.line_top + line.line_height * 0.5;
+                        if let Some((_, verified)) = self.breakpoint.filter(|(at, _)| *at == row) {
+                            let point = canvas::Path::circle(Point::new(MARKER_LANE + 4., y), 3.3);
+                            if verified {
+                                frame.fill(&point, theme::RED.resolve(theme));
+                            } else {
+                                frame.stroke(
+                                    &point,
+                                    canvas::Stroke::default()
+                                        .with_width(1.3)
+                                        .with_color(theme::RED.resolve(theme)),
+                                );
+                            }
+                        }
+                        if self.execution == Some(row) {
+                            let x = MARKER_LANE + 9.;
+                            let arrow = canvas::Path::new(|b| {
+                                b.move_to(Point::new(x, y - 4.));
+                                b.line_to(Point::new(x + 5., y));
+                                b.line_to(Point::new(x, y + 4.));
+                                b.close();
+                            });
+                            frame.fill(&arrow, theme::BLUE.resolve(theme));
+                        }
+                    }
                     if let Some(index) = hunks::at(self.marks, line.line_i) {
                         let hunk = &self.marks[index];
                         let color = if hunk.old.is_empty() {

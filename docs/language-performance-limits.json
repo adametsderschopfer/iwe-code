@@ -1,0 +1,24 @@
+{
+  "small": {
+    "cold_file": 178445,
+    "cold_semantic": 581872,
+    "completion": 7537,
+    "definition": 6178,
+    "documentation": 6176,
+    "input": 1057,
+    "usages": 26209,
+    "processes": 4,
+    "rss_kib": 645740
+  },
+  "monorepo": {
+    "cold_file": 174617,
+    "cold_semantic": 808032,
+    "completion": 7863,
+    "definition": 6190,
+    "documentation": 6250,
+    "input": 1062,
+    "usages": 552667,
+    "processes": 4,
+    "rss_kib": 1000720
+  }
+}

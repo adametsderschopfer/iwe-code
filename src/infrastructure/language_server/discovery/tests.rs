@@ -115,3 +115,26 @@ fn finder_launch_includes_node_and_go_and_preserves_explicit_toolchain_order() {
         .map(PathBuf::from)
     );
 }
+
+#[test]
+fn php_archive_uses_a_configured_interpreter_directory_and_keeps_spaced_paths_intact() {
+    let temp = tempfile::tempdir().unwrap();
+    let tools = temp.path().join("php tools");
+    std::fs::create_dir(&tools).unwrap();
+    let archive = tools.join("phpactor.phar");
+    std::fs::write(&archive, b"fixture").unwrap();
+    assert!(php_archive(&archive, &["language-server"], &[]).is_none());
+    let php = temp
+        .path()
+        .join(if cfg!(windows) { "php.exe" } else { "php" });
+    std::fs::write(&php, b"fixture").unwrap();
+    let server = php_archive(&archive, &["language-server"], &[temp.path().into()]).unwrap();
+    assert_eq!(server.program, php);
+    assert_eq!(
+        server.arguments,
+        [
+            dunce::simplified(&archive).to_str().unwrap(),
+            "language-server"
+        ]
+    );
+}

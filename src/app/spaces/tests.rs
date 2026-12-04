@@ -52,7 +52,12 @@ fn file_tool_order_changes_by_dragging_and_selects_the_first_tool() {
     assert_eq!(app.file_panel, FilePanel::Changes);
     assert_eq!(
         app.workspace.preferences.file_panels,
-        [FilePanel::Changes, FilePanel::Project]
+        [
+            FilePanel::Changes,
+            FilePanel::Project,
+            FilePanel::Dependencies,
+            FilePanel::Problems
+        ]
     );
     let mut restored: Workspace =
         serde_json::from_value(serde_json::to_value(&app.workspace).unwrap()).unwrap();

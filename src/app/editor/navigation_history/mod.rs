@@ -20,6 +20,7 @@ struct Location {
 
 #[derive(Clone, Copy)]
 enum Viewport {
+    Declaration,
     Editor(usize),
     Preview(f32, f32),
 }
@@ -163,6 +164,21 @@ impl App {
             Location {
                 path: definition.path,
                 position: definition.range.start,
+                view: Some(Viewport::Declaration),
+            },
+            Move::Jump,
+        )
+    }
+
+    pub(in crate::app) fn jump_to_symbol(
+        &mut self,
+        path: PathBuf,
+        position: Position,
+    ) -> Task<Message> {
+        self.open_location(
+            Location {
+                path,
+                position,
                 view: None,
             },
             Move::Jump,
@@ -247,17 +263,22 @@ impl App {
             .next()
             .unwrap_or_default()
             .len();
-        buffer.content.move_to(text_editor::Cursor {
+        let cursor = text_editor::Cursor {
             position: text_editor::Position {
                 line: position.line as usize,
                 column,
             },
             selection: None,
-        });
-        if let Some(Viewport::Editor(top)) = pending.target.view {
-            buffer
-                .content
-                .restore_top_line(top, |editor| editor.buffer().scroll().line);
+        };
+        if matches!(pending.target.view, Some(Viewport::Declaration)) {
+            buffer.content.reveal_cursor_at_top(cursor);
+        } else {
+            buffer.content.move_to(cursor);
+            if let Some(Viewport::Editor(top)) = pending.target.view {
+                buffer
+                    .content
+                    .restore_top_line(top, |editor| editor.buffer().scroll().line);
+            }
         }
         let tab = pending.tab;
         self.editor.history.record(pending);
@@ -284,7 +305,12 @@ impl App {
             ) else {
                 return Task::none();
             };
-            if self.reveal_source_line(line) {
+            let revealed = if matches!(pending.target.view, Some(Viewport::Declaration)) {
+                self.reveal_source_line_with_context(line, 0)
+            } else {
+                self.reveal_source_line(line)
+            };
+            if revealed {
                 let preview = self.preview_mut();
                 preview.selection.reveal_caret(&document, row, offset);
                 if let Some(Viewport::Preview(x, y)) = pending.target.view {

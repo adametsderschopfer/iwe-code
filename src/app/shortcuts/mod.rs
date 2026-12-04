@@ -28,12 +28,40 @@ pub(crate) enum Event {
 
 pub(crate) fn command_message(command: Command) -> Option<Message> {
     match command {
+        Command::DebugAtCaret => Some(super::editor::debugger::message(
+            super::editor::debugger::Event::Start,
+        )),
+        Command::RunTest => Some(super::editor::run_tests::message(
+            super::editor::run_tests::Event::AtCaret,
+        )),
+        Command::SymbolPackage => Some(Message::Dependencies(
+            crate::app::dependencies::Event::AtCaret,
+        )),
+        Command::CodeActions => Some(super::editor::actions::message(
+            super::editor::actions::Event::AtCaret,
+        )),
+        Command::Problems => Some(Message::SelectFilePanel(
+            crate::domain::workspace::FilePanel::Problems,
+        )),
+        Command::Dependencies => Some(Message::SelectFilePanel(
+            crate::domain::workspace::FilePanel::Dependencies,
+        )),
+        Command::FileStructure | Command::ProjectSymbols => Some(Message::SearchEverywhere(
+            search_everywhere::Event::Open(if command == Command::FileStructure {
+                search_everywhere::Scope::FileSymbols
+            } else {
+                search_everywhere::Scope::ProjectSymbols
+            }),
+        )),
         Command::GoToTypeDefinition => Some(Message::Editor(super::editor::Event::NavigateTo(
             super::editor::definition::Location::Type,
         ))),
         Command::GoToImplementation => Some(Message::Editor(super::editor::Event::NavigateTo(
             super::editor::definition::Location::Implementation,
         ))),
+        Command::CallHierarchy => Some(super::editor::hierarchy::message(
+            super::editor::hierarchy::Event::Start,
+        )),
         Command::ParameterInfo => Some(super::editor::documentation::Event::Signature.message()),
         Command::QuickDocumentation => Some(super::editor::documentation::Event::AtCaret.message()),
         Command::GoToDefinition => Some(Message::Editor(super::editor::Event::Definition)),
@@ -102,6 +130,8 @@ impl App {
             || self.project_add.is_some()
             || self.text_search.project.is_some()
             || self.search_everywhere.dialog.is_some()
+            || self.editor.actions.is_some()
+            || self.editor.hierarchy.is_some()
             || self.editor.pending.is_some()
             || self.line_navigation.is_some()
             || self.files.operations.draft.is_some()
@@ -134,6 +164,10 @@ impl App {
                 },
                 status,
             ) => {
+                let shift = matches!(key, keyboard::Key::Named(keyboard::key::Named::Shift));
+                if !shift || status == Status::Captured {
+                    self.shortcuts.last_shift = None;
+                }
                 let settings = self.windows.settings == Some(id)
                     || (self.window_id == Some(id) && self.navigation == Navigation::Settings);
                 if settings
@@ -191,7 +225,7 @@ impl App {
                 if status == Status::Captured {
                     return Task::none();
                 }
-                if matches!(key, keyboard::Key::Named(keyboard::key::Named::Shift)) {
+                if shift {
                     let now = Instant::now();
                     let pressed_twice = self.shortcuts.last_shift.is_some_and(|previous| {
                         now.duration_since(previous) <= DOUBLE_PRESS_WINDOW
@@ -207,8 +241,6 @@ impl App {
                     } else {
                         self.shortcuts.last_shift = Some(now);
                     }
-                } else {
-                    self.shortcuts.last_shift = None;
                 }
                 let message = key_message(
                     &key,

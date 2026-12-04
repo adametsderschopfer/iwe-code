@@ -18,6 +18,8 @@ fn real_hover_keeps_wrapped_diagnostic_text_inside_the_editor() {
         "ДлинныйКаталог".repeat(11)
     );
     let diagnostics = [(0, 8, 12), (10, 36, 40)].map(|(line, start, end)| Diagnostic {
+        source: None,
+        code: None,
         range: Range {
             start: Position {
                 line,
@@ -116,6 +118,8 @@ fn real_hover_keeps_wrapped_diagnostic_text_inside_the_editor() {
 fn a_long_diagnostic_scrolls_in_place_inside_a_short_editor() {
     let content = text_editor::Content::with_text("package main");
     let diagnostics = [Diagnostic {
+        source: None,
+        code: None,
         range: Range {
             start: Position {
                 line: 0,

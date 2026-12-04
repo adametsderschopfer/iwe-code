@@ -9,6 +9,7 @@ mod preparation;
 mod rows;
 pub(crate) mod selection;
 pub(crate) mod snippets;
+pub(crate) mod structure;
 
 pub(crate) use rows::{view as rows, visible_range as visible_rows};
 
@@ -243,6 +244,8 @@ pub(crate) fn syntax_for(path: &std::path::Path) -> String {
     }
     match token.to_ascii_lowercase().as_str() {
         "jsx" | "tsx" => "tsx".to_owned(),
+        "mjs" | "cjs" => "js".to_owned(),
+        "mts" | "cts" => "ts".to_owned(),
         "cpp" | "cc" | "cxx" | "c++" | "h" | "hpp" | "hh" | "hxx" | "h++" | "ipp" | "tpp"
         | "inl" | "ixx" | "cppm" | "cxxm" => "cpp".to_owned(),
         "cs" | "csx" => "cs".to_owned(),

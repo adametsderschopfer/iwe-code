@@ -349,6 +349,16 @@ fn spaced_or_interrupted_shift_presses_do_not_open_search_everywhere() {
     assert!(app.search_everywhere.dialog.is_none());
 
     app.shortcuts.last_shift = None;
+    let _ = app.update_shortcuts(shift(id));
+    let mut select = press(id, "ArrowRight", key::Code::ArrowRight, Modifiers::SHIFT);
+    if let Event::Key(_, _, status) = &mut select {
+        *status = Status::Captured;
+    }
+    let _ = app.update_shortcuts(select);
+    let _ = app.update_shortcuts(shift(id));
+    assert!(app.search_everywhere.dialog.is_none());
+
+    app.shortcuts.last_shift = None;
     let settings = window::Id::unique();
     app.windows.settings = Some(settings);
     let _ = app.update_shortcuts(shift(settings));

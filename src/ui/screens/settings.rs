@@ -1,4 +1,5 @@
 mod language_servers;
+mod syntax_preview;
 
 use crate::ui::modal;
 use crate::ui::presentation::{divider, vertical_divider};
@@ -185,6 +186,7 @@ fn view_for(app: &App, deployment: Option<bool>) -> Element<'_, Message> {
                     .spacing(6)
                     .into()
                 ),
+                syntax_preview::view(app),
             ]
             .spacing(0)
             .into()
@@ -209,6 +211,20 @@ fn view_for(app: &App, deployment: Option<bool>) -> Element<'_, Message> {
             ),
             group_heading(t(Key::SettingsEditingGroup)),
             setting(
+                t(Key::TypeHints),
+                t(Key::TypeHintsDescription),
+                theme::switch(preferences.type_hints)
+                    .on_toggle(Message::SetTypeHints)
+                    .into()
+            ),
+            setting(
+                t(Key::ParameterHints),
+                t(Key::ParameterHintsDescription),
+                theme::switch(preferences.parameter_hints)
+                    .on_toggle(Message::SetParameterHints)
+                    .into()
+            ),
+            setting(
                 t(Key::LineNumbers),
                 t(Key::LineNumbersDescription),
                 theme::switch(preferences.line_numbers)
@@ -222,6 +238,7 @@ fn view_for(app: &App, deployment: Option<bool>) -> Element<'_, Message> {
                     .on_toggle(Message::SetRestoreProjectTabs)
                     .into()
             ),
+            syntax_preview::view(app),
         ]
         .spacing(0)
         .into(),
@@ -371,9 +388,54 @@ fn view_for(app: &App, deployment: Option<bool>) -> Element<'_, Message> {
                         shortcut_control(app, Command::GoToImplementation),
                     ),
                     setting(
+                        t(Key::CodeActions),
+                        t(Key::CodeActionsShortcut),
+                        shortcut_control(app, Command::CodeActions),
+                    ),
+                    setting(
+                        t(Key::Problems),
+                        t(Key::ProblemsShortcut),
+                        shortcut_control(app, Command::Problems),
+                    ),
+                    setting(
+                        t(Key::CallHierarchy),
+                        t(Key::CallHierarchyDescription),
+                        shortcut_control(app, Command::CallHierarchy),
+                    ),
+                    setting(
                         t(Key::ParameterInfo),
                         t(Key::ParameterInfoDescription),
                         shortcut_control(app, Command::ParameterInfo),
+                    ),
+                    setting(
+                        t(Key::FileStructure),
+                        t(Key::FileStructureDescription),
+                        shortcut_control(app, Command::FileStructure),
+                    ),
+                    setting(
+                        t(Key::ProjectSymbols),
+                        t(Key::ProjectSymbolsDescription),
+                        shortcut_control(app, Command::ProjectSymbols),
+                    ),
+                    setting(
+                        t(Key::Dependencies),
+                        t(Key::DependencyShortcut),
+                        shortcut_control(app, Command::Dependencies),
+                    ),
+                    setting(
+                        t(Key::SymbolPackage),
+                        t(Key::SymbolPackageDescription),
+                        shortcut_control(app, Command::SymbolPackage),
+                    ),
+                    setting(
+                        t(Key::DebugAtCaret),
+                        t(Key::DebugShortcut),
+                        shortcut_control(app, Command::DebugAtCaret)
+                    ),
+                    setting(
+                        t(Key::RunTest),
+                        t(Key::RunTestDescription),
+                        shortcut_control(app, Command::RunTest),
                     ),
                 ],
             ),

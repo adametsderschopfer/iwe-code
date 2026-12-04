@@ -162,3 +162,37 @@ fn changing_the_theme_refreshes_an_existing_icon_in_the_same_appearance() {
     assert!(ui.snapshot(&first).unwrap().matches_image(&path).unwrap());
     assert!(!ui.snapshot(&second).unwrap().matches_image(&path).unwrap());
 }
+
+#[test]
+fn settings_preview_follows_the_document_until_a_language_is_chosen() {
+    let mut app = App::new(Rc::new(I18n::new(Language::Russian)));
+    let file = std::path::PathBuf::from("module.cts");
+    app.preview_mut().path = Some(file.clone());
+    let before = serde_json::to_vec(&app.workspace).unwrap();
+    let _ = app.open_settings();
+    let _ = app.update(Message::SelectSettingsTab(super::super::SettingsTab::Code));
+    let window = app.windows.settings.unwrap();
+    let make_ui = |app: &App| {
+        let mut ui = iced_test::Simulator::with_size(
+            iced::Settings::default(),
+            (960., 760.),
+            app.view_window(window),
+        );
+        assert!(ui.find(app.i18n.text(Key::SyntaxPreview)).is_ok());
+        ui.find(iced::widget::Id::new("settings-syntax-preview-language"))
+            .unwrap();
+    };
+    make_ui(&app);
+    assert_eq!(
+        PreviewLanguage::for_extension("cts"),
+        Some(PreviewLanguage::TypeScript)
+    );
+    assert!(app.themes.preview_language.is_none());
+    let _ = app.update(Message::Themes(Event::PreviewLanguage(
+        PreviewLanguage::Php,
+    )));
+    make_ui(&app);
+    assert_eq!(app.themes.preview_language, Some(PreviewLanguage::Php));
+    assert_eq!(app.preview().path, Some(file));
+    assert_eq!(serde_json::to_vec(&app.workspace).unwrap(), before);
+}

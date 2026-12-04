@@ -6,6 +6,8 @@ fn syntax_selection_covers_extensions_and_named_build_files() {
     for (path, syntax) in [
         ("src/app.tsx", "tsx"),
         ("src/app.jsx", "tsx"),
+        ("src/node.mjs", "js"),
+        ("src/build.cjs", "js"),
         ("src/theme.pcss", "css"),
         ("src/style.postcss", "css"),
         ("Dockerfile", "Dockerfile"),
@@ -31,7 +33,9 @@ fn jsx_preview_keeps_visible_text_and_resumes_after_multiline_attributes() {
         );
     }
     assert_eq!(color_at(&document, 5, "export"), syntax::KEYWORD);
-    assert_eq!(color_at(&document, 5, "Swatch"), syntax::FIELD);
+    assert_eq!(color_at(&document, 5, "Swatch"), syntax::TYPE);
+    assert_eq!(color_at(&document, 2, "className"), syntax::FIELD);
+    assert_eq!(color_at(&document, 5, "Preview"), syntax::FUNCTION);
 }
 
 #[test]
@@ -381,4 +385,28 @@ fn word_highlights_cross_syntax_boundaries_without_losing_unicode_or_colors() {
             Some(syntax::TEXT.resolve(&iced::Theme::Dark)),
         ]
     );
+}
+
+#[test]
+fn embedded_css_keeps_interpolations_and_unrelated_templates_in_the_host_language() {
+    let source = "import { css as sheet } from '@emotion/react';\r\nconst skin = sheet`\r\n\t/* café 🐦 */ padding: ${theme.size}px;\r\n  display: block;\r\n`;\r\nfunction other(sheet) { return sheet`padding: 0`; }";
+    let original = Document::new(source.to_owned(), "tsx");
+    let css = Document::new(
+        ".a {\n\t/* café 🐦 */ padding: 2px;\n  display: block;\n}".to_owned(),
+        "css",
+    );
+    for (row, token) in [(2, "café"), (2, "padding"), (3, "display"), (3, "block")] {
+        assert_eq!(
+            color_at(&original, row, token),
+            color_at(&css, row - 1, token),
+            "{token}"
+        );
+    }
+    assert_eq!(color_at(&original, 2, "size"), syntax::FIELD);
+    assert_eq!(color_at(&original, 5, "padding"), syntax::STRING);
+    let changed = source.replace("@emotion/react", "unrelated");
+    let edited = Document::new(changed, "tsx");
+    assert_eq!(color_at(&edited, 3, "display"), syntax::STRING);
+    let restored = Document::new(source.to_owned(), "tsx");
+    assert_eq!(restored.lines, original.lines);
 }

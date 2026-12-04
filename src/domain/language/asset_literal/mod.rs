@@ -5,6 +5,7 @@ use std::{borrow::Cow, ops::Range, path::Path};
 
 mod candidate;
 mod markup;
+pub(crate) mod native;
 mod templates;
 pub(crate) use candidate::candidate;
 

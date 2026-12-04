@@ -43,6 +43,19 @@ pub(crate) fn at(
             _ => node = node.parent()?,
         }
     }
+    imported_template(tree, text, node, styled, emotion)?;
+    project(text, node, offset, true)
+}
+
+/// Share import and scope checks between CSS language requests and source highlighting.
+pub(crate) fn imported_template(
+    tree: &tree_sitter::Tree,
+    text: &str,
+    node: Node<'_>,
+    styled: bool,
+    emotion: bool,
+) -> Option<()> {
+    let root = tree.root_node();
     let call = node.parent()?;
     let typed_tree;
     let tag = if call.kind() == "call_expression"
@@ -102,7 +115,7 @@ pub(crate) fn at(
         }
         scope = parent;
     }
-    project(text, node, offset, true)
+    Some(())
 }
 
 fn source<'s>(text: &'s str, node: Node<'_>) -> Option<&'s str> {
@@ -205,11 +218,15 @@ fn imported(root: Node<'_>, text: &str, binding: &str, styled: bool, emotion: bo
     None
 }
 
-fn project(text: &str, template: Node<'_>, offset: usize, declarations: bool) -> Option<Block> {
+/// Source byte ranges that belong to CSS. Template delimiters and host expressions stay outside.
+pub(crate) fn literal_ranges(text: &str, template: Node<'_>) -> Option<Vec<Bytes<usize>>> {
     let begin = template.start_byte() + 1;
     let delimiter = text.as_bytes().get(template.start_byte())?;
     let end = template.end_byte()
-        - usize::from(text.as_bytes().get(template.end_byte() - 1) == Some(delimiter));
+        - usize::from(
+            template.end_byte() > begin
+                && text.as_bytes().get(template.end_byte() - 1) == Some(delimiter),
+        );
     let mut spans: Vec<Bytes<usize>> = Vec::new();
     let mut start = begin;
     for hole in template
@@ -220,6 +237,12 @@ fn project(text: &str, template: Node<'_>, offset: usize, declarations: bool) ->
         start = hole.end_byte();
     }
     spans.push(start..end);
+    Some(spans)
+}
+
+fn project(text: &str, template: Node<'_>, offset: usize, declarations: bool) -> Option<Block> {
+    let spans = literal_ranges(text, template)?;
+    let end = spans.last()?.end;
     if !spans.iter().any(|r| r.start <= offset && offset <= r.end) {
         return None;
     }

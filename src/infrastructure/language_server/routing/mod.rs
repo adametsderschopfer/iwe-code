@@ -49,6 +49,7 @@ pub(super) enum Source {
 pub(super) struct Key {
     source: Source,
     pub root: PathBuf,
+    project_tools: u16,
 }
 
 pub(super) struct Provider {
@@ -73,6 +74,22 @@ pub(super) fn read_manifest(path: &Path) -> Value {
         .unwrap_or_default()
 }
 
+fn package_manifest(markers: &[String]) -> (&'static str, &'static [&'static str]) {
+    if markers.iter().any(|name| name == "composer.json") {
+        ("composer.json", &["require", "require-dev"])
+    } else {
+        (
+            "package.json",
+            &[
+                "dependencies",
+                "devDependencies",
+                "peerDependencies",
+                "optionalDependencies",
+            ],
+        )
+    }
+}
+
 impl Roots {
     fn root(&mut self, workspace: &Path, path: &Path, route: &Route) -> Option<PathBuf> {
         let ancestors = path
@@ -90,22 +107,16 @@ impl Roots {
                 continue;
             }
             if !route.requires_packages.is_empty() {
+                let (manifest, fields) = package_manifest(&route.root_files);
                 let package = self
                     .dependencies
-                    .entry(dir.join("package.json"))
+                    .entry(dir.join(manifest))
                     .or_insert_with_key(|path| read_manifest(path));
-                let matches = [
-                    "dependencies",
-                    "devDependencies",
-                    "peerDependencies",
-                    "optionalDependencies",
-                ]
-                .iter()
-                .any(|field| {
+                let matches = fields.iter().any(|field| {
                     route
                         .requires_packages
                         .iter()
-                        .any(|name| package[field].get(name).is_some())
+                        .any(|name| package[*field].get(name).is_some())
                 });
                 if !matches {
                     return None;
@@ -114,6 +125,35 @@ impl Roots {
             return Some(dir.to_owned());
         }
         None
+    }
+
+    fn active_tools(&mut self, root: &Path, route: &Route) -> u16 {
+        let settings = route
+            .server
+            .project_tool_settings_file
+            .as_ref()
+            .map(|file| {
+                &*self
+                    .dependencies
+                    .entry(root.join(file))
+                    .or_insert_with_key(|path| read_manifest(path))
+            });
+        let mut mask = 0;
+        for (index, tool) in route.server.project_tools.iter().enumerate() {
+            let mut exists = |file: &str| {
+                *self
+                    .files
+                    .entry(root.join(file))
+                    .or_insert_with_key(|p| p.is_file())
+            };
+            if !settings.is_some_and(|s| s[&tool.enable_option] == false)
+                && tool.root_files.iter().any(|name| exists(name))
+                && exists(&tool.executable)
+            {
+                mask |= 1 << index;
+            }
+        }
+        mask
     }
 }
 
@@ -139,12 +179,33 @@ pub(super) fn providers(
                 covered |= same_program;
                 continue;
             }
-            if !route.methods.is_empty() && !route.methods.iter().any(|item| item == method) {
+            let base_method =
+                route.methods.is_empty() || route.methods.iter().any(|item| item == method);
+            if !base_method
+                && !route
+                    .server
+                    .project_tools
+                    .iter()
+                    .any(|t| t.methods.iter().any(|m| m == method))
+            {
+                continue;
+            }
+            if method == crate::domain::language::pack::RUST_MACRO_EXPANSION
+                && !route.expands_macros()
+            {
                 continue;
             }
             let Some(root) = roots.root(workspace, path, route) else {
                 continue;
             };
+            let project_tools = roots.active_tools(&root, route);
+            if !base_method
+                && !route.server.project_tools.iter().enumerate().any(|(i, t)| {
+                    project_tools & (1 << i) != 0 && t.methods.iter().any(|m| m == method)
+                })
+            {
+                continue;
+            }
             covered |= same_program;
             found.push((
                 route.priority,
@@ -152,6 +213,7 @@ pub(super) fn providers(
                     key: Key {
                         source: Source::Package(p, r),
                         root,
+                        project_tools,
                     },
                     language: language.to_owned(),
                     legacy,
@@ -162,6 +224,7 @@ pub(super) fn providers(
     found.sort_by_key(|(priority, _)| std::cmp::Reverse(*priority));
     let mut providers: Vec<_> = found.into_iter().map(|(_, provider)| provider).collect();
     if !covered
+        && method != crate::domain::language::pack::RUST_MACRO_EXPANSION
         && let Some(language) = legacy
         && language.server_command().is_some()
     {
@@ -169,6 +232,7 @@ pub(super) fn providers(
             key: Key {
                 source: Source::Legacy(language.provider().id),
                 root: workspace.to_owned(),
+                project_tools: 0,
             },
             language: language.id().to_owned(),
             legacy,
@@ -206,7 +270,35 @@ pub(super) struct Launch {
     pub sass_change_after_open: bool,
 }
 
+impl Key {
+    pub(super) fn tools_current(&self, packs: &[Installed], roots: &mut Roots) -> bool {
+        match self.source {
+            Source::Legacy(_) => true,
+            Source::Package(p, r) => {
+                self.project_tools == roots.active_tools(&self.root, &packs[p].profile.routes[r])
+            }
+        }
+    }
+    pub(super) fn name<'a>(&self, packs: &'a [Installed]) -> &'a str {
+        match self.source {
+            Source::Legacy(id) => id,
+            Source::Package(i, _) => &packs[i].profile.id,
+        }
+    }
+}
+
 impl Provider {
+    /// Make a specialized route available before its first request starts the server.
+    pub(super) fn declares(&self, method: &str, profiles: &[Installed]) -> bool {
+        let Source::Package(package, route) = self.key.source else {
+            return false;
+        };
+        profiles[package].profile.routes[route]
+            .methods
+            .iter()
+            .any(|item| item == method)
+    }
+
     /// Automatically trying a bundled default does not opt the user into setup notices.
     pub(super) fn setup_requested(&self, configured: &BTreeMap<String, String>) -> bool {
         match self.key.source {
@@ -374,18 +466,71 @@ impl Provider {
         {
             return Err(SetupIssue::Version(format!("{package} {required}")).error());
         }
+        let mut initialization =
+            expand_value(&spec.initialization_options, &expand).unwrap_or_default();
+        for (index, tool) in spec.project_tools.iter().enumerate() {
+            if self.key.project_tools & (1 << index) != 0 {
+                initialization[&tool.enable_option] = Value::Bool(true);
+            }
+        }
+        let mut settings = expand_value(&spec.settings, &expand).unwrap_or_default();
+        if let Some(options) = &spec.project_settings {
+            project_settings(root, options, &mut initialization, &mut settings);
+        }
         Ok(Launch {
             server,
             sass_change_after_open: spec.program.as_deref() == Some("some-sass-language-server"),
-            initialization: server_initialization(
-                spec.program.as_deref(),
-                expand_value(&spec.initialization_options, &expand).unwrap_or_default(),
-            ),
-            settings: server_settings(
-                spec.program.as_deref(),
-                expand_value(&spec.settings, &expand).unwrap_or_default(),
-            ),
+            initialization: server_initialization(spec.program.as_deref(), initialization),
+            settings: server_settings(spec.program.as_deref(), settings),
         })
+    }
+}
+
+/// Forward only the scalar choices declared by the installed language package.
+fn project_settings(
+    root: &Path,
+    spec: &pack::ProjectSettings,
+    init: &mut Value,
+    settings: &mut Value,
+) {
+    let path = root.join(&spec.file);
+    let Ok(metadata) = fs::metadata(&path) else {
+        return;
+    };
+    if !metadata.is_file() || metadata.len() > 256 * 1024 {
+        return;
+    }
+    let mut text = String::new();
+    if fs::File::open(&path)
+        .and_then(|f| f.take(256 * 1024 + 1).read_to_string(&mut text))
+        .is_err()
+        || text.len() > 256 * 1024
+    {
+        return;
+    }
+    let data: Option<Value> = if spec.file.ends_with(".toml") {
+        toml::from_str(&text).ok()
+    } else {
+        serde_json::from_str(&text).ok()
+    };
+    let Some(data) = data else { return };
+    fn insert(root: &mut Value, key: &str, value: &Value) {
+        let mut dest = root;
+        for part in key.split('.') {
+            if !(dest.is_null() || dest.is_object()) {
+                return;
+            }
+            dest = &mut dest[part];
+        }
+        *dest = value.clone();
+    }
+    for (key, choices) in &spec.choices {
+        if let Some(value) = key.split('.').try_fold(&data, |v, k| v.get(k))
+            && choices.contains(value)
+        {
+            insert(init, key, value);
+            insert(&mut settings[&spec.section], key, value);
+        }
     }
 }
 

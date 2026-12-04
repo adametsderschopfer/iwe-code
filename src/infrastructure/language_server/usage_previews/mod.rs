@@ -52,7 +52,8 @@ fn excerpt(line: &str, range: SourceRange) -> Option<Excerpt> {
 pub(crate) fn read(
     locations: Vec<(PathBuf, SourceRange)>,
     drafts: Vec<(PathBuf, Arc<String>)>,
-) -> Vec<Option<Excerpt>> {
+    cancel: &tokio_util::sync::CancellationToken,
+) -> std::io::Result<Vec<Option<Excerpt>>> {
     let mut results = vec![None; locations.len()];
     let drafts: HashMap<_, _> = drafts.into_iter().collect();
     let mut files = BTreeMap::<&Path, Vec<usize>>::new();
@@ -60,6 +61,9 @@ pub(crate) fn read(
         files.entry(path).or_default().push(index);
     }
     for (path, mut positions) in files {
+        if cancel.is_cancelled() {
+            return Err(std::io::ErrorKind::Interrupted.into());
+        }
         let mut reader: Box<dyn BufRead> = if let Some(draft) = drafts.get(path) {
             Box::new(Cursor::new(draft.as_bytes()))
         } else if std::fs::metadata(path).is_ok_and(|metadata| metadata.is_file())
@@ -76,6 +80,9 @@ pub(crate) fn read(
             let range = locations[index].1;
             let target = range.start.line;
             while next_line <= u64::from(target) {
+                if cancel.is_cancelled() {
+                    return Err(std::io::ErrorKind::Interrupted.into());
+                }
                 line.clear();
                 if !matches!(reader.read_line(&mut line), Ok(n) if n > 0) {
                     break;
@@ -88,5 +95,5 @@ pub(crate) fn read(
             results[index] = excerpt(line.trim_end_matches(['\r', '\n']), range);
         }
     }
-    results
+    Ok(results)
 }

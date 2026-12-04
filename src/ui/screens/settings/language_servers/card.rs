@@ -102,19 +102,68 @@ pub(super) fn view<'a>(app: &'a App, server: Server<'a>) -> Element<'a, Message>
             .id(format!("language-server-automatic-{id}")),
         );
     }
-    container(
+    let mut card = column![
         row![
             file_icons::language_tile(id, extensions, 40.),
             info,
             actions
         ]
         .spacing(12)
-        .align_y(Alignment::Center),
-    )
-    .id(format!("language-server-card-{id}"))
-    .padding([12, 0])
-    .width(Length::Fill)
-    .into()
+        .align_y(Alignment::Center)
+    ]
+    .spacing(8);
+    if let Some(root) = app.workspace.directory()
+        && let Some(option) = app.package_build_option(id)
+    {
+        use crate::domain::language::build_options::BuildOption;
+        let saved = app
+            .workspace
+            .preferences
+            .build_selections
+            .get(root)
+            .and_then(|s| s.get(&option))
+            .map(|names| names.join(", "))
+            .unwrap_or_default();
+        let draft = app
+            .language_server_settings
+            .build_inputs
+            .get(&(root.clone(), option));
+        let value = draft.unwrap_or(&saved);
+        let valid = option.parse(value).is_some();
+        let apply = Message::ApplyProjectBuildOption(option);
+        let input = theme::compact_field(&app.i18n.text(Key::ProjectBuildNames), value)
+            .id(format!("project-build-input-{id}"))
+            .on_input(move |s| Message::EditProjectBuildOption(option, s))
+            .on_submit_maybe((valid && draft.is_some()).then_some(apply.clone()));
+        card = card
+            .push(
+                text(app.i18n.text(match option {
+                    BuildOption::CargoFeatures => Key::ProjectCargoFeatures,
+                    BuildOption::GoBuildTags => Key::ProjectGoBuildTags,
+                }))
+                .size(13),
+            )
+            .push(
+                row![
+                    input,
+                    theme::compact_button(app.i18n.text(Key::ProjectBuildApply))
+                        .on_press_maybe((valid && draft.is_some()).then_some(apply))
+                ]
+                .spacing(6),
+            );
+        if !valid {
+            card = card.push(
+                text(app.i18n.text(Key::ProjectBuildInvalid))
+                    .size(12)
+                    .style(theme::YELLOW.text()),
+            );
+        }
+    }
+    container(card)
+        .id(format!("language-server-card-{id}"))
+        .padding([12, 0])
+        .width(Length::Fill)
+        .into()
 }
 
 fn detect(app: &App, language: Language, checking: bool) -> Element<'_, Message> {

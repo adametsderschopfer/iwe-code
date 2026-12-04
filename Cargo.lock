@@ -4497,6 +4497,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "process-wrap"
+version = "10.0.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "89291549ac1d51b93677833a3de18d4ad0bc97b25cbea8a7b3dc5377c3990dab"
+dependencies = [
+ "futures",
+ "indexmap",
+ "nix 0.31.3",
+ "tokio",
+ "tracing",
+ "windows 0.62.2",
+]
+
+[[package]]
 name = "profiling"
 version = "1.0.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4521,7 +4535,7 @@ checksum = "d55d956fa96f5ec02be2e13af0e20391a5aa83d6a074e3ad368959d0fab299ea"
 
 [[package]]
 name = "qiwe"
-version = "1.6.10"
+version = "1.7.0-rc.1"
 dependencies = [
  "base64 0.22.1",
  "block2 0.6.2",
@@ -4535,12 +4549,14 @@ dependencies = [
  "fluent-bundle",
  "fluent-syntax",
  "getrandom 0.3.4",
+ "globset",
  "iced",
  "iced_test",
  "ignore",
  "image",
  "indexmap",
  "json-strip-comments",
+ "litrs",
  "muda",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
@@ -4550,6 +4566,7 @@ dependencies = [
  "percent-encoding",
  "png",
  "portable-pty",
+ "process-wrap",
  "rand 0.10.3",
  "raw-window-handle",
  "rcgen",
@@ -4559,6 +4576,7 @@ dependencies = [
  "reqwest",
  "resvg",
  "rfd",
+ "roxmltree 0.21.2",
  "russh",
  "russh-sftp",
  "same-file",
@@ -4579,7 +4597,10 @@ dependencies = [
  "toml",
  "trash",
  "tree-sitter",
+ "tree-sitter-go",
  "tree-sitter-html",
+ "tree-sitter-php",
+ "tree-sitter-rust",
  "tree-sitter-typescript",
  "two-face",
  "unic-langid",
@@ -6417,6 +6438,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "tree-sitter-go"
+version = "0.25.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c8560a4d2f835cc0d4d2c2e03cbd0dde2f6114b43bc491164238d333e28b16ea"
+dependencies = [
+ "cc",
+ "tree-sitter-language",
+]
+
+[[package]]
 name = "tree-sitter-html"
 version = "0.23.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6431,6 +6462,26 @@ name = "tree-sitter-language"
 version = "0.1.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d0af592be68c579aa78a16846bd19422978c3c52e438523d45ff5d1bff1f9d4a"
+
+[[package]]
+name = "tree-sitter-php"
+version = "0.25.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5be68f5b75fc311f7bef753d164d7bb891e5b63cb036c27899ca86c1d0a57c0a"
+dependencies = [
+ "cc",
+ "tree-sitter-language",
+]
+
+[[package]]
+name = "tree-sitter-rust"
+version = "0.24.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "439e577dbe07423ec2582ac62c7531120dbfccfa6e5f92406f93dd271a120e45"
+dependencies = [
+ "cc",
+ "tree-sitter-language",
+]
 
 [[package]]
 name = "tree-sitter-typescript"

@@ -3,6 +3,172 @@ use crate::ui::theme::iced;
 use iced::advanced::text::Highlighter as _;
 
 #[tokio::test]
+#[ignore = "Measures native highlighting workers on a generated 6,000-line file"]
+async fn measure_first_visible_highlight_on_large_rust_buffer() {
+    use iced::futures::StreamExt;
+    use std::time::Instant;
+    let source = Arc::new(
+        (0..3000)
+            .map(|n| format!("struct Badge{n} {{ name: String }}\nimpl Badge{n} {{ fn show(&self) -> &str {{ &self.name }} }}\n"))
+            .collect::<String>(),
+    );
+    let mut elapsed = Vec::new();
+    for _ in 0..21 {
+        let settings = Cache::default().settings(&source, "rs".into());
+        let mut editor = Highlighter::new(&settings);
+        let start = Instant::now();
+        let structure_settings = settings.clone();
+        let parsing =
+            tokio::spawn(async move { Box::pin(structure(&(1, structure_settings))).next().await });
+        editor
+            .highlight_line(source.lines().next().unwrap())
+            .for_each(drop);
+        let mut stream = Box::pin(worker::stream(&(1, settings)));
+        let (_, snapshot) = stream.next().await.unwrap();
+        assert!(!snapshot.blocks[0].lines[0].is_empty());
+        elapsed.push(start.elapsed().as_micros());
+        parsing.abort();
+        let _ = parsing.await;
+    }
+    let cold = elapsed.remove(0);
+    elapsed.sort_unstable();
+    eprintln!(
+        "first lexical frame: cold={cold}us median={}us p95={}us samples={}",
+        elapsed[9],
+        elapsed[18],
+        elapsed.len()
+    );
+}
+
+#[tokio::test]
+async fn structure_from_an_old_buffer_or_different_language_never_recolors_the_editor() {
+    use iced::futures::StreamExt;
+    use std::path::Path;
+    let original = Arc::new("type Badge struct{}".to_owned());
+    let changed = Arc::new("// 🐦\ntype Badge struct{}".to_owned());
+    let mut cache = Cache::default();
+    let settings = cache.settings(&original, "go".into());
+    let (_, ready) = Box::pin(structure(&(4, settings))).next().await.unwrap();
+    cache.accept(ready.clone(), &changed, Some(Path::new("x.go")));
+    cache.accept(ready.clone(), &original, Some(Path::new("x.rs")));
+    assert!(cache.structure.is_none());
+    cache.accept(ready, &original, Some(Path::new("x.go")));
+    let settings = cache.settings(&original, "go".into());
+    let mut editor = Highlighter::new(&settings);
+    assert!(
+        editor
+            .highlight_line(&original)
+            .any(|(range, tone)| &original[range] == "Badge"
+                && tone == crate::ui::theme::syntax::TYPE)
+    );
+    editor.update(&cache.settings(&changed, "go".into()));
+    assert_eq!(editor.current_line(), 0);
+    assert_eq!(editor.highlight_line("// 🐦").count(), 0);
+}
+
+#[tokio::test]
+async fn rust_php_and_go_declarations_keep_distinct_roles_in_the_editable_buffer() {
+    use crate::ui::theme::syntax;
+    use iced::futures::StreamExt;
+    type SyntaxCase<'a> = (&'a str, &'a str, &'a [(&'a str, Tone)]);
+    let cases: &[SyntaxCase<'_>] = &[
+        (
+            "sample.rs",
+            "trait Render { fn draw(&self, text: &'a str); }",
+            &[
+                ("Render", syntax::TYPE),
+                ("draw", syntax::METHOD),
+                ("text", syntax::PARAMETER),
+                ("'a", syntax::LIFETIME),
+                ("str", syntax::TYPE),
+            ],
+        ),
+        (
+            "badge.rs",
+            "struct Badge; fn paint() { println!(\"готово\"); }",
+            &[
+                ("Badge", syntax::TYPE),
+                ("paint", syntax::FUNCTION),
+                ("println!", syntax::MACRO),
+            ],
+        ),
+        (
+            "sample.php",
+            "<?php namespace App; interface Render { function draw(): string; }",
+            &[
+                ("App", syntax::NAMESPACE),
+                ("Render", syntax::TYPE),
+                ("draw", syntax::METHOD),
+                ("string", syntax::TYPE),
+            ],
+        ),
+        (
+            "badge.php",
+            "<?php class Badge implements Render {}",
+            &[("Badge", syntax::TYPE), ("Render", syntax::TYPE)],
+        ),
+        (
+            "sample.go",
+            "type Badge struct { Name string }",
+            &[
+                ("Badge", syntax::TYPE),
+                ("Name", syntax::FIELD),
+                ("string", syntax::TYPE),
+            ],
+        ),
+        (
+            "interface.go",
+            "type Render interface { Draw() }",
+            &[("Render", syntax::TYPE), ("Draw", syntax::METHOD)],
+        ),
+        (
+            "generic.rs",
+            "struct Badge<T> { name: T }",
+            &[("T", syntax::TYPE_PARAMETER), ("name", syntax::FIELD)],
+        ),
+        (
+            "generic.go",
+            "type Badge[T any] struct { Name T }",
+            &[("T", syntax::TYPE_PARAMETER), ("Name", syntax::FIELD)],
+        ),
+        (
+            "calls.php",
+            "<?php $badge = new Badge(); $badge?->draw(name: label());",
+            &[
+                ("Badge", syntax::TYPE),
+                ("draw", syntax::METHOD),
+                ("name", syntax::PARAMETER),
+                ("label", syntax::FUNCTION),
+            ],
+        ),
+    ];
+    for &(file, line, expected) in cases {
+        let path = std::path::Path::new(file);
+        let text = Arc::new(line.to_owned());
+        let mut settings = Cache::default().settings(&text, crate::ui::code::syntax_for(path));
+        let mut renderer = Highlighter::new(&settings);
+        renderer.highlight_line(line).for_each(drop);
+        let mut stream = Box::pin(worker::stream(&(1, settings.clone())));
+        let (_, snapshot) = stream.next().await.unwrap();
+        settings
+            .cache
+            .accept(Update::Lines(snapshot), &text, Some(path));
+        let mut roles = Box::pin(structure(&(1, settings.clone())));
+        let (_, roles) = roles.next().await.unwrap();
+        settings.cache.accept(roles, &text, Some(path));
+        renderer.update(&settings);
+        let spans: Vec<_> = renderer.highlight_line(line).collect();
+        for &(token, role) in expected {
+            let start = line.find(token).unwrap();
+            assert!(
+                spans.contains(&(start..start + token.len(), role)),
+                "{file}: {token}: {spans:?}"
+            );
+        }
+    }
+}
+
+#[tokio::test]
 async fn renderer_requests_visible_blocks_and_preserves_multiline_state_after_edits() {
     use iced::futures::StreamExt;
     let cache = Cache::default();
@@ -27,8 +193,8 @@ async fn renderer_requests_visible_blocks_and_preserves_multiline_state_after_ed
     assert_eq!(second.blocks.len(), 2);
     let mut retained = Cache::default();
     let path = Some(std::path::Path::new("a.rs"));
-    retained.accept(second.clone(), &text, path);
-    retained.accept(first.clone(), &text, path);
+    retained.accept(Update::Lines(second.clone()), &text, path);
+    retained.accept(Update::Lines(first.clone()), &text, path);
     assert!(Arc::ptr_eq(retained.prepared.as_ref().unwrap(), &second));
     assert_eq!(
         second.blocks[1].lines[0],
@@ -44,8 +210,12 @@ async fn renderer_requests_visible_blocks_and_preserves_multiline_state_after_ed
     let settings = cache.settings(&edited, "rs".into());
     assert_eq!(settings.reusable(), 0);
     let mut pending = Cache::default();
-    pending.accept(second.clone(), &edited, path);
-    pending.accept(second.clone(), &text, Some(std::path::Path::new("a.md")));
+    pending.accept(Update::Lines(second.clone()), &edited, path);
+    pending.accept(
+        Update::Lines(second.clone()),
+        &text,
+        Some(std::path::Path::new("a.md")),
+    );
     assert!(pending.prepared.is_none());
     renderer.update(&settings);
     assert_eq!(renderer.current_line(), 0);

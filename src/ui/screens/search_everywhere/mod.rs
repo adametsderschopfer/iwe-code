@@ -19,13 +19,26 @@ pub(super) fn overlay<'a>(app: &'a App, base: Element<'a, Message>) -> Element<'
     let Some(dialog) = &app.search_everywhere.dialog else {
         return base;
     };
-    let input = theme::text_field(&app.i18n.text(Key::SearchPlaceholder), &dialog.query)
+    let placeholder = match dialog.scope {
+        Scope::FileSymbols | Scope::ProjectSymbols => Key::SearchSymbolPlaceholder,
+        _ => Key::SearchPlaceholder,
+    };
+    let input = theme::text_field(&app.i18n.text(placeholder), &dialog.query)
         .id(INPUT_ID)
         .on_input(|value| Message::SearchEverywhere(Event::Changed(value)))
         .on_submit(Message::SearchEverywhere(Event::Selected));
 
     let mut results = column(Vec::new()).spacing(theme::SEARCH_ROW_SPACING);
-    if dialog.query.is_empty() {
+    if matches!(dialog.scope, Scope::FileSymbols | Scope::ProjectSymbols)
+        && dialog.rows.is_empty()
+        && (dialog.scope == Scope::FileSymbols || !dialog.query.is_empty())
+    {
+        let key = dialog
+            .symbols
+            .as_ref()
+            .map_or(Key::EditorLanguageUnavailable, |lookup| lookup.hint());
+        results = results.push(hint(app, key));
+    } else if dialog.query.is_empty() && dialog.rows.is_empty() {
         results = results.push(hint(app, Key::SearchStart));
     } else if dialog.rows.is_empty() {
         results = results.push(hint(app, Key::SearchNoResults));
@@ -36,6 +49,53 @@ pub(super) fn overlay<'a>(app: &'a App, base: Element<'a, Message>) -> Element<'
         for (offset, entry) in dialog.rows[visible.clone()].iter().enumerate() {
             let index = visible.start + offset;
             match entry {
+                Row::CodeActions
+                | Row::Problems
+                | Row::CallHierarchy
+                | Row::ProjectCommand(_)
+                | Row::DebugAtCaret
+                | Row::RunTest
+                | Row::ExpandMacro => {
+                    results = results.push(row_button(
+                        text(app.i18n.text(match entry {
+                            Row::CodeActions => Key::CodeActions,
+                            Row::Problems => Key::Problems,
+                            Row::CallHierarchy => Key::CallHierarchy,
+                            Row::ExpandMacro => Key::ExpandMacro,
+                            Row::ProjectCommand(crate::domain::debugger::ProjectAction::Run) => {
+                                Key::RunProject
+                            }
+                            Row::ProjectCommand(crate::domain::debugger::ProjectAction::Build) => {
+                                Key::BuildProject
+                            }
+                            Row::DebugAtCaret => Key::DebugAtCaret,
+                            _ => Key::RunTest,
+                        }))
+                        .size(14),
+                        index,
+                        dialog.selection,
+                    ));
+                }
+                Row::Symbol(symbol) => {
+                    let path = app
+                        .workspace
+                        .directory()
+                        .and_then(|root| symbol.path.strip_prefix(root).ok())
+                        .unwrap_or(&symbol.path);
+                    let place = format!("{}:{}", path.display(), symbol.range.start.line + 1);
+                    let label = row![
+                        ellipsis::text(&symbol.name, 14.),
+                        text(&symbol.container).size(12).style(theme::MUTED.text()),
+                        text(place)
+                            .width(Length::Fill)
+                            .align_x(Horizontal::Right)
+                            .size(12)
+                            .style(theme::MUTED.text())
+                    ]
+                    .spacing(10)
+                    .align_y(Alignment::Center);
+                    results = results.push(row_button(label, index, dialog.selection));
+                }
                 Row::File {
                     name,
                     directory,
@@ -67,7 +127,13 @@ pub(super) fn overlay<'a>(app: &'a App, base: Element<'a, Message>) -> Element<'
     }
 
     let mut tabs = row(Vec::new()).spacing(6).align_y(Alignment::Center);
-    for scope in [Scope::All, Scope::Files, Scope::Projects] {
+    for scope in [
+        Scope::All,
+        Scope::Files,
+        Scope::Projects,
+        Scope::FileSymbols,
+        Scope::ProjectSymbols,
+    ] {
         tabs = tabs.push(scope_chip(app, scope, dialog.scope));
     }
     let footer = row![].push(
@@ -251,6 +317,8 @@ fn scope_chip<'a>(app: &'a App, scope: Scope, active: Scope) -> Element<'a, Mess
         Scope::All => Key::SearchScopeAll,
         Scope::Files => Key::SearchScopeFiles,
         Scope::Projects => Key::SearchScopeProjects,
+        Scope::FileSymbols => Key::FileStructure,
+        Scope::ProjectSymbols => Key::ProjectSymbols,
     };
     theme::compact_button(app.i18n.text(key))
         .on_press(Message::SearchEverywhere(Event::ChangeScope(scope)))

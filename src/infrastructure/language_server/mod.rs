@@ -5,13 +5,15 @@ mod assets;
 pub(crate) mod client;
 mod completions;
 pub(crate) mod css;
+pub(crate) mod dependencies;
 pub(crate) mod discovery;
 mod environment;
 mod fixes;
 pub(crate) mod routing;
+pub(crate) mod run_tests;
 pub(crate) mod service;
 mod tagged_styles;
-mod transport;
+use super::framing as transport;
 pub(crate) mod usage_previews;
 pub(crate) use transport::MAX_MESSAGE_BYTES;
 mod vue_events;
@@ -142,6 +144,27 @@ async fn read_messages(output: ChildStdout, sender: mpsc::Sender<io::Result<Valu
         let failed = message.is_err();
         if sender.send(message).await.is_err() || failed {
             break;
+        }
+    }
+}
+
+pub(super) fn merge_diagnostics(target: &mut Vec<serde_json::Value>, items: &[serde_json::Value]) {
+    for item in items {
+        let duplicate = target.iter().any(|previous| {
+            [
+                "range",
+                "message",
+                "severity",
+                "code",
+                "codeDescription",
+                "tags",
+                "relatedInformation",
+            ]
+            .iter()
+            .all(|key| previous[*key] == item[*key])
+        });
+        if !duplicate {
+            target.push(item.clone());
         }
     }
 }

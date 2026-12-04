@@ -1,5 +1,298 @@
 use super::*;
 
+fn existing_file_from_uri(uri: &str) -> PathBuf {
+    url::Url::parse(uri)
+        .unwrap()
+        .to_file_path()
+        .unwrap()
+        .canonicalize()
+        .unwrap()
+}
+
+#[tokio::test]
+#[ignore = "requires installed Rust, Go and TypeScript servers and their official profiles"]
+async fn project_servers_distinguish_shadowing_and_member_roles() {
+    use crate::domain::language::semantic::Role;
+    use Role::{Constant, Field, Method, MutableVariable, Namespace, Parameter, Type, Variable};
+    type Case<'a> = (
+        &'a str,
+        &'a str,
+        &'a str,
+        &'a str,
+        &'a str,
+        &'a [(usize, &'a str, usize, Role)],
+    );
+    let cases: &[Case<'_>] = &[
+        (
+            "rust",
+            "src/lib.rs",
+            "Cargo.toml",
+            "[package]\nname='roles'\nversion='0.1.0'\nedition='2021'\n",
+            "enum State { Ready }\nfn sample(){ let mut total=0; total+=1; let _copy=total; let _=State::Ready; }",
+            &[
+                (0, "State", 0, Type),
+                (0, "Ready", 0, Constant),
+                (1, "total", 0, MutableVariable),
+                (1, "total", 1, MutableVariable),
+                (1, "total", 2, MutableVariable),
+                (1, "Ready", 0, Constant),
+            ],
+        ),
+        (
+            "go",
+            "demo.go",
+            "go.mod",
+            "module example.org/roles\n\ngo 1.24\n",
+            "package demo\nimport \"fmt\"\nfunc sample(){ fmt.Println(1); { fmt:=2; _=fmt }; fmt.Println(3) }",
+            &[
+                (2, "fmt", 0, Namespace),
+                (2, "fmt", 1, Variable),
+                (2, "fmt", 2, Variable),
+                (2, "fmt", 3, Namespace),
+            ],
+        ),
+        (
+            "typescript",
+            "demo.ts",
+            "tsconfig.json",
+            "{}",
+            "class Box { readonly count = 1; draw(count: number) { return this.count + count; } }\nconst value = new Box(); value.draw(1);",
+            &[
+                (0, "count", 0, Field),
+                (0, "count", 1, Parameter),
+                (0, "count", 2, Field),
+                (0, "count", 3, Parameter),
+                (0, "draw", 0, Method),
+                (1, "value", 0, Constant),
+                (1, "draw", 0, Method),
+            ],
+        ),
+        (
+            "typescript",
+            "demo.mjs",
+            "jsconfig.json",
+            "{}",
+            "class Box { count = 1; draw(count) { return this.count + count; } }\nconst value = new Box(); value.draw(2);",
+            &[
+                (0, "count", 0, Field),
+                (0, "count", 1, Parameter),
+                (0, "count", 2, Field),
+                (0, "count", 3, Parameter),
+                (0, "draw", 0, Method),
+                (1, "value", 0, Constant),
+                (1, "draw", 0, Method),
+            ],
+        ),
+    ];
+    let packs_dir =
+        PathBuf::from(std::env::var_os("IWE_LANGUAGE_PACK_SOURCES").unwrap()).join("packages");
+    for &(id, name, manifest, config, source, expected) in cases {
+        let project = tempfile::tempdir().unwrap();
+        let root = dunce::canonicalize(project.path()).unwrap();
+        let path = root.join(name);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(root.join(manifest), config).unwrap();
+        std::fs::write(&path, source).unwrap();
+        let packs = routing::load(vec![(
+            packs_dir.join(id).join("language.json"),
+            PathBuf::new(),
+            true,
+        )])
+        .unwrap();
+        let mut service = Service::with_packs(Arc::new(packs), None);
+        let ranges: Vec<_> = expected
+            .iter()
+            .map(|&(row, name, index, role)| {
+                let (start, _) = source
+                    .lines()
+                    .nth(row)
+                    .unwrap()
+                    .match_indices(name)
+                    .nth(index)
+                    .unwrap();
+                (row, start..start + name.len(), role)
+            })
+            .collect();
+        let mut missing = Vec::new();
+        for _ in 0..16 {
+            let _ = service
+                .request(
+                    &root,
+                    &path,
+                    source,
+                    Position {
+                        line: 0,
+                        character: 0,
+                    },
+                    "textDocument/diagnostic",
+                )
+                .await;
+            let tokens = service.semantic_tokens(&root, &path, source).await;
+            missing = ranges
+                .iter()
+                .filter(|(row, span, role)| {
+                    !tokens
+                        .as_ref()
+                        .is_some_and(|tokens| tokens.line(*row).contains(&(span.clone(), *role)))
+                })
+                .collect();
+            if missing.is_empty() {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(350)).await;
+        }
+        assert!(missing.is_empty(), "{name}: {missing:?}");
+    }
+}
+
+#[tokio::test]
+#[ignore = "requires official Rust, Go, PHP and TypeScript profiles and their local servers"]
+async fn official_servers_highlight_types_in_open_buffers() {
+    use crate::domain::language::semantic::Role;
+    let source = PathBuf::from(std::env::var_os("IWE_LANGUAGE_PACK_SOURCES").unwrap());
+    let cases = [
+        (
+            "rust",
+            "src/lib.rs",
+            "Cargo.toml",
+            "[package]\nname='badges'\nversion='0.1.0'\nedition='2021'\n",
+            "pub struct Badge;",
+        ),
+        (
+            "go",
+            "badge.go",
+            "go.mod",
+            "module example.org/badges\n\ngo 1.24\n",
+            "package badges\n\ntype Badge struct{}",
+        ),
+        (
+            "php",
+            "badge.php",
+            "composer.json",
+            "{}",
+            "<?php\nclass Badge {}",
+        ),
+        (
+            "typescript",
+            "badge.ts",
+            "tsconfig.json",
+            "{}",
+            "export class Badge {}",
+        ),
+        (
+            "typescript",
+            "badge.js",
+            "jsconfig.json",
+            "{}",
+            "export class Badge {}",
+        ),
+    ];
+    let mut missing = Vec::new();
+    for (id, name, manifest, config, text) in cases {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        let path = root.join(name);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(root.join(manifest), config).unwrap();
+        std::fs::write(&path, text).unwrap();
+        let profile = source.join("packages").join(id).join("language.json");
+        let packs = routing::load(vec![(profile, PathBuf::new(), true)]).unwrap();
+        let mut service = Service::with_packs(Arc::new(packs), None);
+        let row = text.lines().count() - 1;
+        let start = text.lines().last().unwrap().find("Badge").unwrap();
+        let target = (start..start + 5, Role::Type);
+        let mut found = false;
+        for _ in 0..16 {
+            let _ = service
+                .request(
+                    &root,
+                    &path,
+                    text,
+                    Position {
+                        line: row as u32,
+                        character: start as u32,
+                    },
+                    "textDocument/diagnostic",
+                )
+                .await;
+            if service
+                .semantic_tokens(&root, &path, text)
+                .await
+                .is_some_and(|tokens| tokens.line(row).contains(&target))
+            {
+                found = true;
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(350)).await;
+        }
+        if found {
+            eprintln!("Verified semantic type at {name}:{}:{start}", row + 1);
+        } else {
+            missing.push(name);
+        }
+        let pos = Position {
+            line: row as u32,
+            character: start as u32,
+        };
+        for workspace in [false, true] {
+            let query_name = if workspace {
+                "workspace/symbol"
+            } else {
+                "textDocument/documentSymbol"
+            };
+            let mut last = String::new();
+            let mut matched = false;
+            for _ in 0..16 {
+                let query = if workspace {
+                    Query::WorkspaceSymbols("Badge", tokio_util::sync::CancellationToken::new())
+                } else {
+                    Query::Method(query_name)
+                };
+                let result = service.request(&root, &path, text, pos, query).await;
+                if let Ok(value) = &result {
+                    let symbols = crate::domain::language::symbols::read(
+                        value,
+                        (!workspace).then_some(&path),
+                    );
+                    if let Some(item) = symbols
+                        .iter()
+                        .find(|item| item.name == "Badge" && item.path == path)
+                    {
+                        let selection = if workspace {
+                            service
+                                .symbol_selection(
+                                    &root,
+                                    item,
+                                    tokio_util::sync::CancellationToken::new(),
+                                )
+                                .await
+                        } else {
+                            Some(item.range)
+                        };
+                        matched = selection.is_some_and(|range| {
+                            range.start == pos && range.end.character == pos.character + 5
+                        });
+                    }
+                    if matched {
+                        break;
+                    }
+                    last = value.to_string();
+                } else {
+                    last = format!("{result:?}");
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+            }
+            if matched {
+                eprintln!("Verified {query_name} in {name}");
+            } else {
+                eprintln!("Unresolved {query_name} in {name}: {last}");
+                missing.push(name);
+            }
+        }
+    }
+    assert!(missing.is_empty(), "Missing language results: {missing:?}");
+}
+
 #[tokio::test]
 async fn asset_definitions_use_the_current_draft_without_a_language_server() {
     let project = tempfile::tempdir().unwrap();
@@ -940,9 +1233,7 @@ async fn mobile_style_rename_and_unsaved_theme_definition() {
         );
     }
     let packages = PathBuf::from(std::env::var_os("IWE_LANGUAGE_PACK_SOURCES").unwrap());
-    let workspace = PathBuf::from(std::env::var_os("IWE_LANGUAGE_PACK_FIXTURES").unwrap())
-        .canonicalize()
-        .unwrap();
+    let workspace = PathBuf::from(std::env::var_os("IWE_LANGUAGE_PACK_FIXTURES").unwrap());
     let profiles = routing::load(vec![(
         packages.join("packages/typescript/language.json"),
         PathBuf::new(),
@@ -957,7 +1248,7 @@ async fn mobile_style_rename_and_unsaved_theme_definition() {
             character: prefix.rsplit('\n').next().unwrap().encode_utf16().count() as u32,
         }
     };
-    let native = workspace.join("react-native");
+    let native = workspace.join("react-native").canonicalize().unwrap();
     let app = native.join("App.tsx");
     let styles = native.join("styles.ts");
     let source = std::fs::read_to_string(&app).unwrap();
@@ -975,7 +1266,7 @@ async fn mobile_style_rename_and_unsaved_theme_definition() {
         .unwrap();
     let mut changed_files = std::collections::BTreeSet::new();
     let mut inspect = |uri: &str, edits: &Value| {
-        let file = url::Url::parse(uri).unwrap().to_file_path().unwrap();
+        let file = existing_file_from_uri(uri);
         let original = std::fs::read_to_string(&file).unwrap();
         for edit in edits.as_array().unwrap() {
             assert_eq!(edit["newText"], "headingStyle");
@@ -1001,7 +1292,10 @@ async fn mobile_style_rename_and_unsaved_theme_definition() {
     }
     assert_eq!(changed_files, [app, styles].into_iter().collect());
 
-    let uni = workspace.join("react-native-unistyles");
+    let uni = workspace
+        .join("react-native-unistyles")
+        .canonicalize()
+        .unwrap();
     let style = uni.join("styles.ts");
     let theme = uni.join("theme.ts");
     let style_text = std::fs::read_to_string(&style)
@@ -1034,7 +1328,7 @@ async fn mobile_style_rename_and_unsaved_theme_definition() {
             .as_str()
             .or_else(|| hit["targetUri"].as_str())
             .unwrap();
-        assert_eq!(url::Url::parse(uri).unwrap().to_file_path().unwrap(), theme);
+        assert_eq!(existing_file_from_uri(uri), theme);
         let range: crate::domain::language::Range = serde_json::from_value(
             hit.get("targetSelectionRange")
                 .unwrap_or(&hit["range"])
@@ -1077,7 +1371,7 @@ async fn react_prop_rename_edits_typed_and_javascript_callers_without_touching_u
     let fixtures = PathBuf::from(std::env::var_os("IWE_LANGUAGE_PACK_FIXTURES").unwrap())
         .canonicalize()
         .unwrap();
-    let root = fixtures.join("react");
+    let root = fixtures.join("react").canonicalize().unwrap();
     let package = PathBuf::from(std::env::var_os("IWE_LANGUAGE_PACK_SOURCES").unwrap())
         .join("packages/typescript/language.json");
     let profiles = Arc::new(routing::load(vec![(package, PathBuf::new(), true)]).unwrap());
@@ -1114,7 +1408,7 @@ async fn react_prop_rename_edits_typed_and_javascript_callers_without_touching_u
     }
     assert_eq!(edits.len(), 3);
     for (uri, entry) in edits {
-        let file = url::Url::parse(&uri).unwrap().to_file_path().unwrap();
+        let file = existing_file_from_uri(&uri);
         let before = std::fs::read_to_string(&file).unwrap();
         let edits = serde_json::from_value::<Vec<TextEdit>>(entry).unwrap();
         let after = apply_edits(&before, &edits).unwrap();

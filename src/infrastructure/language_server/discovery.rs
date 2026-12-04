@@ -27,6 +27,12 @@ pub(crate) struct Server {
 
 impl Server {
     pub(super) fn npm_version(&self, package: &str) -> Option<semver::Version> {
+        self.npm_metadata(package)?.1["version"]
+            .as_str()?
+            .parse()
+            .ok()
+    }
+    pub(super) fn npm_metadata(&self, package: &str) -> Option<(PathBuf, serde_json::Value)> {
         use std::io::Read;
         let script = if self
             .program
@@ -53,7 +59,7 @@ impl Server {
             }
             let metadata: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
             if metadata["name"].as_str() == Some(package) {
-                return metadata["version"].as_str()?.parse().ok();
+                return Some((directory.to_owned(), metadata));
             }
         }
         None
@@ -97,7 +103,7 @@ pub(super) fn search_directories(path: Option<&std::ffi::OsStr>) -> Vec<PathBuf>
     directories
 }
 
-pub(super) fn discover(
+pub(in crate::infrastructure) fn discover(
     name: &str,
     arguments: &[&str],
     npm_package: Option<&str>,
@@ -115,6 +121,12 @@ pub(super) fn discover(
     }
     if let Some(program) = configured {
         let program = PathBuf::from(program);
+        if program
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("phar"))
+        {
+            return php_archive(&program, arguments, &directories);
+        }
         if cfg!(windows)
             && program
                 .extension()
@@ -145,6 +157,13 @@ pub(super) fn discover(
                 arguments: arguments.iter().map(|value| (*value).to_owned()).collect(),
             });
         }
+        if let Some(server) = php_archive(
+            &directory.join(format!("{name}.phar")),
+            arguments,
+            &directories,
+        ) {
+            return Some(server);
+        }
         if cfg!(windows)
             && let Some(package) = npm_package
             && let Some(server) = npm_entry(directory, name, package, arguments, &directories)
@@ -153,6 +172,24 @@ pub(super) fn discover(
         }
     }
     None
+}
+
+// Invoke a PHP archive directly through its interpreter on every supported platform.
+fn php_archive(archive: &Path, arguments: &[&str], search: &[PathBuf]) -> Option<Server> {
+    if !archive.is_file() {
+        return None;
+    }
+    let runtime = if cfg!(windows) { "php.exe" } else { "php" };
+    let program = std::iter::once(archive.parent()?)
+        .chain(search.iter().map(PathBuf::as_path))
+        .map(|dir| dir.join(runtime))
+        .find(|path| path.is_file())?;
+    let mut parameters = vec![dunce::simplified(archive).to_str()?.to_owned()];
+    parameters.extend(arguments.iter().map(|value| (*value).to_owned()));
+    Some(Server {
+        program,
+        arguments: parameters,
+    })
 }
 
 #[cfg(test)]

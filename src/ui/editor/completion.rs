@@ -66,6 +66,7 @@ pub(super) fn overlay<'a>(app: &'a App, base: Element<'a, Message>) -> Element<'
             origin.y = super::TEXT_PADDING + run.line_top + run.line_height;
         }
     });
+    origin.x = super::inlays::anchor_x(app, suggestions.cursor.line, origin.x);
     let animate = app.animations_enabled();
     let popup = responsive(move |available| {
         let width = theme::COMPLETION_WIDTH.min(available.width);

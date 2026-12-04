@@ -65,6 +65,9 @@ impl<'a> markdown::Viewer<'a, Message, Theme> for Documentation<'a> {
 }
 
 pub(super) fn overlay<'a>(app: &'a App, base: Element<'a, Message>) -> Element<'a, Message> {
+    if app.editor.suggestions.is_some() {
+        return stack![base].into();
+    }
     let Some(request) = &app.editor.documentation else {
         return stack![base].into();
     };
@@ -113,9 +116,10 @@ pub(super) fn overlay<'a>(app: &'a App, base: Element<'a, Message>) -> Element<'
             ))
         })
     };
-    let Some((origin, line_height)) = anchor else {
+    let Some((mut origin, line_height)) = anchor else {
         return stack![base].into();
     };
+    origin.x = super::inlays::anchor_x(app, request.symbol.line, origin.x);
     let diag = app
         .editor
         .diagnostics
@@ -190,7 +194,21 @@ pub(super) fn overlay<'a>(app: &'a App, base: Element<'a, Message>) -> Element<'
         );
         let mut body = column![].spacing(9);
         if let Some(d) = diag {
+            if let Some(origin) = d.origin() {
+                body = body.push(
+                    text(origin)
+                        .font(code_font)
+                        .size(12)
+                        .style(theme::MUTED.text()),
+                );
+            }
             body = body.push(text(&d.message).size(13).style(theme::MUTED.text()));
+            if let Some(fixes) = app.problem_fixes_message(d) {
+                body = body.push(
+                    theme::text_button(app.i18n.text(crate::i18n::Key::ProblemFixes))
+                        .on_press(fixes),
+                );
+            }
         }
         if let Some(key) = card.note {
             body = body.push(text(app.i18n.text(key)).size(14));

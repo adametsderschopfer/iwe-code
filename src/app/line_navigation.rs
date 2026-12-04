@@ -188,6 +188,14 @@ impl App {
     }
 
     pub(super) fn reveal_source_line(&mut self, line: usize) -> bool {
+        self.reveal_source_line_with_context(line, 3)
+    }
+
+    pub(super) fn reveal_source_line_with_context(
+        &mut self,
+        line: usize,
+        preceding_rows: usize,
+    ) -> bool {
         let side_by_side = self.workspace.preferences.diff_view == DiffView::SideBySide;
         let size = self.workspace.preferences.code_size as f32;
         let line_height = f32::from(self.workspace.preferences.code_line_height) / 100.;
@@ -273,7 +281,7 @@ impl App {
         let Some(row) = row else {
             return false;
         };
-        let y = row.saturating_sub(3) as f32 * size * line_height;
+        let y = row.saturating_sub(preceding_rows) as f32 * size * line_height;
         if lane == Lane::Unified {
             preview.scroll_x = 0.;
             preview.scroll_y = y;

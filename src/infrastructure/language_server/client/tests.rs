@@ -1,5 +1,85 @@
 use super::*;
 
+#[test]
+fn token_updates_use_offsets_in_the_previous_result() {
+    let previous = [1, 2, 3, 4, 5, 6];
+    assert_eq!(
+        semantic::delta(
+            &previous,
+            json!([
+                {"start":4,"deleteCount":2,"data":[8]}, {"start":1,"deleteCount":1,"data":[7,9]}
+            ])
+        ),
+        Some(vec![1, 7, 9, 3, 4, 8])
+    );
+    assert!(
+        semantic::delta(
+            &previous,
+            json!([
+                {"start":1,"deleteCount":3},{"start":2,"deleteCount":1}
+            ])
+        )
+        .is_none()
+    );
+    assert!(semantic::delta(&previous, json!([{"start":6,"deleteCount":1}])).is_none());
+}
+
+#[tokio::test]
+#[ignore = "requires rust-analyzer and Cargo"]
+async fn cold_rust_project_reports_pending_and_can_resume_after_cancellation() {
+    use tokio::time::Instant;
+    let project = tempfile::tempdir().unwrap();
+    let root = project.path().canonicalize().unwrap();
+    std::fs::create_dir(root.join("src")).unwrap();
+    std::fs::write(
+        root.join("Cargo.toml"),
+        "[package]\nname='badge'\nversion='0.1.0'\nedition='2021'\n",
+    )
+    .unwrap();
+    let path = root.join("src/lib.rs");
+    let source = "pub fn label() {}\npub fn demo() { label() }\n";
+    std::fs::write(&path, source).unwrap();
+    let mut client = Client::connect(Path::new("rust-analyzer"), &[], &root)
+        .await
+        .unwrap();
+    let uri = url::Url::from_file_path(&path).unwrap();
+    client
+        .synchronize(uri.as_str(), "rust", source)
+        .await
+        .unwrap();
+    assert_eq!(
+        client
+            .wait_for_project(Instant::now(), None)
+            .await
+            .unwrap_err()
+            .kind(),
+        io::ErrorKind::WouldBlock
+    );
+    let token = tokio_util::sync::CancellationToken::new();
+    token.cancel();
+    let deadline = Instant::now() + Duration::from_secs(30);
+    assert_eq!(
+        client
+            .wait_for_project(deadline, Some(&token))
+            .await
+            .unwrap_err()
+            .kind(),
+        io::ErrorKind::Interrupted
+    );
+    client.wait_for_project(deadline, None).await.unwrap();
+    let destinations = client
+        .call(
+            "textDocument/definition",
+            json!({
+                "textDocument":{"uri":uri.as_str()}, "position":{"line":1,"character":18}
+            }),
+        )
+        .await
+        .unwrap();
+    assert_eq!(destinations[0]["targetSelectionRange"]["start"]["line"], 0);
+    assert_eq!(destinations[0]["targetUri"], uri.as_str());
+}
+
 /// Run explicitly with IWE_TEST_LANGUAGE_SERVER pointing to pyright-langserver.
 #[tokio::test]
 #[ignore = "requires an installed Pyright language server"]

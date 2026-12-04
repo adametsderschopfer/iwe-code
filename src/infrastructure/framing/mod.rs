@@ -1,4 +1,4 @@
-//! Read and write bounded LSP messages without blocking the interface thread.
+//! Read and write bounded language server and debugger messages without blocking the interface thread.
 
 use serde_json::Value;
 use std::io;

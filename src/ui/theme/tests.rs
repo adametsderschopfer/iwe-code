@@ -169,42 +169,43 @@ fn light_text_remains_readable_on_neutral_surfaces() {
 }
 
 #[test]
-fn syntax_colors_remain_readable_in_light_diff_rows() {
-    for change in [
-        crate::ui::code::LineChange::Added,
-        crate::ui::code::LineChange::Modified,
-        crate::ui::code::LineChange::Removed,
+fn syntax_colors_remain_readable_on_source_selections_and_diff_rows() {
+    use crate::domain::workspace::Appearance;
+    for theme in [
+        Theme::Light,
+        Theme::Dark,
+        Theme::islands(Appearance::Light),
+        Theme::islands(Appearance::Dark),
     ] {
-        let color = unified_color(change).resolve(&Theme::Light);
-        let iced::Background::Color(row) =
-            unified_row(Some(change))(&Theme::Light).background.unwrap()
-        else {
-            panic!("Solid diff row");
-        };
-        let highlight = change_fill(unified_color(change), &Theme::Light, 0.30);
-        let opacity = row.a + (1. - row.a) * highlight.a;
-        let background = Color {
-            r: color.r * opacity + CODE_BACKGROUND.resolve(&Theme::Light).r * (1. - opacity),
-            g: color.g * opacity + CODE_BACKGROUND.resolve(&Theme::Light).g * (1. - opacity),
-            b: color.b * opacity + CODE_BACKGROUND.resolve(&Theme::Light).b * (1. - opacity),
-            a: 1.,
-        };
-        for foreground in [
-            syntax::TEXT,
-            syntax::KEYWORD,
-            syntax::FUNCTION,
-            syntax::STRING,
-            syntax::COMMENT,
-            syntax::NUMBER,
-            syntax::PARAMETER,
-            syntax::FIELD,
-            syntax::ESCAPE,
-            syntax::DECORATOR,
+        let surface = CODE_BACKGROUND.resolve(&theme);
+        let mut backgrounds = vec![surface, CODE_SELECTION.resolve(&theme)];
+        for change in [
+            crate::ui::code::LineChange::Added,
+            crate::ui::code::LineChange::Modified,
+            crate::ui::code::LineChange::Removed,
         ] {
-            assert!(
-                contrast(foreground.resolve(&Theme::Light), background) >= 4.5,
-                "{change:?}: {foreground:?} on {background:?}"
-            );
+            let color = unified_color(change).resolve(&theme);
+            let iced::Background::Color(row) =
+                unified_row(Some(change))(&theme).background.unwrap()
+            else {
+                panic!("Solid diff row");
+            };
+            let highlight = change_fill(unified_color(change), &theme, 0.30);
+            let opacity = row.a + (1. - row.a) * highlight.a;
+            backgrounds.push(Color {
+                r: color.r * opacity + surface.r * (1. - opacity),
+                g: color.g * opacity + surface.g * (1. - opacity),
+                b: color.b * opacity + surface.b * (1. - opacity),
+                a: 1.,
+            });
+        }
+        for bg in backgrounds {
+            for &foreground in syntax::ROLES {
+                assert!(
+                    contrast(foreground.resolve(&theme), bg) >= 4.5,
+                    "{foreground:?} on {bg:?} in {theme:?}"
+                );
+            }
         }
     }
 }
@@ -226,18 +227,7 @@ fn islands_keeps_interface_and_editor_text_readable_in_both_variants() {
                 "{appearance:?}: {foreground:?} on {background:?}"
             );
         }
-        for foreground in [
-            syntax::TEXT,
-            syntax::KEYWORD,
-            syntax::FUNCTION,
-            syntax::STRING,
-            syntax::COMMENT,
-            syntax::NUMBER,
-            syntax::PARAMETER,
-            syntax::FIELD,
-            syntax::ESCAPE,
-            syntax::DECORATOR,
-        ] {
+        for &foreground in syntax::ROLES {
             for background in [CODE_BACKGROUND, CODE_SELECTION] {
                 assert!(
                     contrast(foreground.resolve(&theme), background.resolve(&theme)) >= 4.5,

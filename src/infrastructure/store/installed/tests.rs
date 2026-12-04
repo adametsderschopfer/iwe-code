@@ -283,7 +283,10 @@ fn signed_frontend_pack_installation_activation_disable_and_restart() {
     )
     .expect("consistent catalog and exact dependencies");
     let temp = tempfile::tempdir().unwrap();
-    let root = temp.path().join("store");
+    let root = std::env::var_os("IWE_TEST_INSTALL_PROFILE")
+        .map_or_else(|| temp.path().to_path_buf(), PathBuf::from)
+        .join("store");
+    fs::create_dir(&root).expect("create a fresh store for the signed installation check");
     let project = temp.path().join("project");
     let other = temp.path().join("other");
     let modules = Default::default();
@@ -310,6 +313,17 @@ fn signed_frontend_pack_installation_activation_disable_and_restart() {
         let packs = routing::load(language_paths(&root, &registry, project)).unwrap();
         let pack = packs.iter().find(|p| p.profile.id == id).unwrap();
         assert!(pack.executable.as_os_str().is_empty() || pack.executable.is_file());
+        if pack
+            .profile
+            .routes
+            .iter()
+            .any(|route| route.project_model().is_some())
+        {
+            assert!(
+                pack.executable.is_file(),
+                "missing installed project reader for {id}"
+            );
+        }
         pack.enabled
     };
     for item in &catalog.packages {

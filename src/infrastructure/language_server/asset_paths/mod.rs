@@ -78,7 +78,7 @@ fn normalized_relative(relative: &Path) -> Option<PathBuf> {
     Some(result)
 }
 
-fn project_file(root: &Path, candidate: &Path) -> Option<PathBuf> {
+pub(super) fn project_file(root: &Path, candidate: &Path) -> Option<PathBuf> {
     let relative = normalized_relative(candidate.strip_prefix(root).ok()?)?;
     let path = dunce::canonicalize(root.join(relative)).ok()?;
     (path.starts_with(root) && path.is_file()).then_some(path)

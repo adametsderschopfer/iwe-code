@@ -24,7 +24,7 @@ pub(super) struct Block {
 
 #[derive(Debug, Clone)]
 pub(crate) struct Prepared {
-    text: Arc<String>,
+    pub(super) text: Arc<String>,
     language: String,
     pub(super) blocks: Vec<Arc<Block>>,
 }

@@ -1,0 +1,26 @@
+(type_identifier) @type
+(predefined_type) @type
+(type_parameter name: (type_identifier) @type-parameter)
+(enum_declaration name: (identifier) @type)
+(internal_module name: (identifier) @namespace)
+(namespace_import (identifier) @namespace)
+(variable_declarator name: (identifier) @variable)
+(lexical_declaration "const" (variable_declarator name: (identifier) @constant))
+(variable_declarator name: (identifier) @function value: [(arrow_function) (function_expression)])
+(function_declaration name: (identifier) @function)
+(generator_function_declaration name: (identifier) @function)
+(required_parameter pattern: (identifier) @parameter)
+(optional_parameter pattern: (identifier) @parameter)
+(arrow_function parameter: (identifier) @parameter)
+(pair_pattern key: (property_identifier) @field value: (identifier) @variable)
+[(property_identifier) (private_property_identifier)] @field
+(enum_assignment name: (property_identifier) @constant)
+(method_definition name: [(property_identifier) (private_property_identifier)] @method)
+(method_signature name: (property_identifier) @method)
+(abstract_method_signature name: (property_identifier) @method)
+(call_expression function: (identifier) @function)
+(call_expression function: (member_expression property: [(property_identifier) (private_property_identifier)] @method))
+(new_expression constructor: (identifier) @type)
+(decorator (identifier) @attribute)
+(decorator (call_expression function: (identifier) @attribute))
+(template_string) @template

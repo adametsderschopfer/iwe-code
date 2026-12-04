@@ -32,7 +32,18 @@ pub(crate) enum Action {
     Definition,
     TypeDefinition,
     Implementation,
+    CallHierarchy,
     ParameterInfo,
+    ExpandMacro,
+    FileStructure,
+    Problems,
+    CodeActions,
+    ProjectSymbols,
+    SymbolPackage,
+    DebugAtCaret,
+    RunProject,
+    BuildProject,
+    RunTest,
     Usages,
     Rename,
     Format,
@@ -56,7 +67,18 @@ impl Action {
             Self::Line => Key::GoToLine,
             Self::TypeDefinition => Key::GoToTypeDefinition,
             Self::Implementation => Key::GoToImplementation,
+            Self::CallHierarchy => Key::CallHierarchy,
             Self::ParameterInfo => Key::ParameterInfo,
+            Self::ExpandMacro => Key::ExpandMacro,
+            Self::CodeActions => Key::CodeActions,
+            Self::Problems => Key::Problems,
+            Self::FileStructure => Key::FileStructure,
+            Self::ProjectSymbols => Key::ProjectSymbols,
+            Self::SymbolPackage => Key::SymbolPackage,
+            Self::DebugAtCaret => Key::DebugAtCaret,
+            Self::RunProject => Key::RunProject,
+            Self::BuildProject => Key::BuildProject,
+            Self::RunTest => Key::RunTest,
             Self::Definition => Key::GoToDefinition,
             Self::Usages => Key::EditorUsages,
             Self::Rename => Key::EditorRenameLocal,
@@ -76,7 +98,15 @@ impl Action {
             Self::Line => Command::GoToLine,
             Self::TypeDefinition => Command::GoToTypeDefinition,
             Self::Implementation => Command::GoToImplementation,
+            Self::CallHierarchy => Command::CallHierarchy,
             Self::ParameterInfo => Command::ParameterInfo,
+            Self::CodeActions => Command::CodeActions,
+            Self::Problems => Command::Problems,
+            Self::FileStructure => Command::FileStructure,
+            Self::ProjectSymbols => Command::ProjectSymbols,
+            Self::SymbolPackage => Command::SymbolPackage,
+            Self::DebugAtCaret => Command::DebugAtCaret,
+            Self::RunTest => Command::RunTest,
             Self::Definition => Command::GoToDefinition,
             Self::Format => Command::FormatCode,
             Self::Undo | Self::Redo | Self::Cut | Self::Paste => {
@@ -134,6 +164,7 @@ pub(crate) enum Event {
     RenameSubmit,
     Renamed(u64, u64, u64, Arc<String>, Result<Arc<Plan>, Key>),
     ApplyRename,
+    Review(Arc<Plan>, usize, usize, usize),
     Committed(u64, Arc<Plan>, Direction, Result<(), Key>),
 }
 
@@ -206,22 +237,89 @@ impl App {
             items.push(ReplaceColorVariable);
         }
         items.push(Line);
+        let navigation = self
+            .editor
+            .diagnostics
+            .as_ref()
+            .filter(|report| report.matches(self))
+            .map(|report| report.navigation)
+            .unwrap_or_else(|| {
+                use crate::infrastructure::language_server::service::NavigationSupport;
+                let known = matches!(
+                    language,
+                    Some(
+                        Language::JavaScript
+                            | Language::TypeScript
+                            | Language::JavaScriptReact
+                            | Language::TypeScriptReact
+                            | Language::Rust
+                            | Language::Go
+                            | Language::Php
+                    )
+                );
+                NavigationSupport {
+                    actions: known,
+                    hierarchy: known,
+                    type_definition: known,
+                    implementation: known,
+                    signature: known,
+                    outline: known,
+                    symbols: known,
+                }
+            });
         if symbol {
             items.push(Definition);
-            if matches!(
-                language,
-                Some(
-                    Language::JavaScript
-                        | Language::TypeScript
-                        | Language::JavaScriptReact
-                        | Language::TypeScriptReact
-                )
-            ) {
-                items.extend([TypeDefinition, Implementation, ParameterInfo]);
+            if let Target::Local(path) = &buffer.target
+                && path
+                    .extension()
+                    .and_then(|s| s.to_str())
+                    .is_some_and(|ext| {
+                        self.editor
+                            .packs
+                            .iter()
+                            .filter(|p| p.enabled)
+                            .flat_map(|p| &p.profile.routes)
+                            .any(|r| r.languages.contains_key(ext) && r.project_model().is_some())
+                    })
+            {
+                items.push(SymbolPackage);
+            }
+            if navigation.type_definition {
+                items.push(TypeDefinition);
+            }
+            if navigation.implementation {
+                items.push(Implementation);
+            }
+            if navigation.hierarchy {
+                items.push(CallHierarchy);
             }
             if language != Some(Language::Env) {
                 items.push(Usages);
             }
+        }
+        if supported && navigation.signature {
+            items.push(ParameterInfo);
+        }
+        if self.can_expand_macro() {
+            items.push(ExpandMacro);
+        }
+        if self.can_debug() {
+            items.extend([RunProject, BuildProject, DebugAtCaret]);
+        }
+        if self.can_run_test_at_caret() {
+            items.push(RunTest);
+        }
+        if self.can_view_file_problems() {
+            items.push(Problems);
+            if self.can_request_code_actions() {
+                items.push(CodeActions);
+            }
+        }
+        if supported && navigation.outline {
+            items.push(FileStructure);
+        }
+        if supported && navigation.symbols {
+            items.push(ProjectSymbols);
         }
         if rename {
             items.push(Rename);
@@ -419,6 +517,10 @@ impl App {
                     ParameterInfo => {
                         return self.update_documentation(super::documentation::Event::Signature);
                     }
+                    CallHierarchy => return self.update_hierarchy(super::hierarchy::Event::Start),
+                    ExpandMacro => {
+                        return self.update_documentation(super::documentation::Event::ExpandMacro);
+                    }
                     Format => return self.request_document_edits(false),
                     FixFile => return self.request_document_edits(true),
                     ReplaceColorVariable => return self.replace_color_variable(id),
@@ -429,6 +531,38 @@ impl App {
                             ));
                         }
                     }
+                    FileStructure | ProjectSymbols => {
+                        let command = if action == FileStructure {
+                            Command::FileStructure
+                        } else {
+                            Command::ProjectSymbols
+                        };
+                        if let Some(message) = crate::app::shortcuts::command_message(command) {
+                            return self.update(message);
+                        }
+                    }
+                    CodeActions => return self.update_code_actions(super::actions::Event::AtCaret),
+                    Problems => {
+                        return self.update(Message::SelectFilePanel(
+                            crate::domain::workspace::FilePanel::Problems,
+                        ));
+                    }
+                    SymbolPackage => {
+                        return self.update(Message::Dependencies(
+                            crate::app::dependencies::Event::AtCaret,
+                        ));
+                    }
+                    RunProject | BuildProject => {
+                        use crate::domain::debugger::ProjectAction;
+                        let task = if action == RunProject {
+                            ProjectAction::Run
+                        } else {
+                            ProjectAction::Build
+                        };
+                        return self.update_debugger(super::debugger::Event::Project(task));
+                    }
+                    DebugAtCaret => return self.update_debugger(super::debugger::Event::Start),
+                    RunTest => return self.update_project_tests(super::run_tests::Event::AtCaret),
                     Rename => {
                         let Some(symbol) = menu.symbol else {
                             return Task::none();
@@ -465,6 +599,27 @@ impl App {
                 self.editor.renames.preview = None;
                 self.editor.renames.request += 1;
             }
+            Event::Review(plan, file, change, page) => {
+                let active = self.editor.renames.preview.as_ref().or_else(|| {
+                    self.editor
+                        .actions
+                        .as_ref()
+                        .and_then(|action| action.preview.as_ref())
+                });
+                if active.is_some_and(|active| Arc::ptr_eq(active, &plan))
+                    && plan
+                        .files
+                        .get(file)
+                        .is_some_and(|f| change < f.changes.len().max(1))
+                {
+                    self.editor.renames.review = workspace::Review {
+                        file,
+                        change,
+                        page,
+                        ..Default::default()
+                    };
+                }
+            }
             Event::ApplyRename => {
                 if let Some(plan) = self.editor.renames.preview.take() {
                     self.editor.next_token += 1;
@@ -489,13 +644,33 @@ impl App {
                             plan.files[0].after.as_ref().clone(),
                         ));
                     }
-                    Ok(plan) => self.editor.renames.preview = Some(plan),
+                    Ok(plan) => {
+                        self.editor.renames.review = Default::default();
+                        self.editor.renames.preview = Some(plan);
+                    }
                     Err(key) => self.notifications.error(key, None),
                 }
             }
             _ => {}
         }
         Task::none()
+    }
+
+    pub(in crate::app::editor) fn workspace_edit_buffers(&self) -> workspace_edits::Buffers {
+        self.tabs
+            .files
+            .iter()
+            .filter_map(|tab| {
+                let buffer = tab.editor.as_ref()?;
+                let Target::Local(path) = &buffer.target else {
+                    return None;
+                };
+                Some((
+                    path.clone(),
+                    (buffer.document.text.clone(), buffer.document.saved.clone()),
+                ))
+            })
+            .collect()
     }
 
     fn request_rename(&mut self) -> Task<Message> {
@@ -525,21 +700,7 @@ impl App {
         let session_revision = self.editor.session_revision;
         let configured = self.workspace.preferences.language_servers.clone();
         let buffers = self.language_buffers();
-        let snapshots = self
-            .tabs
-            .files
-            .iter()
-            .filter_map(|tab| {
-                let buffer = tab.editor.as_ref()?;
-                let Target::Local(path) = &buffer.target else {
-                    return None;
-                };
-                Some((
-                    path.clone(),
-                    (buffer.document.text.clone(), buffer.document.saved.clone()),
-                ))
-            })
-            .collect();
+        let snapshots = self.workspace_edit_buffers();
         let generation = self.generation;
         let tab = form.tab;
         let snapshot = form.snapshot;
@@ -579,6 +740,9 @@ impl App {
                     })
                     .await
                     .unwrap_or(Err(Key::EditorRenameFailed)),
+                    Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                        Err(Key::EditorRenamePending)
+                    }
                     Err(_) => Err(Key::EditorLanguageUnavailable),
                 };
                 Event::Renamed(generation, request, tab, snapshot, result)

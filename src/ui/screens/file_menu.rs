@@ -208,8 +208,18 @@ pub(super) fn dialog<'a>(app: &'a App, base: Element<'a, Message>) -> Element<'a
     if busy {
         content = content.push(text(app.i18n.text(Key::FileBusy)).size(13));
     }
+    let mut actions = modal::actions();
+    if matches!(
+        draft.error,
+        Some(Key::FileImportsUnavailable | Key::EditorRenamePending)
+    ) {
+        actions = actions.push(
+            theme::text_button(app.i18n.text(Key::FileMoveOnly))
+                .on_press_maybe((!busy).then(|| msg(operations::Event::ConfirmFileOnly))),
+        );
+    }
     content = content.push(
-        modal::actions()
+        actions
             .push(
                 theme::text_button(app.i18n.text(Key::Cancel))
                     .on_press_maybe((!busy).then(|| msg(operations::Event::Cancel))),

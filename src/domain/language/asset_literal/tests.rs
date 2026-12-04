@@ -1,5 +1,107 @@
 use super::*;
 
+#[test]
+fn native_resource_paths_follow_macro_and_directive_ownership() {
+    use native::Resource;
+    let cases = [
+        (
+            Language::Rust,
+            "const S: &str = include_str!(\"assets/target\\x20file\",);",
+            Some("assets/target file"),
+        ),
+        (
+            Language::Rust,
+            "const S: &[u8] = std::include_bytes![r##\"../target#1.svg\"##];",
+            Some("../target#1.svg"),
+        ),
+        (
+            Language::Rust,
+            "include!(\n  \"target.rs\"\n);",
+            Some("target.rs"),
+        ),
+        (Language::Rust, "// include_str!(\"target\")", None),
+        (Language::Rust, "special::include_str!(\"target\");", None),
+        (
+            Language::Rust,
+            "include_str!(concat!(\"target\", \".svg\"));",
+            None,
+        ),
+        (Language::Rust, "include!(\"target\", other);", None),
+        (
+            Language::Go,
+            "package p\n  //go:embed first.txt \"a target.txt\" more.txt",
+            Some("\"a target.txt\""),
+        ),
+        (
+            Language::Go,
+            "package p\n//go:embed first.txt target/* third",
+            Some("target/*"),
+        ),
+        (
+            Language::Go,
+            "package p\n//go:embed `a target.txt`",
+            Some("`a target.txt`"),
+        ),
+        (
+            Language::Go,
+            "package p\nvar s = `\n//go:embed target\n`",
+            None,
+        ),
+        (
+            Language::Go,
+            "package p\n/*\n//go:embed target.txt\n*/",
+            None,
+        ),
+        (Language::Go, "package p\n//go:embedx target", None),
+        (
+            Language::Go,
+            "package p\n// # include \"native/target.h\"\n// more\nimport \"C\"",
+            Some("native/target.h"),
+        ),
+        (
+            Language::Go,
+            "package p\n/*\n#include \"target.h\"\n*/\nimport \"C\"",
+            Some("target.h"),
+        ),
+        (
+            Language::Go,
+            "package p\nimport (\n// #include \"target.h\"\n\"C\"\n\"fmt\"\n)",
+            Some("target.h"),
+        ),
+        (
+            Language::Go,
+            "package p\n// #include \"target.h\"\n\nimport \"C\"",
+            None,
+        ),
+        (
+            Language::Go,
+            "package p\n// #include \"target.h\"\nimport \"fmt\"",
+            None,
+        ),
+        (
+            Language::Go,
+            "package p\nvar s = `\n#include \"target.h\"\n`",
+            None,
+        ),
+        (
+            Language::Go,
+            "package p\n// #include <target.h>\nimport \"C\"",
+            None,
+        ),
+    ];
+    for (language, source, expected) in cases {
+        let prefix = &source[..source.find("target").unwrap()];
+        let position = Position {
+            line: prefix.matches('\n').count() as u32,
+            character: prefix.rsplit('\n').next().unwrap().encode_utf16().count() as u32,
+        };
+        let actual = native::at(language, source, position).map(|resource| match resource {
+            Resource::Include(value) | Resource::Embed(value) | Resource::Header(value) => value,
+        });
+        assert_eq!(actual.as_deref(), expected, "{source}");
+    }
+}
+
 fn selected(file: &str, source: &str, needle: &str) -> Option<String> {
     let prefix = &source[..source.find(needle).unwrap()];
     let position = Position {

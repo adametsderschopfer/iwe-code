@@ -133,6 +133,7 @@ impl App {
             });
         }
         Task::batch([
+            self.refresh_signature(suggestions.tab),
             self.schedule_autosave(suggestions.tab),
             iced::widget::operation::focus(format!("text-editor-{}", suggestions.tab)),
         ])
@@ -317,10 +318,12 @@ fn completion_edits(
                 .to_owned(),
         }
     };
-    let mut edits = vec![primary];
+    let mut edits = Vec::new();
     if let Some(additional) = item.get("additionalTextEdits") {
         edits.extend(serde_json::from_value::<Vec<TextEdit>>(additional.clone()).ok()?);
     }
+    // Imports can precede the completion at the same position.
+    edits.push(primary);
     Some(edits)
 }
 
@@ -330,10 +333,10 @@ fn inserted_cursor(
     edits: &[crate::domain::language::TextEdit],
 ) -> Option<iced::widget::text_editor::Position> {
     use crate::domain::language::byte_offset;
-    let primary = edits.first()?;
+    let (primary, additional) = edits.split_last()?;
     let start = byte_offset(before, primary.range.start)?;
     let mut offset = start + primary.new_text.len();
-    for edit in &edits[1..] {
+    for edit in additional {
         let end = byte_offset(before, edit.range.end)?;
         if end <= start {
             offset = offset

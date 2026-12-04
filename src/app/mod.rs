@@ -1,4 +1,5 @@
 //! Coordinate asynchronous reads, workspace state, and the native window.
+pub(crate) mod dependencies;
 pub(crate) mod editor;
 pub(crate) mod explain;
 pub(crate) mod external;
@@ -38,6 +39,7 @@ pub(crate) mod windows;
 
 use crate::domain::{
     Failure,
+    language::build_options::BuildOption,
     repository::{
         ChangedFile, Provider,
         project::{BranchKey, CommitKey, ProjectHistoryPage as HistoryPage, RepositorySet},
@@ -229,6 +231,7 @@ pub(crate) struct LanguageServerSettings {
     pub query: String,
     pub custom_only: bool,
     pub checking: BTreeMap<String, Option<String>>,
+    pub build_inputs: BTreeMap<(PathBuf, BuildOption), String>,
 }
 
 impl LanguageServerSettings {
@@ -261,6 +264,8 @@ pub(crate) struct App {
     pub expanded: BTreeSet<PathBuf>,
     pub files: files::State,
     pub file_panel: FilePanel,
+    pub dependencies: dependencies::State,
+    pub dependency_operation: dependencies::management::State,
     pub file_panel_visible: bool,
     panel_motion: panel_motion::Motion,
     dialog_motion: dialog_motion::State,
@@ -324,6 +329,7 @@ pub(crate) struct App {
 
 #[derive(Debug, Clone)]
 pub(crate) enum Message {
+    Dependencies(dependencies::Event),
     TerminalsStopped,
     Explain(explain::Event),
     Editor(editor::Event),
@@ -427,7 +433,7 @@ pub(crate) enum Message {
     ToggleSvgSource(u64),
     SetMarkdownViewMode(u64, MarkdownViewMode),
     ImageLoaded(u64, u64, Result<iced::widget::image::Handle, Failure>),
-    EditorSyntax(u64, std::sync::Arc<crate::ui::editor::syntax::Prepared>),
+    EditorSyntax(u64, crate::ui::editor::syntax::Update),
     EditorFileRead(u64, u64, Document, Box<editor::Buffer>),
     FilePrepared(u64, u64, tabs::Preparation, Result<Document, Failure>),
     SelectBranch(BranchKey),
@@ -475,6 +481,8 @@ pub(crate) enum Message {
     WindowZoomFeedbackElapsed(windows::ZoomFeedback),
     WindowZoomFeedbackFrame,
     SearchLanguageServers(String),
+    EditProjectBuildOption(BuildOption, String),
+    ApplyProjectBuildOption(BuildOption),
     FilterCustomServerPaths(bool),
     ShowLanguageServer(String),
     ChoosePythonInterpreter,
@@ -489,6 +497,8 @@ pub(crate) enum Message {
     DetectLanguageServer(crate::domain::language::Language),
     LanguageServerDetected(crate::domain::language::Language, Option<String>, bool),
     SetLineNumbers(bool),
+    SetTypeHints(bool),
+    SetParameterHints(bool),
     SetRestoreProjectTabs(bool),
     CopyPath,
     PathCopied(u64, PathBuf),
@@ -548,6 +558,8 @@ impl App {
             expanded: BTreeSet::new(),
             files: files::State::default(),
             file_panel: FilePanel::Project,
+            dependencies: dependencies::State::default(),
+            dependency_operation: Default::default(),
             file_panel_visible: true,
             panel_motion: panel_motion::Motion::default(),
             dialog_motion: dialog_motion::State::default(),
@@ -638,7 +650,10 @@ impl App {
         self.dismiss_stale_color_picker();
         self.dismiss_stale_definition_hover();
         self.dismiss_stale_documentation();
-        self.sync_file_recommendations(task)
+        self.dismiss_stale_hierarchy();
+        self.dismiss_stale_code_actions();
+        let task = self.sync_file_recommendations(task);
+        self.sync_dependencies(task)
     }
 
     fn handle_message(&mut self, message: Message) -> Task<Message> {
@@ -1384,7 +1399,11 @@ impl App {
                     self.collapsed_spaces.insert(index);
                 }
             }
-            Message::Refresh => return self.load_directory(),
+            Message::Refresh => {
+                let _ = self.update_dependencies(dependencies::Event::Refresh);
+                return self.load_directory();
+            }
+            Message::Dependencies(event) => return self.update_dependencies(event),
             Message::RefreshGitRepositories => return self.refresh_git_repositories(),
             Message::SelectFilePanel(panel) => {
                 self.file_panel = panel;
@@ -1983,6 +2002,16 @@ impl App {
                 self.language_server_settings.query = query;
                 return LanguageServerSettings::scroll_to_top();
             }
+            Message::EditProjectBuildOption(option, value) => {
+                if let Some(root) = self.workspace.directory() {
+                    self.language_server_settings
+                        .build_inputs
+                        .insert((root.to_owned(), option), value);
+                }
+            }
+            Message::ApplyProjectBuildOption(option) => {
+                return self.apply_project_build_option(option);
+            }
             Message::FilterCustomServerPaths(custom_only) => {
                 self.language_server_settings.custom_only = custom_only;
                 return LanguageServerSettings::scroll_to_top();
@@ -2141,6 +2170,14 @@ impl App {
             }
             Message::SetLineNumbers(value) => {
                 self.workspace.preferences.line_numbers = value;
+                return self.save();
+            }
+            Message::SetTypeHints(value) => {
+                self.workspace.preferences.type_hints = value;
+                return self.save();
+            }
+            Message::SetParameterHints(value) => {
+                self.workspace.preferences.parameter_hints = value;
                 return self.save();
             }
             Message::SetRestoreProjectTabs(value) => {

@@ -4411,7 +4411,7 @@
     ]
   },
   {
-    "version": "unreleased",
+    "version": "1.6.11",
     "status": "prepared",
     "publishedAt": null,
     "tags": [],
@@ -4519,7 +4519,8 @@
         },
         "sources": [
           "src/app/editor/menu/workspace.rs",
-          "src/infrastructure/editor/workspace_edits/mod.rs"
+          "src/infrastructure/editor/workspace_edits/mod.rs",
+          "src/infrastructure/language_server/service/tests.rs"
         ]
       },
       {
@@ -4588,6 +4589,371 @@
         "sources": [
           "src/infrastructure/workspace/file_facts/mod.rs",
           "src/ui/screens/workspace.rs"
+        ]
+      }
+    ]
+  },
+  {
+    "version": "unreleased",
+    "status": "prepared",
+    "publishedAt": null,
+    "tags": [],
+    "source": null,
+    "items": [
+      {
+        "id": "workspace-edit-source-preview",
+        "category": "added",
+        "text": {
+          "en": "Review the original and proposed code in each file before applying a project rename, move, or code action.",
+          "ru": "Сравнивайте исходный и предложенный код каждого файла перед переименованием, перемещением или применением исправления.",
+          "es": "Compara el código original y propuesto de cada archivo antes de aplicar un cambio de nombre, traslado o corrección."
+        },
+        "sources": [
+          "src/ui/editor/edit_preview/mod.rs",
+          "docs/language-servers.md"
+        ]
+      },
+      {
+        "id": "build-and-run-launch-configurations",
+        "category": "added",
+        "text": {
+          "en": "Build, run, and debug the same project configuration. Reuse its working folder, arguments, and environment.",
+          "ru": "Собирайте, запускайте и отлаживайте проект с общей конфигурацией. Используйте сохранённую рабочую папку, аргументы и переменные окружения.",
+          "es": "Compila, ejecuta y depura el proyecto con la misma configuración, carpeta de trabajo, argumentos y entorno."
+        },
+        "sources": [
+          "src/infrastructure/debugger/project.rs",
+          "docs/language-servers.md"
+        ]
+      },
+      {
+        "id": "language-project-analyzer-options",
+        "category": "added",
+        "text": {
+          "en": "Use your project's Clippy checks in Rust. Configure Go formatting and analysis for each project.",
+          "ru": "Проверяйте Rust с настройками Clippy вашего проекта. Выбирайте форматирование и проверки Go для каждого проекта.",
+          "es": "Aplica las comprobaciones de Clippy de tu proyecto Rust. Configura el formato y el análisis de Go por proyecto."
+        },
+        "sources": [
+          "src/app/editor/navigation_history/project_tools/tests.rs",
+          "docs/language-servers.md"
+        ]
+      },
+      {
+        "id": "typescript-barrel-rename",
+        "category": "fixed",
+        "text": {
+          "en": "Renaming an exported symbol updates imports through same-name re-exports. Explicit local aliases keep their names.",
+          "ru": "Переименование экспортируемого символа обновляет импорты через реэкспорт с тем же именем. Явные локальные псевдонимы сохраняют имена.",
+          "es": "Al renombrar un símbolo exportado, se actualizan las importaciones desde reexportaciones del mismo nombre. Los alias locales explícitos conservan sus nombres."
+        },
+        "sources": [
+          "docs/language-editor-verification.md",
+          "src/app/editor/navigation_history/tests.rs"
+        ]
+      },
+      {
+        "id": "editor-call-hierarchy",
+        "category": "added",
+        "text": {
+          "en": "Explore callers and callees, then open a declaration or an individual call site.",
+          "ru": "Просматривайте входящие и исходящие вызовы. Переходите к объявлению функции или к конкретному месту вызова.",
+          "es": "Explora las llamadas entrantes y salientes. Abre la declaración de una función o una llamada concreta."
+        },
+        "sources": [
+          "src/app/editor/hierarchy.rs",
+          "src/ui/editor/hierarchy.rs",
+          "docs/language-servers.md"
+        ]
+      },
+      {
+        "id": "editor-symbol-navigation",
+        "category": "added",
+        "text": {
+          "en": "Browse declarations in the open file. Search the current language project by symbol name and jump to the result.",
+          "ru": "Просматривайте объявления открытого файла. Ищите символы проекта по имени и переходите к результату.",
+          "es": "Consulta las declaraciones del archivo abierto. Busca un símbolo por nombre en el proyecto y abre el resultado."
+        },
+        "sources": [
+          "src/app/editor/symbols.rs",
+          "src/domain/language/symbols/mod.rs"
+        ]
+      },
+      {
+        "id": "php-method-refactoring",
+        "category": "added",
+        "text": {
+          "en": "Install Phpactor alongside the PHP package to find method implementations and rename methods across a Composer project.",
+          "ru": "Установите Phpactor вместе с пакетом PHP для поиска реализаций и переименования методов в проекте Composer.",
+          "es": "Instala Phpactor junto al paquete PHP para buscar implementaciones y cambiar nombres de métodos en un proyecto Composer."
+        },
+        "sources": [
+          "docs/language-servers.md",
+          "src/infrastructure/language_server/service.rs",
+          "src/infrastructure/language_server/discovery.rs"
+        ]
+      },
+      {
+        "id": "project-dependency-browser",
+        "category": "added",
+        "text": {
+          "en": "Browse project packages, compare versions, and open their source files. Follow the dependency chain from the active workspace member.",
+          "ru": "Просматривайте пакеты проекта, сравнивайте версии и открывайте исходники. Проверяйте, какие зависимости подключил выбранный модуль.",
+          "es": "Consulta los paquetes del proyecto, compara versiones y abre sus archivos fuente. Sigue las dependencias del módulo seleccionado."
+        },
+        "sources": [
+          "src/app/dependencies.rs",
+          "src/ui/screens/dependencies.rs",
+          "docs/language-editor-verification.md"
+        ]
+      },
+      {
+        "id": "rust-go-resource-navigation",
+        "category": "added",
+        "text": {
+          "en": "Go to Definition opens Rust includes, matching Go embed files, and local cgo headers.",
+          "ru": "Переход к определению открывает включённые файлы Rust, ресурсы Go и локальные заголовки cgo.",
+          "es": "Ir a la definición abre archivos incluidos por Rust, recursos de Go y cabeceras locales de cgo."
+        },
+        "sources": [
+          "src/infrastructure/language_server/assets.rs",
+          "src/app/editor/navigation_history/tests.rs"
+        ]
+      },
+      {
+        "id": "language-symbol-colors",
+        "category": "added",
+        "text": {
+          "en": "Distinguish types, fields, and methods in Rust, PHP, Go, TypeScript, and JavaScript before the language server starts. Preview the colors in Settings.",
+          "ru": "Различайте типы, поля и методы в Rust, PHP, Go, TypeScript и JavaScript до запуска языкового сервера. Посмотрите цвета в настройках.",
+          "es": "Distingue tipos, campos y métodos en Rust, PHP, Go, TypeScript y JavaScript antes de iniciar el servidor. Consulta los colores en los ajustes."
+        },
+        "sources": [
+          "src/ui/code/structure/mod.rs",
+          "src/domain/language/semantic/mod.rs",
+          "src/infrastructure/language_server/client/semantic.rs"
+        ]
+      },
+      {
+        "id": "project-build-selection",
+        "category": "added",
+        "text": {
+          "en": "Choose Cargo features or Go build tags for a project. Open conditional declarations and run tests with the selected options.",
+          "ru": "Выбирайте возможности Cargo или теги сборки Go для проекта. Переходите к нужным объявлениям и запускайте тесты с выбранными параметрами.",
+          "es": "Elige características de Cargo o etiquetas de compilación de Go. Abre declaraciones condicionales y ejecuta pruebas con esas opciones."
+        },
+        "sources": [
+          "src/app/editor/packs.rs"
+        ]
+      },
+      {
+        "id": "rust-expand-macro",
+        "category": "added",
+        "text": {
+          "en": "Expand a Rust macro at the cursor and read the generated code with syntax highlighting.",
+          "ru": "Раскрывайте макрос Rust под курсором и читайте полученный код с подсветкой синтаксиса.",
+          "es": "Expande una macro de Rust bajo el cursor y lee el código generado con resaltado de sintaxis."
+        },
+        "sources": [
+          "src/app/editor/documentation/mod.rs"
+        ]
+      },
+      {
+        "id": "debug-program-to-cursor",
+        "category": "added",
+        "text": {
+          "en": "Debug Rust, Go, PHP, JavaScript, and TypeScript programs to the selected line. Step through code, inspect call frames, and watch local values.",
+          "ru": "Запускайте отладку Rust, Go, PHP, JavaScript и TypeScript до выбранной строки. Выполняйте код по шагам, смотрите стек вызовов и значения переменных.",
+          "es": "Depura programas de Rust, Go, PHP, JavaScript y TypeScript hasta la línea seleccionada. Avanza paso a paso y consulta la pila y las variables."
+        },
+        "sources": [
+          "src/app/editor/debugger/mod.rs",
+          "src/infrastructure/debugger/mod.rs",
+          "docs/language-servers.md"
+        ]
+      },
+      {
+        "id": "run-selected-language-test",
+        "category": "added",
+        "text": {
+          "en": "Run a Rust, Go, TypeScript, JavaScript, or PHP test at the cursor. Review its output, open the failing line, and run it again.",
+          "ru": "Запускайте тест под курсором в Rust, Go, TypeScript, JavaScript и PHP. Смотрите вывод, переходите к строке ошибки и повторяйте запуск.",
+          "es": "Ejecuta una prueba de Rust, Go, TypeScript, JavaScript o PHP bajo el cursor. Consulta la salida, abre la línea del error y vuelve a ejecutarla."
+        },
+        "sources": [
+          "src/app/editor/run_tests/mod.rs",
+          "src/infrastructure/language_server/run_tests/mod.rs",
+          "docs/language-editor-verification.md"
+        ]
+      },
+      {
+        "id": "declaration-at-top",
+        "category": "changed",
+        "text": {
+          "en": "Go to Definition shows the declaration at the top of the editor when space permits.",
+          "ru": "При переходе к объявлению редактор показывает его вверху, если оставшиеся строки заполняют окно.",
+          "es": "Ir a la definición muestra la declaración en la parte superior del editor cuando hay espacio suficiente."
+        },
+        "sources": [
+          "src/app/editor/navigation_history/mod.rs",
+          "src/app/line_navigation.rs",
+          "vendor/iced_widget/src/text_editor.rs"
+        ]
+      },
+      {
+        "id": "manage-project-dependencies",
+        "category": "added",
+        "text": {
+          "en": "Add, update, and remove dependencies for a workspace package. Review the command and see which files changed.",
+          "ru": "Добавляйте, обновляйте и удаляйте зависимости выбранного модуля. Проверяйте команду и просматривайте изменения файлов.",
+          "es": "Añade, actualiza y elimina dependencias de un paquete del proyecto. Revisa el comando y consulta los archivos modificados."
+        },
+        "sources": [
+          "src/app/dependencies/management/mod.rs",
+          "src/infrastructure/language_server/dependencies/management/mod.rs",
+          "src/ui/screens/dependencies.rs"
+        ]
+      },
+      {
+        "id": "inline-types-and-parameters",
+        "category": "added",
+        "text": {
+          "en": "See inferred types beside declarations and parameter names beside arguments. Toggle each hint in Code settings.",
+          "ru": "Редактор показывает выведенные типы рядом с объявлениями и имена параметров рядом с аргументами. Каждый вид подсказок включается отдельно.",
+          "es": "Consulta tipos inferidos junto a las declaraciones y nombres de parámetros junto a los argumentos. Activa cada opción por separado."
+        },
+        "sources": [
+          "src/app/editor/diagnostics.rs",
+          "src/ui/editor/inlays/mod.rs"
+        ]
+      },
+      {
+        "id": "editor-shift-selection",
+        "category": "fixed",
+        "text": {
+          "en": "Repeated Shift+Arrow selections keep the editor focused on your text.",
+          "ru": "При повторном выделении стрелками с Shift фокус остаётся в редакторе.",
+          "es": "Al repetir Mayús+Flecha, el editor mantiene el foco en el texto."
+        },
+        "sources": [
+          "src/app/shortcuts/mod.rs"
+        ]
+      },
+      {
+        "id": "move-source-file-imports",
+        "category": "added",
+        "text": {
+          "en": "Move or rename TypeScript and JavaScript files with their imports. Review the affected files and undo the move in one step.",
+          "ru": "Переносите и переименовывайте файлы TypeScript и JavaScript с обновлением импортов. Проверьте список файлов и отмените перенос одним действием.",
+          "es": "Mueve o cambia el nombre de archivos TypeScript y JavaScript con sus importaciones. Revisa los cambios y deshaz el traslado en un paso."
+        },
+        "sources": [
+          "src/app/editor/file_moves.rs",
+          "src/infrastructure/editor/workspace_edits/storage.rs"
+        ]
+      },
+      {
+        "id": "symfony-project-navigation",
+        "category": "added",
+        "text": {
+          "en": "Open Symfony services, Twig templates and named routes from the editor with the Symfony package.",
+          "ru": "Пакет Symfony открывает объявления сервисов, шаблоны Twig и именованные маршруты из редактора.",
+          "es": "Abre servicios de Symfony, plantillas Twig y rutas con nombre desde el editor con el paquete Symfony."
+        },
+        "sources": [
+          "src/infrastructure/language_server/routing/mod.rs",
+          "docs/language-editor-verification.md"
+        ]
+      },
+      {
+        "id": "php-project-quality-tools",
+        "category": "added",
+        "text": {
+          "en": "Check PHP edits with project PHPStan, Psalm or PHPCS rules. Format drafts with the project’s PHP-CS-Fixer configuration.",
+          "ru": "Проверяйте правки PHP по правилам PHPStan, Psalm или PHPCS. Форматируйте код с настройками PHP-CS-Fixer вашего проекта.",
+          "es": "Comprueba cambios PHP con las reglas de PHPStan, Psalm o PHPCS. Formatea el código con la configuración de PHP-CS-Fixer del proyecto."
+        },
+        "sources": [
+          "src/infrastructure/language_server/routing/mod.rs",
+          "docs/language-servers.md"
+        ]
+      },
+      {
+        "id": "move-declarations-into-new-files",
+        "category": "added",
+        "text": {
+          "en": "Move TypeScript, JavaScript, React or Go declarations into a new file. Preview all changes and undo them together.",
+          "ru": "Переносите объявления TypeScript, JavaScript, React и Go в новый файл. Просматривайте изменения и отменяйте их одним действием.",
+          "es": "Mueve declaraciones de TypeScript, JavaScript, React o Go a otro archivo. Revisa los cambios y deshazlos en un paso."
+        },
+        "sources": [
+          "src/infrastructure/editor/workspace_edits/mod.rs",
+          "src/app/editor/menu/workspace.rs"
+        ]
+      },
+      {
+        "id": "go-test-modes",
+        "category": "added",
+        "text": {
+          "en": "Run Go benchmarks and package tests from the editor. Check a selected test for data races or fuzz a target for ten seconds.",
+          "ru": "Запускайте тесты пакета и бенчмарки Go. Проверяйте гонки данных или запускайте фаззинг на десять секунд.",
+          "es": "Ejecuta benchmarks y pruebas de paquetes Go. Comprueba carreras de datos o ejecuta fuzzing durante diez segundos."
+        },
+        "sources": [
+          "src/app/editor/run_tests/mod.rs",
+          "src/ui/editor/run_tests.rs"
+        ]
+      },
+      {
+        "id": "pest-and-phpunit-data-sets",
+        "category": "added",
+        "text": {
+          "en": "Run individual Pest tests and named data sets in Pest or PHPUnit directly from their source.",
+          "ru": "Запускайте отдельные тесты Pest и именованные наборы данных Pest или PHPUnit из редактора.",
+          "es": "Ejecuta pruebas de Pest o conjuntos de datos con nombre de Pest y PHPUnit desde el editor."
+        },
+        "sources": [
+          "docs/language-servers.md",
+          "docs/language-editor-verification.md"
+        ]
+      },
+      {
+        "id": "extract-react-component",
+        "category": "added",
+        "text": {
+          "en": "Extract selected JSX into a React component. Keep local expressions, event types and undo history.",
+          "ru": "Извлекайте выделенный JSX в компонент React. Редактор сохраняет локальные выражения, типы событий и историю отмены.",
+          "es": "Extrae el JSX seleccionado en un componente React. Conserva las expresiones locales, los tipos de eventos y el historial."
+        },
+        "sources": [
+          "docs/language-servers.md",
+          "docs/language-editor-verification.md"
+        ]
+      },
+      {
+        "id": "composer-interpreter",
+        "category": "added",
+        "text": {
+          "en": "See the PHP interpreter used by Composer and check which requirements your environment satisfies.",
+          "ru": "Проверяйте версию и путь интерпретатора PHP. Сравнивайте требования Composer с установленными расширениями.",
+          "es": "Consulta el intérprete PHP de Composer y comprueba qué requisitos cumple tu entorno."
+        },
+        "sources": [
+          "docs/language-servers.md",
+          "docs/language-editor-verification.md"
+        ]
+      },
+      {
+        "id": "cargo-targets-at-cursor",
+        "category": "added",
+        "text": {
+          "en": "Run a selected Rust documentation test or Cargo example with the project’s features.",
+          "ru": "Запускайте выбранный тест из документации Rust или пример Cargo с возможностями сборки вашего проекта.",
+          "es": "Ejecuta una prueba de documentación de Rust o un ejemplo Cargo con las características del proyecto."
+        },
+        "sources": [
+          "docs/language-servers.md",
+          "docs/language-editor-verification.md"
         ]
       }
     ]

@@ -15,14 +15,24 @@ struct History {
 }
 
 #[derive(Default)]
+pub(crate) struct Review {
+    pub file: usize,
+    pub change: usize,
+    pub page: usize,
+    pub line_numbers: std::cell::OnceCell<(usize, usize)>,
+    pub snippets: crate::ui::code::snippets::Snippets,
+}
+
+#[derive(Default)]
 pub(crate) struct State {
+    pub review: Review,
     pub preview: Option<Arc<Plan>>,
     pub(super) request: u64,
     pub active: Option<Arc<Plan>>,
     history: VecDeque<History>,
 }
 
-pub(super) fn error(error: editor::Error) -> Key {
+pub(in crate::app::editor) fn error(error: editor::Error) -> Key {
     match error {
         editor::Error::TooLarge => Key::EditorTooLarge,
         editor::Error::Changed => Key::EditorConflict,
@@ -50,7 +60,11 @@ impl App {
                 let Target::Local(path) = &buffer.target else {
                     return true;
                 };
-                let Some(file) = plan.files.iter().find(|f| f.path == *path) else {
+                let Some(file) = plan
+                    .files
+                    .iter()
+                    .find(|f| plan.current_path(f, direction) == path)
+                else {
                     return true;
                 };
                 let redo = direction == Direction::Redo;
@@ -78,11 +92,10 @@ impl App {
             .find(|item| {
                 item.applied != redo
                     && &item.plan.root == root
-                    && item
-                        .plan
-                        .files
-                        .iter()
-                        .any(|file| file.path == path && file.source(direction).as_str() == text)
+                    && item.plan.files.iter().any(|file| {
+                        item.plan.current_path(file, direction) == path
+                            && file.source(direction).as_str() == text
+                    })
             })
             .map(|item| item.id)
     }
@@ -130,7 +143,7 @@ impl App {
         ))
     }
 
-    pub(super) fn commit_rename(
+    pub(in crate::app::editor) fn commit_rename(
         &mut self,
         group: u64,
         plan: Arc<Plan>,
@@ -168,7 +181,10 @@ impl App {
         for tab in &mut self.tabs.files {
             if let Some(buffer) = &mut tab.editor
                 && let Target::Local(path) = &buffer.target
-                && plan.files.iter().any(|file| file.path == *path)
+                && plan
+                    .files
+                    .iter()
+                    .any(|file| plan.current_path(file, direction) == path)
             {
                 buffer.saving = true;
                 buffer.token = 0;
@@ -203,11 +219,18 @@ impl App {
             let Target::Local(path) = &buffer.target else {
                 continue;
             };
-            let Some(file) = plan.files.iter().find(|f| f.path == *path) else {
+            let Some(file) = plan
+                .files
+                .iter()
+                .find(|f| plan.current_path(f, direction) == path)
+            else {
                 continue;
             };
             if buffer.token == 0 {
                 buffer.saving = false;
+            }
+            if result.is_ok() && direction == Direction::Undo && file.created {
+                continue;
             }
             if result.is_ok() && buffer.document.text == *file.source(direction) {
                 let undo = (direction != Direction::Apply).then_some(direction == Direction::Redo);
@@ -226,6 +249,20 @@ impl App {
                 dirty.push(tab.id);
             }
         }
+        let created: Vec<_> = plan
+            .files
+            .iter()
+            .filter(|file| file.created && result.is_ok())
+            .map(|file| file.path.clone())
+            .collect();
+        let relocation = plan
+            .relocation
+            .as_ref()
+            .filter(|_| result.is_ok())
+            .map(|r| {
+                let (from, to) = r.paths(direction);
+                (from.to_owned(), to.to_owned())
+            });
         if let Err(key) = result {
             self.notifications.error(key, None);
         } else if direction == Direction::Apply {
@@ -254,6 +291,33 @@ impl App {
             .into_iter()
             .map(|tab| self.refresh_saved_editor(tab))
             .collect();
+        if !created.is_empty() {
+            let mut parents = std::collections::BTreeSet::new();
+            for path in created {
+                if direction == Direction::Undo {
+                    tasks.push(self.reconcile_file_tabs(&path, None));
+                }
+                if let Some(parent) = path.parent() {
+                    parents.insert(parent.to_owned());
+                }
+            }
+            tasks.push(self.refresh_file_paths(parents.into_iter().collect()));
+        }
+        if let Some((source, destination)) = relocation {
+            use crate::infrastructure::file_operations::{Operation, Request};
+            let root = self.workspace.directory().cloned();
+            if let Some(root) = root {
+                tasks.push(self.finish_file_operation(
+                    &root,
+                    Request {
+                        operation: Operation::Move,
+                        source: Some(source),
+                        destination: Some(destination),
+                    },
+                    Ok(()),
+                ));
+            }
+        }
         tasks.extend(dirty.into_iter().map(|tab| self.schedule_autosave(tab)));
         if self.editor.pending.is_some() {
             tasks.push(self.flush_editor());

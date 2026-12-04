@@ -1,12 +1,16 @@
 //! Coordinate file commands, editor saves, and derived workspace state.
 
 use super::{App, Message};
+use crate::infrastructure::editor::workspace_edits::Plan;
 use crate::{
     i18n::Key,
     infrastructure::file_operations::{self, Error, Operation, Request},
 };
 use iced::{Task, widget::operation};
-use std::path::{Path, PathBuf};
+use std::{
+    path::{Path, PathBuf},
+    sync::Arc,
+};
 
 pub(crate) const NAME_INPUT: &str = "project-file-name";
 
@@ -88,10 +92,13 @@ pub(crate) enum Event {
     Command(Command),
     Name(String),
     Confirm,
+    ConfirmFileOnly,
     Cancel,
     Picked(u64, PathBuf, Option<PathBuf>),
     Suggested(PathBuf, Result<String, Error>),
     Run(Request),
+    MoveFileOnly(Request),
+    Imports(u64, Result<Arc<Plan>, Key>),
     Done(Request, Result<(), Error>),
 }
 
@@ -121,7 +128,9 @@ impl State {
 
 pub(crate) fn request(message: &Message) -> Option<&Request> {
     match message {
-        Message::Files(super::Event::Operation(Event::Run(request))) => Some(request),
+        Message::Files(super::Event::Operation(
+            Event::Run(request) | Event::MoveFileOnly(request),
+        )) => Some(request),
         _ => None,
     }
 }
@@ -166,7 +175,9 @@ impl App {
         let Some(root) = self.workspace.directory().cloned() else {
             return Task::none();
         };
-        if self.files.operations.busy && !matches!(event, Done(..) | Suggested(..) | Picked(..)) {
+        if self.files.operations.busy
+            && !matches!(event, Done(..) | Imports(..) | Suggested(..) | Picked(..))
+        {
             return Task::none();
         }
         match event {
@@ -178,10 +189,20 @@ impl App {
                 }
                 Task::none()
             }
-            Confirm => {
+            Confirm | ConfirmFileOnly => {
+                let only_path = matches!(event, ConfirmFileOnly);
                 let Some(draft) = &mut self.files.operations.draft else {
                     return Task::none();
                 };
+                if only_path
+                    && !(draft.operation == Operation::Move
+                        && matches!(
+                            draft.error,
+                            Some(Key::FileImportsUnavailable | Key::EditorRenamePending)
+                        ))
+                {
+                    return Task::none();
+                }
                 let destination = if let Some(parent) = &draft.parent {
                     if let Err(error) = file_operations::validate_name(&draft.name) {
                         draft.error = Some(error_key(error));
@@ -208,7 +229,11 @@ impl App {
                     source: draft.source.clone(),
                     destination,
                 };
-                self.update(message(Run(request)))
+                self.update(message(if only_path {
+                    MoveFileOnly(request)
+                } else {
+                    Run(request)
+                }))
             }
             Cancel => {
                 self.files.operations.draft = None;
@@ -248,35 +273,67 @@ impl App {
                     }
                 }
             }
+            MoveFileOnly(request) => self.run_file_operation(root, request),
             Run(request) => {
-                self.files.operations.busy = true;
-                let repositories = self
-                    .changes
-                    .status
-                    .roots
-                    .iter()
-                    .cloned()
-                    .chain(
-                        self.repository
-                            .iter()
-                            .flat_map(|set| &set.repositories)
-                            .map(|repository| repository.root.clone()),
-                    )
-                    .collect::<Vec<_>>();
-                Task::perform(
-                    async move {
-                        let result = blocking({
-                            let request = request.clone();
-                            move || file_operations::run(&root, &repositories, &request)
-                        })
-                        .await;
-                        (request, result)
-                    },
-                    |(request, result)| message(Done(request, result)),
-                )
+                if let (Operation::Move, Some(from), Some(to)) = (
+                    request.operation,
+                    request.source.as_ref(),
+                    request.destination.as_ref(),
+                ) && !self.file_source_protected(from)
+                    && from != to
+                    && self.handles_language_file(from)
+                {
+                    return self.request_move_imports(root, from.clone(), to.clone(), request);
+                }
+                self.run_file_operation(root, request)
+            }
+            Imports(generation, result) => {
+                if generation != self.generation {
+                    return Task::none();
+                }
+                self.files.operations.busy = false;
+                match result {
+                    Ok(plan) => {
+                        self.files.operations.draft = None;
+                        self.editor.renames.review = Default::default();
+                        self.editor.renames.preview = Some(plan);
+                        Task::none()
+                    }
+                    Err(key) => {
+                        if let Some(draft) = &mut self.files.operations.draft {
+                            draft.error = Some(key);
+                        } else {
+                            self.notifications.error(key, None);
+                        }
+                        Task::none()
+                    }
+                }
             }
             Done(request, result) => self.finish_file_operation(&root, request, result),
         }
+    }
+
+    fn run_file_operation(&mut self, root: PathBuf, request: Request) -> Task<Message> {
+        self.files.operations.busy = true;
+        Task::perform(
+            execute(root, self.file_operation_repositories(), request),
+            message,
+        )
+    }
+
+    pub(in crate::app) fn file_operation_repositories(&self) -> Vec<PathBuf> {
+        self.changes
+            .status
+            .roots
+            .iter()
+            .cloned()
+            .chain(
+                self.repository
+                    .iter()
+                    .flat_map(|set| &set.repositories)
+                    .map(|repository| repository.root.clone()),
+            )
+            .collect()
     }
 
     fn file_command(&mut self, root: PathBuf, command: Command) -> Task<Message> {
@@ -458,7 +515,7 @@ impl App {
         }
     }
 
-    fn finish_file_operation(
+    pub(in crate::app) fn finish_file_operation(
         &mut self,
         root: &Path,
         request: Request,
@@ -531,6 +588,19 @@ impl App {
             .filter_map(Path::parent)
             .map(Path::to_path_buf)
             .collect::<Vec<_>>();
+        let refresh = self.refresh_file_paths(affected);
+        let open = if request.operation == Operation::CreateFile {
+            request
+                .destination
+                .map(|path| self.open_file(path))
+                .unwrap_or_else(Task::none)
+        } else {
+            self.refresh_preview()
+        };
+        Task::batch([refresh, tabs, open])
+    }
+
+    pub(in crate::app) fn refresh_file_paths(&mut self, affected: Vec<PathBuf>) -> Task<Message> {
         self.files.worker = None;
         let tree = self.load_file_tree();
         self.search_everywhere.tree_changed();
@@ -540,16 +610,18 @@ impl App {
                 .into_iter()
                 .map(|folder| self.refresh_folder(folder)),
         );
-        let open = if request.operation == Operation::CreateFile {
-            request
-                .destination
-                .map(|path| self.open_file(path))
-                .unwrap_or_else(Task::none)
-        } else {
-            self.refresh_preview()
-        };
-        Task::batch([tree, folders, changes, tabs, open])
+        Task::batch([tree, folders, changes])
     }
+}
+
+pub(in crate::app) async fn execute(
+    root: PathBuf,
+    repositories: Vec<PathBuf>,
+    request: Request,
+) -> Event {
+    let command = request.clone();
+    let result = blocking(move || file_operations::run(&root, &repositories, &command)).await;
+    Event::Done(request, result)
 }
 
 async fn blocking<T: Send + 'static>(

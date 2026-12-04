@@ -344,3 +344,116 @@ fn stylesheet_configuration_keeps_explicit_settings_and_supplies_missing_section
     );
     assert_eq!(server_settings(Some("other"), Value::Null), Value::Null);
 }
+
+#[test]
+fn composer_routes_and_recommendations_use_the_nearest_composer_manifest() {
+    use crate::domain::store::Detection;
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let profile = json!({"id":"symfony","version":"0.1.0","schema":1,"routes":[{"rootFiles":["composer.json"],"requiresPackages":["symfony/framework-bundle"],"languages":{"twig":"twig"},"server":{"args":["symfony"]}}]});
+    let pack = Installed {
+        profile: pack::parse(&serde_json::to_vec(&profile).unwrap()).unwrap(),
+        executable: PathBuf::new(),
+        enabled: true,
+    };
+    let detect = Detection {
+        root_files: vec!["composer.json".into()],
+        requires_packages: vec!["symfony/framework-bundle".into()],
+        extensions: vec!["twig".into()],
+    };
+    fs::write(
+        root.join("composer.json"),
+        r#"{"require-dev":{"symfony/framework-bundle":"^7.4"}}"#,
+    )
+    .unwrap();
+    fs::create_dir(root.join("nested")).unwrap();
+    fs::write(
+        root.join("nested/composer.json"),
+        r#"{"require":{"twig/twig":"^3"}}"#,
+    )
+    .unwrap();
+    fs::write(
+        root.join("nested/package.json"),
+        r#"{"dependencies":{"symfony/framework-bundle":"^7.4"}}"#,
+    )
+    .unwrap();
+    for (file, expected) in [("page.twig", true), ("nested/page.twig", false)] {
+        let path = root.join(file);
+        assert_eq!(
+            providers(
+                std::slice::from_ref(&pack),
+                &mut Roots::default(),
+                root,
+                &path,
+                "textDocument/definition",
+                None
+            )
+            .len(),
+            usize::from(expected)
+        );
+        assert_eq!(
+            detection::recommendations(root, &path, "", vec![("symfony".into(), detect.clone())])
+                .len(),
+            usize::from(expected)
+        );
+    }
+}
+
+#[test]
+fn project_tools_require_configuration_and_installation_and_respect_explicit_disablement() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let mut spec = json!({"id":"phpactor","version":"0.1.0","schema":1,"routes":[{"languages":{"php":"php"},"rootFiles":["composer.json"],"methods":["textDocument/rename"],"server":{"args":[],"projectToolSettingsFile":".phpactor.json","projectTools":[{"rootFiles":["phpstan.neon","phpstan.neon.dist"],"executable":"vendor/bin/phpstan","enableOption":"phpstan.enabled","methods":["textDocument/diagnostic"]}]}}]});
+    let pack = Installed {
+        profile: pack::parse(&serde_json::to_vec(&spec).unwrap()).unwrap(),
+        executable: PathBuf::new(),
+        enabled: true,
+    };
+    fs::write(root.join("composer.json"), "{}").unwrap();
+    let matches = || {
+        providers(
+            std::slice::from_ref(&pack),
+            &mut Roots::default(),
+            root,
+            &root.join("Page.php"),
+            "textDocument/diagnostic",
+            None,
+        )
+    };
+    assert!(matches().is_empty());
+    fs::write(root.join("phpstan.neon.dist"), "parameters: {}").unwrap();
+    assert!(matches().is_empty());
+    fs::create_dir_all(root.join("vendor/bin")).unwrap();
+    fs::write(root.join("vendor/bin/phpstan"), "").unwrap();
+    let key = matches().pop().unwrap().key;
+    fs::write(root.join(".phpactor.json"), r#"{"phpstan.enabled":false}"#).unwrap();
+    assert!(matches().is_empty());
+    assert!(!key.tools_current(std::slice::from_ref(&pack), &mut Roots::default()));
+    fs::write(root.join(".phpactor.json"), "{}").unwrap();
+    assert_eq!(matches().pop().unwrap().key, key);
+    spec["routes"][0]["server"]["projectTools"][0]["executable"] = json!("../outside");
+    assert!(pack::parse(&serde_json::to_vec(&spec).unwrap()).is_err());
+}
+#[test]
+fn project_settings_forward_declared_values_and_keep_other_configuration() {
+    let folder = tempfile::tempdir().unwrap();
+    let options: pack::ProjectSettings = serde_json::from_value(json!({
+        "file":"settings.toml", "section":"language", "choices":{"check.command":["check","clippy"],"analyses.shadow":[true,false]}
+    })).unwrap();
+    fs::write(
+        folder.path().join("settings.toml"),
+        "[check]\ncommand='custom'\n[analyses]\nshadow=false\nother=true\n",
+    )
+    .unwrap();
+    let mut init = json!({"check":{"command":"check"}});
+    let mut settings = json!({"language":{"analyses":{"existing":true}}});
+    project_settings(folder.path(), &options, &mut init, &mut settings);
+    assert_eq!(
+        init,
+        json!({"check":{"command":"check"},"analyses":{"shadow":false}})
+    );
+    assert_eq!(
+        settings,
+        json!({"language":{"analyses":{"existing":true,"shadow":false}}})
+    );
+}

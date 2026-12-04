@@ -32,6 +32,7 @@ fn app() -> App {
             path: PathBuf::from("/tmp/alpha/main.rs"),
         }],
         selection: 0,
+        symbols: None,
     });
     app
 }

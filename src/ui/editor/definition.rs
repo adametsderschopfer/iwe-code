@@ -13,7 +13,34 @@ use iced::{
 
 pub(super) fn overlay<'a>(app: &'a App, base: Element<'a, Message>) -> Element<'a, Message> {
     if app.editor.definitions.is_empty() {
-        return base;
+        let pending = app.editor.location_search.is_some();
+        let dismiss = Message::Editor(Event::DismissDefinitions);
+        // The editor keeps its widget state and keyboard focus when the status appears or closes.
+        let mut layers = iced::widget::stack![base];
+        if pending {
+            let status = row![
+                text(app.i18n.text(Key::EditorSearchingLocations)).size(12),
+                theme::text_button(app.i18n.text(Key::Cancel)).on_press(dismiss.clone())
+            ]
+            .spacing(8)
+            .align_y(iced::Alignment::Center);
+            layers = layers.push(
+                container(container(status).padding(4).style(theme::panel))
+                    .align_right(Length::Fill)
+                    .align_bottom(Length::Fill),
+            );
+        }
+        return context_menu::on_key(layers, move |event| {
+            (pending
+                && matches!(
+                    event,
+                    iced::keyboard::Event::KeyPressed {
+                        key: iced::keyboard::Key::Named(iced::keyboard::key::Named::Escape),
+                        ..
+                    }
+                ))
+            .then(|| dismiss.clone())
+        });
     }
     let anchor = app.editor_buffer().and_then(|buffer| {
         let cursor = buffer.content.cursor().position;
@@ -34,6 +61,12 @@ pub(super) fn overlay<'a>(app: &'a App, base: Element<'a, Message>) -> Element<'
                     ))
                 })
         })
+    });
+    let anchor = anchor.map(|mut p| {
+        if let Some(buffer) = app.editor_buffer() {
+            p.x = super::inlays::anchor_x(app, buffer.content.cursor().position.line, p.x);
+        }
+        p
     });
     let overlay = context_menu::overlay(
         base,

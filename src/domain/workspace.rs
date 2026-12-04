@@ -103,6 +103,8 @@ pub(crate) struct Space {
 pub(crate) struct Preferences {
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub python_interpreters: BTreeMap<PathBuf, PathBuf>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub build_selections: BTreeMap<PathBuf, super::language::build_options::BuildSelections>,
     pub language_servers: std::collections::BTreeMap<String, String>,
     pub language: Option<String>,
     pub shortcuts: super::shortcuts::Shortcuts,
@@ -120,6 +122,8 @@ pub(crate) struct Preferences {
     pub show_git: bool,
     pub show_pipelines: bool,
     pub line_numbers: bool,
+    pub type_hints: bool,
+    pub parameter_hints: bool,
     pub preview_tab: bool,
     pub interface_animations: bool,
     pub markdown_view_mode: MarkdownViewMode,
@@ -209,6 +213,8 @@ pub(crate) enum Appearance {
 pub(crate) enum FilePanel {
     Project,
     Changes,
+    Dependencies,
+    Problems,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -231,6 +237,7 @@ impl Default for Preferences {
         Self {
             language_servers: Default::default(),
             python_interpreters: Default::default(),
+            build_selections: Default::default(),
             language: None,
             shortcuts: super::shortcuts::Shortcuts::default(),
             appearance: Appearance::default(),
@@ -246,6 +253,8 @@ impl Default for Preferences {
             show_git: false,
             show_pipelines: false,
             line_numbers: true,
+            type_hints: true,
+            parameter_hints: true,
             preview_tab: false,
             interface_animations: true,
             markdown_view_mode: MarkdownViewMode::default(),
@@ -254,7 +263,12 @@ impl Default for Preferences {
             spaces_sidebar_width: Self::DEFAULT_SPACES_SIDEBAR_WIDTH,
             collapse_unchanged: false,
             diff_view: DiffView::default(),
-            file_panels: vec![FilePanel::Project, FilePanel::Changes],
+            file_panels: vec![
+                FilePanel::Project,
+                FilePanel::Changes,
+                FilePanel::Dependencies,
+                FilePanel::Problems,
+            ],
             file_panel_width: Self::DEFAULT_FILE_PANEL_WIDTH,
             registries: vec![Default::default()],
             disabled_modules: BTreeSet::new(),
@@ -328,13 +342,12 @@ impl Workspace {
         self.prune_project_tabs();
         self.preferences.shortcuts.normalize();
         let mut panels = Vec::new();
-        for panel in self
-            .preferences
-            .file_panels
-            .iter()
-            .copied()
-            .chain([FilePanel::Project, FilePanel::Changes])
-        {
+        for panel in self.preferences.file_panels.iter().copied().chain([
+            FilePanel::Project,
+            FilePanel::Changes,
+            FilePanel::Dependencies,
+            FilePanel::Problems,
+        ]) {
             if !panels.contains(&panel) {
                 panels.push(panel);
             }

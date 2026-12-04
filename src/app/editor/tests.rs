@@ -57,13 +57,25 @@ fn a_late_usage_list_at_the_same_caret_cannot_replace_the_latest_command() {
     };
     let first = app.update_editor(Event::Definition);
     drop(first);
+    let previous = app.editor.location_search.as_ref().unwrap().cancel.clone();
+    assert!(!previous.is_cancelled());
     let revision = app.editor.definition_revision;
     let old = reply(revision);
     let _ = app.update_editor(Event::NavigateTo(definition::Location::Type));
+    assert!(previous.is_cancelled());
     let _ = app.update(old);
     assert!(app.editor.usage_symbol.is_none());
     let late = reply(app.editor.definition_revision);
-    let _ = app.update_editor(Event::DismissDefinitions);
+    let active = app.editor.location_search.as_ref().unwrap().cancel.clone();
+    let mut ui = screen(&app);
+    ui.tap_key(iced::keyboard::key::Named::Escape);
+    let escape = ui
+        .into_messages()
+        .find(|msg| matches!(msg, Message::Editor(Event::DismissDefinitions)))
+        .expect("Escape cancels the pending location search");
+    let _ = app.update(escape);
+    assert!(active.is_cancelled());
+    assert!(app.editor.location_search.is_none());
     let _ = app.update(late);
     assert!(app.editor.usage_symbol.is_none());
 }
@@ -839,6 +851,9 @@ fn installed_language_setup_errors_link_to_settings_in_each_locale() {
             let tab = app.preview().id;
             let _ = app.finish_preview(tab, Ok(Document::new("<template/>".into(), "vue")));
             app.editor.diagnostics = Some(diagnostics::Report {
+                navigation: Default::default(),
+                hints: None,
+                tokens: None,
                 generation: app.generation,
                 tab,
                 text: app.editor_buffer().unwrap().document.text.clone(),
@@ -892,6 +907,9 @@ fn dismissed_file_suggestions_stay_hidden_until_the_tab_is_reopened() {
     let _ = app.finish_preview(original, Ok(Document::new("<template/>".into(), "vue")));
     app.editor.recommended = vec!["vue".into()];
     app.editor.diagnostics = Some(diagnostics::Report {
+        navigation: Default::default(),
+        hints: None,
+        tokens: None,
         generation: app.generation,
         tab: original,
         text: app.editor_buffer().unwrap().document.text.clone(),
@@ -953,6 +971,9 @@ fn project_dependency_action_opens_the_nearest_known_manifest() {
     let tab = app.preview().id;
     let _ = app.finish_preview(tab, Ok(Document::new("<template/>".into(), "vue")));
     app.editor.diagnostics = Some(diagnostics::Report {
+        navigation: Default::default(),
+        hints: None,
+        tokens: None,
         generation: app.generation,
         tab,
         text: app.editor_buffer().unwrap().document.text.clone(),
@@ -1052,6 +1073,9 @@ fn diagnostic_responses_release_busy_state_while_editor_actions_are_blocked() {
         }
         app.editor.diagnostics_busy = true;
         let report = diagnostics::Report {
+            navigation: Default::default(),
+            hints: None,
+            tokens: None,
             generation: app.generation,
             tab: app.preview().id,
             text: app.editor_buffer().unwrap().document.text.clone(),
@@ -1066,6 +1090,9 @@ fn diagnostic_responses_release_busy_state_while_editor_actions_are_blocked() {
         app.editor.diagnostics = None;
         app.editor.diagnostics_busy = true;
         let _ = app.update_editor(Event::Diagnostics(diagnostics::Report {
+            navigation: Default::default(),
+            hints: None,
+            tokens: None,
             generation: report.generation.wrapping_add(1),
             ..report
         }));
@@ -1076,6 +1103,57 @@ fn diagnostic_responses_release_busy_state_while_editor_actions_are_blocked() {
         let _ = app.update_editor(Event::LanguagesMaintained);
         assert!(!app.editor.diagnostics_busy);
     }
+}
+
+#[test]
+fn problems_panel_distinguishes_pending_clean_and_failed_reports_for_the_current_file() {
+    use crate::domain::workspace::FilePanel;
+    let mut app = app();
+    app.workspace.preferences.interface_animations = false;
+    let _ = app.update(Message::SelectFilePanel(FilePanel::Problems));
+    assert!(
+        screen(&app)
+            .find(app.i18n.text(Key::ProblemsSelectFile).as_str())
+            .is_ok()
+    );
+    let _ = app.open_file(PathBuf::from("project/badge.rs"));
+    let tab = app.preview().id;
+    let _ = app.finish_preview(tab, Ok(Document::new("fn main() {}\n".into(), "rs")));
+    assert!(
+        screen(&app)
+            .find(app.i18n.text(Key::Loading).as_str())
+            .is_ok()
+    );
+    let mut report = diagnostics::Report {
+        navigation: Default::default(),
+        hints: None,
+        tokens: None,
+        generation: app.generation,
+        tab,
+        text: app.editor_buffer().unwrap().document.text.clone(),
+        diagnostics: Vec::new(),
+        failed: false,
+        issue: None,
+    };
+    let _ = app.update_editor(Event::Diagnostics(report.clone()));
+    assert!(
+        screen(&app)
+            .find(app.i18n.text(Key::ProblemsEmpty).as_str())
+            .is_ok()
+    );
+    report.failed = true;
+    let _ = app.update_editor(Event::Diagnostics(report));
+    assert!(
+        screen(&app)
+            .find(app.i18n.text(Key::ProblemsUnavailable).as_str())
+            .is_ok()
+    );
+    edit(&mut app, "pub fn main() {}");
+    assert!(
+        screen(&app)
+            .find(app.i18n.text(Key::ProblemsUnavailable).as_str())
+            .is_err()
+    );
 }
 
 #[test]
@@ -1113,10 +1191,15 @@ fn language_overlays_preserve_editor_widget_state() {
             app.editor.suggestions = None;
         }
         app.editor.diagnostics = visible.then(|| diagnostics::Report {
+            navigation: Default::default(),
+            hints: None,
+            tokens: None,
             generation: app.generation,
             tab: app.preview().id,
             text: app.editor_buffer().unwrap().document.text.clone(),
             diagnostics: vec![Diagnostic {
+                source: None,
+                code: None,
                 range: Range {
                     start: Position {
                         line: 0,
@@ -2226,6 +2309,9 @@ fn passive_language_status_requires_a_current_actionable_setup_failure() {
         Ok(Document::new("import React from 'react'".into(), "js")),
     );
     let mut report = diagnostics::Report {
+        navigation: Default::default(),
+        hints: None,
+        tokens: None,
         generation: app.generation,
         tab,
         text: app.editor_buffer().unwrap().document.text.clone(),
@@ -2283,6 +2369,9 @@ fn failed_diagnostics_back_off_and_detecting_a_program_retries_promptly() {
     let tab = app.preview().id;
     let _ = app.finish_preview(tab, Ok(Document::new("fn main() {}".into(), "rs")));
     let report = diagnostics::Report {
+        navigation: Default::default(),
+        hints: None,
+        tokens: None,
         generation: app.generation,
         tab,
         text: app.editor_buffer().unwrap().document.text.clone(),
@@ -3556,6 +3645,9 @@ async fn setup_notice_changes_preserve_editor_focus_for_russian_undo_and_redo_af
     let _ = app.finish_preview(tab, Ok(Document::new(before.into(), "css")));
     let missing = |app: &mut App| {
         let report = diagnostics::Report {
+            navigation: Default::default(),
+            hints: None,
+            tokens: None,
             generation: app.generation,
             tab,
             text: app.editor_buffer().unwrap().document.text.clone(),
