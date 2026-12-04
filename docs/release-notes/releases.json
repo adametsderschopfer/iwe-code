@@ -4623,6 +4623,7 @@
         },
         "sources": [
           "src/infrastructure/debugger/project.rs",
+          "src/infrastructure/debugger/config.rs",
           "docs/language-servers.md"
         ]
       },

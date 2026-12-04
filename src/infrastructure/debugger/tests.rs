@@ -41,6 +41,25 @@ async fn launch_template_preserves_existing_settings_and_filters_project_configu
 }
 
 #[test]
+fn launch_paths_expand_nested_portable_paths_with_native_separators() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let source = root.join("main.rs");
+    let expected = root.join("target").join("debug").join("artifact");
+    for path in [
+        "target/debug/artifact",
+        "${workspaceFolder}/target/debug/artifact",
+    ] {
+        let actual = config::expand_path(root, &source, Path::new(path)).unwrap();
+        assert_eq!(actual.as_os_str(), expected.as_os_str());
+    }
+    assert_eq!(
+        config::expand_path(root, &source, Path::new("${file}")).unwrap(),
+        source
+    );
+}
+
+#[test]
 fn variable_panel_reads_local_scopes_without_expanding_globals() {
     assert!(is_local_scope(&json!({"name":"Locals"})));
     assert!(is_local_scope(

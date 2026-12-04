@@ -50,6 +50,8 @@ pub(super) fn expand_path(root: &Path, source: &Path, p: &Path) -> io::Result<Pa
     if val.contains("${") {
         return Err(io::ErrorKind::InvalidInput.into());
     }
+    #[cfg(windows)]
+    let val = val.replace('/', std::path::MAIN_SEPARATOR_STR);
     Ok(root.join(val))
 }
 

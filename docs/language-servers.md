@@ -645,7 +645,8 @@ package, select it as `program` and set `mode` to `test`. Pass `-test.run` and a
 test filter in `args` to select a named subtest. Choose a Go toolchain supported by your Delve
 version. Set `args` to an array of program arguments. Set `env` to an object of environment variable
 names and values. Relative paths start at the workspace directory. The `program` and `cwd` fields
-also accept `${workspaceFolder}` and `${file}`.
+also accept `${workspaceFolder}` and `${file}`. You can use forward slashes in these fields on
+Windows. QIWE sends local paths to the debugger with Windows separators.
 
 The panel distinguishes pending and active breakpoints. A stop opens the source line and lists call
 frames and local variables. Select a frame to inspect its variables. Enter an expression and press
