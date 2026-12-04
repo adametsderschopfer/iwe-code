@@ -4963,10 +4963,10 @@
   },
   {
     "version": "1.7.1",
-    "status": "prepared",
-    "publishedAt": null,
-    "tags": [],
-    "source": null,
+    "status": "released",
+    "publishedAt": "2026-12-04T23:45:44Z",
+    "tags": ["v1.7.1"],
+    "source": "6e3d0b96321317918719c606960b3da0450d9d0b",
     "items": [
       {
         "id": "darcula-theme",
